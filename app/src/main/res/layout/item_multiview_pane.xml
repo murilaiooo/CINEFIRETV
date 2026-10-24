@@ -16,7 +16,7 @@
     android:clipToPadding="true"
     android:focusable="true">
 
-    <com.lumora.player.VideoAspectFrameLayout
+    <com.cinefiretv.player.VideoAspectFrameLayout
         android:id="@+id/mvCellAspect"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -25,7 +25,7 @@
             android:id="@+id/mvCellSurface"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-    </com.lumora.player.VideoAspectFrameLayout>
+    </com.cinefiretv.player.VideoAspectFrameLayout>
 
     <ProgressBar
         android:id="@+id/mvCellSpinner"

@@ -9,7 +9,7 @@ As of 2026-10-24. P0 = must fix/verify before declaring working release; P1 = im
 | V2-003 | P0 | Audit all magnet/debrid/Stremio/plugin torrent paths. resolveTorrentStream stub returns disabled, but old call paths/comments remain. The user's no-torrent-playback rule must be enforced everywhere and tested. |
 | V2-004 | P0 | Live TV categories always visible, including after changing guides, navigating to and from playback, navigating HOME, app suspend and return. Delete obsolete focusable collapse control completely. |
 | V2-005 | P0 | Every Fire remote UP/DOWN/LEFT/RIGHT/OK/BACK moves predictably through nav, shelf View All, categories, guide grid, Search, Settings, Details, cast/episodes and modals. |
-| V2-006 | P0 | Keep package com.lumora, release signing identity and user data preserved in any update. No APK uninstall/clear data. |
+| V2-006 | P0 | Keep package com.cinefiretv, release signing identity and user data preserved in any update. No APK uninstall/clear data. |
 | V2-007 | P0 | Preserve PT-BR preference and exactly one subtitle renderer/track when switching embedded/external/subtitle search, or changing playback source. Regression test previously observed double/triple captions. |
 | V2-008 | P0 | Keep existing hardware-specific 4K bounded buffer and decoder settings. Reproduce before claiming stutter eliminated; compare with Just Player and network control. |
 | V2-009 | P0 | Make sure no feature disappears from the new nav: Live EPG, Catch Up, DVR, favorites, provider management, plugins, Sports, Multiview, share file browser, source selection, Trakt/Simkl and backup/restore. |

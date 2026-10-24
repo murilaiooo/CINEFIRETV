@@ -5,8 +5,8 @@ This runbook records a conservative process for the authorized Windows computer 
 ## Source and signing separation
 
 - Repository contains Kotlin code, Android resources, tests, design specs and documentation. The private release key, certificate credentials, local.properties, app-data ZIP/TAR archives, Android-private DB and user's playlists are intentionally excluded by Git.
-- A debug APK builds and installs only as a separate test when permitted; it generally CANNOT update the user's separately signed production Lumora. Do not uninstall production to make a debug APK install.
-- Source app identity is com.lumora. Ensure compatible versionCode increases and signing certificate matches the currently installed one before any release update.
+- A debug APK builds and installs only as a separate test when permitted; it generally CANNOT update the user's separately signed production CINEFIRETV. Do not uninstall production to make a debug APK install.
+- Source app identity is com.cinefiretv. Ensure compatible versionCode increases and signing certificate matches the currently installed one before any release update.
 - Preserve source/noncommercial license, original notices and third-party credits.
 
 ## Safe pre-change procedure
@@ -25,19 +25,19 @@ This runbook records a conservative process for the authorized Windows computer 
 - Compile/debug: gradlew.bat --offline :app:assembleDebug --console=plain --no-daemon.
 - Unit tests: gradlew.bat --offline :app:testDebugUnitTest --console=plain --no-daemon.
 - Device discovery: adb devices -l. ADB over Wi-Fi requires explicit device address, authorization and network reachability; do not write address into Git docs.
-- Read package: adb shell dumpsys package com.lumora. Extract only necessary version/signature fields and redact device/user identifiers in issue posts.
+- Read package: adb shell dumpsys package com.cinefiretv. Extract only necessary version/signature fields and redact device/user identifiers in issue posts.
 - Install authorized signed update, ONLY after verifying package/cert/version: adb install -r PATH_TO_AUTHORIZED_SIGNED_APK.
-- Do not use adb uninstall com.lumora, pm clear com.lumora, or scripts that automatically reset/suppress OS components.
-- No adb root, system-app removal, OEM HOME override or VPN/firewall changes as part of Lumora redesign.
+- Do not use adb uninstall com.cinefiretv, pm clear com.cinefiretv, or scripts that automatically reset/suppress OS components.
+- No adb root, system-app removal, OEM HOME override or VPN/firewall changes as part of CINEFIRETV redesign.
 - Store logs and screenshots privately; remove URLs, auth headers, source IDs, app-data paths, on-screen pairing codes and potentially identifying account/profile names before committing.
 
 ## Historical launcher interaction
 
-The separate user-owned dumbtv custom launcher supplies HOME behavior and HDMI navigation. A dated status report recorded successful physical remote HOME return from Amazon Home, HDMI1 and other apps on Hisense 58U6HF. It is NOT a Lumora module. Avoid taking over the physical HOME key in Lumora. Do not copy dumbtv system grant/special READ_LOGS logic, accessibility service settings or related scripts into this app; they belong in their own project and backups.
+The separate user-owned dumbtv custom launcher supplies HOME behavior and HDMI navigation. A dated status report recorded successful physical remote HOME return from Amazon Home, HDMI1 and other apps on Hisense 58U6HF. It is NOT a CINEFIRETV module. Avoid taking over the physical HOME key in CINEFIRETV. Do not copy dumbtv system grant/special READ_LOGS logic, accessibility service settings or related scripts into this app; they belong in their own project and backups.
 
 ## Network boundaries
 
-Router previously tested with WAX202 OpenWrt and VPN via WireGuard/Cloudflare WARP, then configuration changed during experiments. The Lumora repo contains no network tunnel, router commands, Wi-Fi password, kill-switch policy or VPN client credentials. Stream failures must be investigated without silently changing WAN routing or claiming the ISP cannot inspect traffic. Keep network benchmarking separate from code commits.
+Router previously tested with WAX202 OpenWrt and VPN via WireGuard/Cloudflare WARP, then configuration changed during experiments. The CINEFIRETV repo contains no network tunnel, router commands, Wi-Fi password, kill-switch policy or VPN client credentials. Stream failures must be investigated without silently changing WAN routing or claiming the ISP cannot inspect traffic. Keep network benchmarking separate from code commits.
 
 ## App rollback decision tree
 
@@ -45,7 +45,7 @@ Router previously tested with WAX202 OpenWrt and VPN via WireGuard/Cloudflare WA
 - App start crash: collect sanitized logcat, correct startup path, signed in-place forward update; preserve data.
 - Provider/lists disappeared after update: stop editing, check whether DB persisted; inspect private export only with user authorization; DO NOT reinstall/clear/reimport blindly.
 - Playback regression: compare codec, buffer policy, source version, seek handling and Media3 logs against known working commit a080239.
-- Launcher or HDMI failure: isolate from Lumora app first; system launcher has independent rollback documentation OUTSIDE this repository.
+- Launcher or HDMI failure: isolate from CINEFIRETV app first; system launcher has independent rollback documentation OUTSIDE this repository.
 - Missing signing key: do not claim seamless app update is possible. Retrieve only via secure authorized local backup, never upload to repository.
 
 ## Acceptance checklist before saying "ready"

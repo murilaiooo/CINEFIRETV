@@ -7,7 +7,7 @@ Compiled 2026-10-24. These are results of specific earlier tests, not guaranteed
 - Hisense 58U6HF Fire TV: Fire OS 7, Android 9/API 28, hardware identifier AFTHA001. Approximately 2 GB total RAM, with ~330-420MB available during historical testing.
 - Wi-Fi 5GHz connection was strong in earlier tests (RSSI ~-34 to -41dBm), so Wi-Fi signal strength alone did not explain intermittent 4K stalls.
 - Original problematic film (4K Dolby Vision) played smoothly on a PC, intermittently stalled on the TV. Media decoder logs included OMX.MS.DOLBY_VISION.Decoder; reported stream rate ~38-44Mb/s. Byte rate may burst higher than nominal codec rate.
-- Lumora personal.10 and Just Player 0.217 both exhibited buffering in samples of the original problematic source. Lumora sampled buffer position ~0.6-0.9 seconds before pauses; Just Player counted three buffering events in ninety seconds despite ~52-69Mb/s reported traffic. VLC 3.7.1 also logged late frames/decoder warnings. No single cause established.
+- CINEFIRETV personal.10 and Just Player 0.217 both exhibited buffering in samples of the original problematic source. CINEFIRETV sampled buffer position ~0.6-0.9 seconds before pauses; Just Player counted three buffering events in ninety seconds despite ~52-69Mb/s reported traffic. VLC 3.7.1 also logged late frames/decoder warnings. No single cause established.
 
 ## Controlled reference samples (not user content)
 
@@ -25,7 +25,7 @@ In prior controlled LAN testing, a wired PC served public Jellyfin reference sam
 | Normal | 20s | 75s | 2.5s | 8s | 128MiB |
 | Optional extra | 30s | 150s | existing player rule | 10s | 160MiB |
 
-The existing code additionally enables an asynchronous MediaCodec queue under the device-specific rule and uses Lumora4KDiagnostics to capture player transitions/dropped frames **without logging stream URLs**. Do not expand an unbounded 300-second 4K buffer on a device with limited RAM. Buffer targets are not promises that a full temporal buffer fits the byte limit.
+The existing code additionally enables an asynchronous MediaCodec queue under the device-specific rule and uses CINEFIRETV4KDiagnostics to capture player transitions/dropped frames **without logging stream URLs**. Do not expand an unbounded 300-second 4K buffer on a device with limited RAM. Buffer targets are not promises that a full temporal buffer fits the byte limit.
 
 ## Router/VPN is an independent potential bottleneck
 
@@ -35,7 +35,7 @@ The user later experimented with WARP on the TV and disabled VPN on the router; 
 
 ## Next diagnostic protocol
 
-1. Reproduce same video/variant on same device with Lumora and comparator, in a controlled interval. PC playback is a useful but different hardware comparison.
+1. Reproduce same video/variant on same device with CINEFIRETV and comparator, in a controlled interval. PC playback is a useful but different hardware comparison.
 2. Collect stream bitrate incl. burstiness, container, codec, fps, DV/HDR metadata, audio profile, resolution and frame cadence.
 3. Record Media3 STATE_READY/BUFFERING transitions, buffered duration, dropped frames, renderer/decoder ID, app PSS and available RAM.
 4. Inspect whether bytes stop arriving, or decoder drops frames without buffering. Do not assume one from visible stutter alone.
@@ -50,4 +50,4 @@ Two-pane Multiview was used successfully in user testing. Three/four panes are p
 
 ## Historical local provenance, not to copy wholesale
 
-Private reports: player-comparison/DIAGNOSTICO-CONCLUSIVO-4K-20261022.md and lumora-production-20261021/LUMORA-4K-FIX-20261022.md. They contain local equipment context and may include network identifiers. Keep only redacted conclusions in Git.
+Private reports: player-comparison/DIAGNOSTICO-CONCLUSIVO-4K-20261022.md and cinefiretv-production-20261021/CINEFIRETV-4K-FIX-20261022.md. They contain local equipment context and may include network identifiers. Keep only redacted conclusions in Git.

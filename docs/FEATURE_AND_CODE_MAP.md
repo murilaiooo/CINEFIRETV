@@ -1,6 +1,6 @@
 # Source inventory and feature-to-code map
 
-Read before replacing screens. Confirm at build-time because implementations evolve. Paths are relative to app/src/main/java/com/lumora unless specified. Presence of code is NOT automatic proof that the installed TV build includes an enabled feature.
+Read before replacing screens. Confirm at build-time because implementations evolve. Paths are relative to app/src/main/java/com/cinefiretv unless specified. Presence of code is NOT automatic proof that the installed TV build includes an enabled feature.
 
 | Existing capability | Primary implementation files | UI redesign rule |
 | --- | --- | --- |
@@ -24,9 +24,9 @@ Read before replacing screens. Confirm at build-time because implementations evo
 | Plugins/add-ons | MainActivityPlugins.kt, plugin/js/, plugin/stremio/ | Preserve JS/Stremio behavior; no invented Watch Party. |
 | Third-party streaming/Find Stream | MainActivityScraper.kt, MainActivityScraperSettings.kt, MainActivityFindStream.kt, scraper/ | Must not misrepresent availability; audit allowed providers. |
 | Offline/phone downloads | download/ | Phone capability cannot become a fake TV action. |
-| Trakt/Simkl | MainActivityTrakt.kt, MainActivitySimkl.kt, MainActivityWatched.kt | No proprietary Lumora account, keep legitimate connection paths. |
+| Trakt/Simkl | MainActivityTrakt.kt, MainActivitySimkl.kt, MainActivityWatched.kt | No proprietary CINEFIRETV account, keep legitimate connection paths. |
 | Stored state, DB and backup | data/local/, data/backup/BackupManager.kt, cache/ | No schema migration merely for cosmetics; never embed actual backup data. |
-| Android Auto | auto/ and tools/LumoraAndroidAuto/ | Keep parked-only device-specific safety/UX; TV redesign must not break it. |
+| Android Auto | auto/ and tools/CINEFIRETVAndroidAuto/ | Keep parked-only device-specific safety/UX; TV redesign must not break it. |
 | App updates | data/update/AppUpdateChecker.kt, MainActivity.kt | PERSONAL_UPDATES_DISABLED must remain effective in personal build. |
 
 ## Torrent restriction: important audit finding

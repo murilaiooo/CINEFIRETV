@@ -1,6 +1,6 @@
-# Lumora V2
+# CINEFIRETV V2
 
-Private, noncommercial TV-first development of Lumora. This repository imports a locally customized version of [Lumora](https://github.com/LumoraPlayer/Lumora), preserves its app identity and original license, and documents a cinematic TV interface redesign.
+Private, noncommercial TV-first development of CINEFIRETV. This repository imports a locally customized version of [CINEFIRETV](https://github.com/CINEFIRETVPlayer/CINEFIRETV), preserves its app identity and original license, and documents a cinematic TV interface redesign.
 
 **Status (2026-10-24):** Existing Android source and user-specific code improvements are imported. The new CineJoy-inspired UI is fully specified, **not yet implemented**. The exact version installed on the Fire TV was not confirmed by ADB when preparing the import. No personal provider lists, device app data, backups or signing keys are committed.
 
@@ -17,18 +17,18 @@ Private, noncommercial TV-first development of Lumora. This repository imports a
 | [Playback and device findings](docs/PLAYBACK_AND_DEVICE_FINDINGS.md) | Real 4K, decoder, router, VPN and multiview test findings |
 | [Operations and recovery](docs/OPERATIONS_AND_RECOVERY.md) | Safe upgrades, signing separation and rollback |
 | [Open engineering issues](docs/OPEN_ENGINEERING_ISSUES.md) | P0/P1 focus, native tests, EPG, subtitles and code audits |
-| [Design master specification](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | 29-section TV UI/UX blueprint, geometry, subtitles and D-pad |
+| [Design master specification](docs/CINEFIRETV_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | 29-section TV UI/UX blueprint, geometry, subtitles and D-pad |
 | [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation phases, priority and acceptance gates |
 | [Current TV baseline](docs/CURRENT_TV_BASELINE.md) | Verified source features and installed-device caveats |
 | [Validation report](docs/VALIDATION_2026-10-24.md) | Debug APK builds; 16/378 JVM tests failed |
 | [CI and release safety](docs/CI_AND_RELEASE_POLICY.md) | Validation-only actions; upstream auto-release disabled |
 | [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | License, attribution and privacy requirements |
-| [Original project README](docs/UPSTREAM_README.md) | Original Lumora documentation |
+| [Original project README](docs/UPSTREAM_README.md) | Original CINEFIRETV documentation |
 | [Historic design audit](docs/design-review-2026-10.md) | Existing navigation/focus issues |
 
 ## Imported current baseline
 
-- Lumora 5.8 personal native Kotlin/Android source, including Nightfall visual changes, player controls, content catalogs, EPG and provider handling.
+- CINEFIRETV 5.8 personal native Kotlin/Android source, including Nightfall visual changes, player controls, content catalogs, EPG and provider handling.
 - Fire OS 7 4K buffering tune from local commit a080239, preserved without changing playback mechanics.
 - The current local personal.11 code edits removing the hide-categories feature, keeping categories visible on TV and fixing Unicode glyph corruption in a modified adapter.
 - Film/Series details, subtitles, existing PT-BR default behavior, plugin integrations, Sports, Catch Up, Multiview, multiple providers, Jellyfin/Silo/Plex and supported shares.
@@ -38,7 +38,7 @@ The local Android project previously had release version 5.8-personal.10 on a sa
 
 ## Development rules
 
-1. Preserve the original Lumora name, logo/package identity, license and copyright.
+1. Preserve the original CINEFIRETV name, logo/package identity, license and copyright.
 2. The new design must be an original Android-native UI. Do not embed CineJoy code/scripts/site graphics.
 3. Every visible action works with a physical D-pad remote, including focus restoration.
 4. Live TV channel categories must always remain visible. Other browse pages may use full-width cinematic shelves.
@@ -58,7 +58,7 @@ Release signing is intentionally not provided in Git. A debug-signed APK cannot 
 
 ## Origin and licensing
 
-Upstream: https://github.com/LumoraPlayer/Lumora
+Upstream: https://github.com/CINEFIRETVPlayer/CINEFIRETV
 
 License: [PolyForm Noncommercial 1.0.0](LICENSE), noncommercial use only.
 

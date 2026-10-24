@@ -4,7 +4,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 
 | ID | Status | Decision and engineering consequence |
 | --- | --- | --- |
-| DEC-01 | REQUIREMENT | Preserve Lumora name, original source notices, package com.lumora and noncommercial license. |
+| DEC-01 | REQUIREMENT | Preserve CINEFIRETV name, original source notices, package com.cinefiretv and noncommercial license. |
 | DEC-02 | REQUIREMENT | Preserve every user's provider/source, EPG configuration, plugin, favorite, watched state, preference and credentials across signed upgrades. Never wipe installed data. |
 | DEC-03 | REQUIREMENT | Live TV categories are PERMANENTLY visible. No hide/collapse setting. Movies/Series can use full-width cinematic rails instead. |
 | DEC-04 | SOURCE | Local personal.11 changes remove collapse utility row and correct adapter glyph corruption; separately preserve portrait-phone handling. |
@@ -19,7 +19,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-13 | HISTORY + REQUIREMENT | Two-pane multiview used; 3–4 panes desired ONLY if CPU/RAM/codec/network/provider limits prove feasible. |
 | DEC-14 | REQUIREMENT | Do not add CineJoy-only Watch Party, account login, Febbox, ads or fictional settings/services. |
 | DEC-15 | REQUIREMENT | Always keep a safe rollback path: original signing identity and release APK outside Git. No unapproved system/router modifications. |
-| DEC-16 | REQUIREMENT | Home button/launcher, physical TV control and HDMI inputs must not regress from Lumora-only UI work. |
+| DEC-16 | REQUIREMENT | Home button/launcher, physical TV control and HDMI inputs must not regress from CINEFIRETV-only UI work. |
 | DEC-17 | REQUIREMENT | VPN/router troubleshooting stays separate from app UI changes. A WAX202 bottleneck was plausible but not conclusively proven. |
 | DEC-18 | REQUIREMENT | Commit small, testable milestones and document current actual state vs proposals. |
 | DEC-19 | REQUIREMENT | No secrets/private backups/credentials/API keys from personal settings in the repository, even private. |

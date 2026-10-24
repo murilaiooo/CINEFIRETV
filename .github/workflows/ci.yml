@@ -1,6 +1,6 @@
-# Copyright (c) 2026 Lumora (LumoraPlayer). PolyForm Noncommercial 1.0.0.
-# Lumora V2 derivative: SAFE CHECKS ONLY. No signing, release publishing, upstream mirroring, or secret injection.
-name: Validate Lumora V2
+# Copyright (c) 2026 CINEFIRETV (CINEFIRETVPlayer). PolyForm Noncommercial 1.0.0.
+# CINEFIRETV V2 derivative: SAFE CHECKS ONLY. No signing, release publishing, upstream mirroring, or secret injection.
+name: Validate CINEFIRETV V2
 
 on:
   push:

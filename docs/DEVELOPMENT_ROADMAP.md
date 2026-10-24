@@ -1,6 +1,6 @@
-# Lumora V2: ordered development roadmap
+# CINEFIRETV V2: ordered development roadmap
 
-Status 2026-10-24: source imported; new cinematic UI design is documented but not yet built. Master contract: [29-section design specification](LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md).
+Status 2026-10-24: source imported; new cinematic UI design is documented but not yet built. Master contract: [29-section design specification](CINEFIRETV_CINEJOY_TV_REDESIGN_MASTER_SPEC.md).
 
 ## P0 — baseline and safety
 - [ ] Verify installed Fire TV APK via authorized ADB; confirm category sidebar patch version.
@@ -9,7 +9,7 @@ Status 2026-10-24: source imported; new cinematic UI design is documented but no
 - [ ] Build/test imported Android project, track known failures, security checks.
 
 ## P0 — visual system and remote focus
-- [ ] Green-black #04120B original Lumora background design, tokens, gradients and image crop rules.
+- [ ] Green-black #04120B original CINEFIRETV background design, tokens, gradients and image crop rules.
 - [ ] Compact, TV-safe nav and explicit D-pad focus state machine.
 - [ ] Shared virtualized poster, episode, source and channel cards.
 - [ ] Device screenshots and controller traversal test.
@@ -32,7 +32,7 @@ Status 2026-10-24: source imported; new cinematic UI design is documented but no
 - [ ] Preserve Discover catalog-only status, Sports channel mapping and real installed plugins.
 
 ## P1 — Settings and approved subtitle enhancements
-- [ ] Settings cards/row treatments adapted from screenshot with actual Lumora controls only.
+- [ ] Settings cards/row treatments adapted from screenshot with actual CINEFIRETV controls only.
 - [ ] Keep Trakt, Simkl, EPG, backup, providers and working player options.
 - [ ] Separately implement user-requested subtitle font/color/edge/size/position/sync editor where formats permit.
 - [ ] Never add Watch Party, Febbox, ads, new login system or dummy switches.

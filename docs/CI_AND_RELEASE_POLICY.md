@@ -1,6 +1,6 @@
-# CI and publishing policy for Lumora V2
+# CI and publishing policy for CINEFIRETV V2
 
-This repository is a private noncommercial derivative of Lumora with a user-specific Fire TV implementation roadmap. It is NOT the upstream Lumora release repository.
+This repository is a private noncommercial derivative of CINEFIRETV with a user-specific Fire TV implementation roadmap. It is NOT the upstream CINEFIRETV release repository.
 
 ## What was found and changed on 2026-10-24
 
@@ -16,7 +16,7 @@ The upstream AGENTS.md mirror description was written for the original author's 
 ## How to release later, if explicitly requested
 
 1. Fix baseline JVM tests and run actual 58U6HF device smoke tests.
-2. Verify versionCode, package com.lumora and signature match installed production APK.
+2. Verify versionCode, package com.cinefiretv and signature match installed production APK.
 3. Protect sensitive signing material outside repository and avoid echoing it in CI/output; user must authorize each release action.
 4. Decide distribution target (this private repository only, unless a separate authorization specifies otherwise).
 5. Audit Android signing and Github Action rights. Use a manual release pipeline only; never point to upstream author's GitLab/GitFlic/GitHub.

@@ -4,7 +4,7 @@ This report documents the actual imported baseline validation on an authorized l
 
 ## Environment and evidence
 
-- Repository: murilaiooo/lumorav2, main imported commit f580367.
+- Repository: murilaiooo/cinefiretvv2, main imported commit f580367.
 - Source version: 5.8-personal.11.
 - Gradle executed locally with --offline and --no-daemon.
 - No Fire TV was connected in the initial ADB enumeration; no device installation was performed.
@@ -35,7 +35,7 @@ Local test report: app/build/reports/tests/testDebugUnitTest/index.html
 ## APK
 
 A debug APK was created locally at:
-I:\codex\firetv-hisense\lumorav2\app\build\outputs\apk\debug\app-debug.apk
+I:\codex\firetv-hisense\cinefiretvv2\app\build\outputs\apk\debug\app-debug.apk
 
 It is deliberately Git-ignored and MUST NOT replace the separately signed production APK installed on the Fire TV. Any later release must use the original permitted signing credentials and verify package identity, keeping user data untouched.
 

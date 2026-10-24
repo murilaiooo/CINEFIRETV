@@ -1,7 +1,7 @@
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-player = root / 'app/src/main/java/com/lumora/player/PlayerManager.kt'
+player = root / 'app/src/main/java/com/cinefiretv/player/PlayerManager.kt'
 code = player.read_text(encoding='utf-8')
 old = '''            } else if (isExtraBufferingEnabled(context)) {
                 setLoadControl('''
@@ -26,7 +26,7 @@ new = '''            } else if (android.os.Build.VERSION.SDK_INT == 28 && androi
 assert code.count(old) == 1, 'PlayerManager anchor not unique'
 player.write_text(code.replace(old, new), encoding='utf-8')
 
-renderer = root / 'app/src/main/java/com/lumora/player/playback/AvOffsetRenderersFactory.kt'
+renderer = root / 'app/src/main/java/com/cinefiretv/player/playback/AvOffsetRenderersFactory.kt'
 code = renderer.read_text(encoding='utf-8')
 old = ''') : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers('''
@@ -44,7 +44,7 @@ new = ''') : DefaultRenderersFactory(context) {
 assert code.count(old) == 1, 'Renderer factory anchor not unique'
 renderer.write_text(code.replace(old, new), encoding='utf-8')
 
-diag = root / 'app/src/main/java/com/lumora/player/playback/PlayerDiagnostics.kt'
+diag = root / 'app/src/main/java/com/cinefiretv/player/playback/PlayerDiagnostics.kt'
 code = diag.read_text(encoding='utf-8')
 old = '''        override fun onPlaybackStateChanged(
             eventTime: AnalyticsListener.EventTime,
@@ -56,7 +56,7 @@ new = '''        override fun onPlaybackStateChanged(
             state: Int
         ) {
             if (android.os.Build.MODEL == "AFTHA001") {
-                android.util.Log.i("Lumora4KDiagnostics",
+                android.util.Log.i("CINEFIRETV4KDiagnostics",
                     "state=${stateToString(state)} bufferAheadMs=${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)}")
             }
             when (state) {'''
@@ -71,7 +71,7 @@ new = '''    private val analyticsListener = object : AnalyticsListener {
             elapsedMs: Long
         ) {
             if (android.os.Build.MODEL == "AFTHA001") {
-                android.util.Log.w("Lumora4KDiagnostics",
+                android.util.Log.w("CINEFIRETV4KDiagnostics",
                     "droppedVideoFrames=$droppedFrames intervalMs=$elapsedMs")
             }
         }
