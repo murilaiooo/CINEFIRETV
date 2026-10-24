@@ -47,3 +47,6 @@ This is a **preparation plan**, not permission to replace the existing TV instal
 - Existing test correction: draft **PR #9**, two Windows-portable assertions, independent of this audit and unmerged.
 - **Blocking prerequisites:** QuickJS native test setup and physical-device connection for true installed-state checks.
 - Recommended next independent PR: QuickJS host test harness, **not** a broad UI rewrite.
+
+## Additional P0 gate (concurrent main changes)
+Review remote main commits `ebbaa2c` and `19a4193` before release or branding changes: the current `AGENTS.md` claims the derivative is an original CINEFIRE/CINELANDIA work, and main's `LICENSE` was emptied. Draft [PR #11](https://github.com/murilaiooo/lumorav2/pull/11) restores the exact original license; do not consider this merged until reviewed. Preserve upstream copyright/attribution, and evaluate the user's requested **CINEFIRETV** visual identity in a dedicated PR without changing applicationId, signer or installed data.
