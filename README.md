@@ -38,7 +38,7 @@ The local Android project previously had release version 5.8-personal.10 on a sa
 
 ## Development rules
 
-1. Preserve the original Lumora name, logo/package identity, license and copyright.
+1. Preserve original authorship, license, package ID/signing/data compatibility and copyright. The owner permits a future CINEFIRETV user-facing name and original artwork, subject to a separate reviewed identity migration; no name/package change is part of this audit.
 2. The new design must be an original Android-native UI. Do not embed CineJoy code/scripts/site graphics.
 3. Every visible action works with a physical D-pad remote, including focus restoration.
 4. Live TV channel categories must always remain visible. Other browse pages may use full-width cinematic shelves.

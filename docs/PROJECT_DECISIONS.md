@@ -26,3 +26,6 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-20 | REQUIREMENT | Original app's accessible options should remain accessible through clearer Settings screens; no fake toggles or unsupported provider icons. |
 
 A historical observation is not continuous verification. If multiple requirements conflict, preserve functioning app and user data, then explicitly document tradeoffs rather than silently removing features.
+
+## Owner update — 2026-10-24 (identity permission only)
+The owner now allows the future **CINEFIRETV** visual/product name. This supersedes the *owner preference* portion of DEC-01 saying the visible app name can never change. It does **not** cancel DEC-01's original work attribution/license, DEC-02 data safety or DEC-15 signer/update requirements. The imported source currently enforces Lumora identity via a Gradle check; resolve this conflict only in a separately reviewed, tested branding PR. Audit/preparation work does not change any production identifiers or assets.

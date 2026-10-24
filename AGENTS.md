@@ -48,3 +48,11 @@ The preceding upstream section "Git homes and mirrors" describes LumoraPlayer's 
 - User-configured playlists, auth tokens, EPG feeds, exported app data, signing material and router/VPN records stay OUTSIDE Git. No device/system changes as a side effect of visual work.
 - Prior requirement: no torrent playback, including any indirect plugin/debrid magnet path. MainActivityPlugins.kt currently has a rejecting stub but outdated code references require audit.
 - Build/secret scans and physical Fire TV navigation/4K tests are mandatory before a release is claimed. Actual prior Windows test baseline: 378 JVM tests, 16 failures; honest evidence only.
+
+## Current derivative-only owner decision: CINEFIRETV (2026-10-24)
+
+The **current owner of this independent private derivative** expressly allows a future user-visible **CINEFIRETV** product name and original visual identity. The upstream identity prohibition above remains preserved verbatim as upstream historical material; **it is not the owner's latest project-brand preference for this independent derivative**.
+
+Do not interpret branding permission as authorization to remove upstream copyrights/license/notices, claim the original source as independently authored, evade trademark rules, switch package/applicationId, modify signer, wipe installed data or publish to upstream. The Gradle `verifyLumoraIdentity` guard still exists. An isolated future identity PR must review legality, adjust app-name/banner/icon guards deliberately, prove in-place update compatibility and run tests. This docs-only audit changes no installed/build identity; do not bypass current guard simply to make a new brand compile.
+
+For the latest evidence and actionable plan, see `docs/AUDIT_2026-10-24_TECHNICAL.md`, `docs/AUDIT_2026-10-24_VISUAL_REFERENCES.md` and `docs/CINEFIRETV_IMPLEMENTATION_PLAN.md`.
