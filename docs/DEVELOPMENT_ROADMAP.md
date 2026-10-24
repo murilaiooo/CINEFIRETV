@@ -1,4 +1,4 @@
-# CINEFIRETV V2: ordered development roadmap
+# CINEFIRETV: ordered development roadmap
 
 Status 2026-10-24: source imported; new cinematic UI design is documented but not yet built. Master contract: [29-section design specification](CINEFIRETV_CINEJOY_TV_REDESIGN_MASTER_SPEC.md).
 

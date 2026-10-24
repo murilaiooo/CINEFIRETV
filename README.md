@@ -1,4 +1,4 @@
-# CINEFIRETV V2
+# CINEFIRETV
 
 Private, noncommercial TV-first development of CINEFIRETV. This repository imports a locally customized version of [CINEFIRETV](https://github.com/CINEFIRETVPlayer/CINEFIRETV), preserves its app identity and original license, and documents a cinematic TV interface redesign.
 

@@ -6,7 +6,7 @@ This is a noncommercial derivative of [CINEFIRETVPlayer/CINEFIRETV](https://gith
 
 License: PolyForm Noncommercial License 1.0.0, kept at repository root. This is not MIT for the 5.8 release; no commercialization or rebranding is authorized by this repository.
 
-The owner created murilaiooo/cinefiretvv2 as a separate empty GitHub repository with a README, not using GitHub's Fork button. The imported snapshot cannot be represented as a GitHub-native fork. We imported the personally customized source tree with attribution and retained earlier history in its original local working folder. Local branch history spans baseline 1a36c66 through 4K fix a080239, plus uncommitted personal.11 improvements.
+The owner created murilaiooo/cinefiretv as a separate empty GitHub repository with a README, not using GitHub's Fork button. The imported snapshot cannot be represented as a GitHub-native fork. We imported the personally customized source tree with attribution and retained earlier history in its original local working folder. Local branch history spans baseline 1a36c66 through 4K fix a080239, plus uncommitted personal.11 improvements.
 
 Original README retained at docs/UPSTREAM_README.md; existing source copyrights and LICENSE intact.
 

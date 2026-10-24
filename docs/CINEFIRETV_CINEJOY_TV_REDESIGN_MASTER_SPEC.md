@@ -647,7 +647,7 @@ You are implementing a complete TV-first visual and UX overhaul of CINEFIRETV. U
 
 # 16. REVISION 2: measured visual reference and mandatory redlines (2026-10-23)
 
-**Interpretation rule:** Sections 16 onward are the authoritative V2 redline and take precedence over qualitative or conflicting measurements in Sections 1–15. Keep the earlier feature-preservation requirements. This revision used the exact uploaded screenshot, existing CINEFIRETV repository screenshots and inspected source files. It is a design specification, not proof that the app has been changed.
+**Interpretation rule:** Sections 16 onward are the authoritative redline and take precedence over qualitative or conflicting measurements in Sections 1–15. Keep the earlier feature-preservation requirements. This revision used the exact uploaded screenshot, existing CINEFIRETV repository screenshots and inspected source files. It is a design specification, not proof that the app has been changed.
 
 **Safety of reference:** Multiple third-party scanners flagged cinejoy.pk as potentially malicious in October 2026. Do not execute or embed its scripts, ad code, CSS bundles, APKs or player components. Use the user-supplied picture for visual observation and build ORIGINAL native Android UI, using legally available poster/backdrop assets.
 
@@ -1276,7 +1276,7 @@ No acceptance based only on a screenshot at 25% zoom. At minimum include full sc
 
 # 24. Implementation handoff: how to execute this revision
 
-1. Read all sections of this file, paying special attention to V2 overrides in Sections 16-24.
+1. Read all sections of this file, paying special attention to overrides in Sections 16-24.
 2. Inspect actual installed CINEFIRETV version/build and do not assume current repository screenshots match newest release.
 3. Keep stable backup, package identity, user data and current providers.
 4. Establish a pixel-baseline asset pack containing all user-supplied reference screenshots only with user-approved local copies. Name ref-home, ref-details, ref-library, ref-player, ref-subtitles etc based on their ACTUAL visible content, not guesses.
@@ -1297,7 +1297,7 @@ No acceptance based only on a screenshot at 25% zoom. At minimum include full sc
 
 # 25. REVISION 3 (2026-10-24): two new reference screenshots, strict existing-feature-only mapping
 
-**This section extends V2, not the core feature set.** The user supplied two additional CineJoy screenshots: a full-page Settings screen and a Search/Trending screen. Translate their composition, density, typography and controls to the REAL CINEFIRETV feature inventory. Do not introduce capabilities that are present only in CineJoy.
+**This section extends, not the core feature set.** The user supplied two additional CineJoy screenshots: a full-page Settings screen and a Search/Trending screen. Translate their composition, density, typography and controls to the REAL CINEFIRETV feature inventory. Do not introduce capabilities that are present only in CineJoy.
 
 Source images (conversation attachments, not bundled with this repository):
 - R9 SETTINGS: image(20261024-065253).png, original source raster **1173 × 2048 px**.

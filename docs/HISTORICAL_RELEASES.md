@@ -13,7 +13,7 @@ Collected 2026-10-24 from user conversation, saved production artifact names, lo
 | personal.9 | 2026-10-22 | Nightfall complete visual refactor: spotlight, menus, focus, player, source/settings/dialogs |
 | personal.10 | 2026-10-22 | Bounded Fire OS 7 buffering, async MediaCodec queue, 4K diagnostics |
 | personal.11 local source | 2026-10-23/24 | Category collapse removed, categories stay visible on TV; adapter Unicode fixed |
-| cinefiretvv2 GitHub import | 2026-10-24 | Custom source baseline + complete V3 design specification, documentation and debug-build validation |
+| cinefiretv GitHub import | 2026-10-24 | Custom source baseline + complete V3 design specification, documentation and debug-build validation |
 
 Important local source commits: 1a36c66 (5.8 starting baseline), b32f791 (personal.8 no torrent baseline), 7e0b6e4 (Nightfall tokens), 19c258a (nav rail), 393cc18 (spotlight, details, player), ce8dcde (Search/Settings/guide focus), 7cea743 (loading and episodes), 825b47d (cast, multiview, catch up), 29466ae (personal.9), d5146a4 (focus fallback), a080239 (Fire OS 4K tuning).
 

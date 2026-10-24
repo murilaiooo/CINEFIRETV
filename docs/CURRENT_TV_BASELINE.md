@@ -1,4 +1,4 @@
-# CINEFIRETV V2 baseline: source vs installed TV
+# CINEFIRETV baseline: source vs installed TV
 
 Recorded 2026-10-24. No private streaming URL, account, QR code, API token or TV IP address is included.
 

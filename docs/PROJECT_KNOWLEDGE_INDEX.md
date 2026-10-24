@@ -1,4 +1,4 @@
-# CINEFIRETV V2 engineering knowledge index
+# CINEFIRETV engineering knowledge index
 
 Compiled 2026-10-24. This is curated technical history and design decisions, not a dump of personal data. Consult the code and actual installed Fire TV state before declaring an old observation current.
 

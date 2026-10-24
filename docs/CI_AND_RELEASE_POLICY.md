@@ -1,4 +1,4 @@
-# CI and publishing policy for CINEFIRETV V2
+# CI and publishing policy for CINEFIRETV
 
 This repository is a private noncommercial derivative of CINEFIRETV with a user-specific Fire TV implementation roadmap. It is NOT the upstream CINEFIRETV release repository.
 
