@@ -48,3 +48,8 @@ No current TV screenshots or real control focus traces; no current APK/signature
 3. Re-check all reachable settings/navigation actions and persistence.
 4. Once ADB is available, read-only device package/version then capture sanitized focused-UI evidence and 4K/Multiview metrics.
 5. Isolate all production fixes and new UI phases into separate PRs.
+
+## Concurrent remote main changes discovered after baseline
+- Remote `main` advanced from `79894d4` to `19a4193` during this audit. Commit `ebbaa2c` changed the `AGENTS.md` authorship wording to claim **CINEFIRE by CINELANDIA TM**, inconsistent with unchanged original Lumora Kotlin copyright and the user's requested **CINEFIRETV** brand; it also left the license statement malformed. **P0 attribution/provenance review** before publication.
+- Commit `19a4193` replaced the 5,338-byte PolyForm Noncommercial 1.0.0 `LICENSE` and its `Required Notice` with one newline. **P0 license compliance blocker**. [Draft PR #11](https://github.com/murilaiooo/lumorav2/pull/11) proposes restoring the exact previous license. Do not assume it is merged.
+- The Kotlin/test evidence in this report pertains to the unchanged Android source at baseline `79894d4`, while the repository's newer `main` must be reconciled before integration. Keep license restoration, branding and UI changes separately reviewed. Do not overwrite the owner's concurrent remote edits.
