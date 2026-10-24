@@ -1719,3 +1719,64 @@ Your mission is a visually faithful, television-native Lumora redesign. Read all
 
 **Definition of completion for these two references:** Pixel-coordinate/proportion audit, working native focus navigation, zero inaccessible old features, verified signed update without data loss, actual TV screenshots and user sign-off. New reference files should be retained privately during implementation if available; do not ship or redistribute CineJoy screenshots/assets in the APK.
 
+
+---
+
+# 30. Revision 4, 2026-10-24: six-image verified reference set and CINEFIRETV decision
+
+This section is a new **audit addendum**. It does NOT authorize an all-screen implementation in this branch. Read the [per-image pixel audit](AUDIT_2026-10-24_VISUAL_REFERENCES.md), [technical findings](AUDIT_2026-10-24_TECHNICAL.md) and [implementation gates](CINEFIRETV_IMPLEMENTATION_PLAN.md) before future work.
+
+## 30.1 The six newly supplied raster references
+- Search, `image(20261024-080052).png`: 1920×1711. Source composition and top-nav/search/poster geometry confirmed; use current native Search only.
+- Settings variant A, `image(20261024-080056).png`: 1173×2048. Fixed narrow web content column with changing satin-green header.
+- Settings variant B, `image(20261024-080101).png`: 1173×2048. Same functional layout as A; upper decorative art differs markedly but lower control region is effectively unchanged. **Do not infer a need for continuous animation.**
+- Movie Details, `image(20261024-080106).png`: 949×2048. Film hero, cast, trailers, website comments, related posters. Comments are visual-only and MUST NOT be invented.
+- Series Details, `image(20261024-080114).png`: 1442×2048. Brighter hero, season selector, 16:9 episodes, cast, website comments, suggestions. Restore focus after entering/back from an episode.
+- Long Home, `image(20261024-080119).png`: 480×2048. Website hero, Continue Watching, provider logos and many shelves. Preserve actual configured providers and virtualize native catalog rails.
+
+Source raster pixels **are not Fire TV dp**. No screenshot is an asset license or a code source. Do not ship source screenshots, site identity/footers, actors' photography or CineJoy scripts. TV geometry must be independently measured. This revision supplements R1-R10 nomenclature from historical screenshots; different attachment filenames or raster framing do not imply newly implemented features.
+
+## 30.2 User-approved new presentation identity
+The current owner explicitly authorized using **CINEFIRETV** as the future visual/product identity. Older imported documentation (e.g., README/AGENTS and DEC-01) currently requires retaining Lumora name/logo, while `verifyLumoraIdentity` and source copyrights also enforce historic app identity. This is a **known unresolved change-control conflict**, not a reason to silently rename `com.lumora` or bypass checks.
+
+Future independent identity PR should define whether title, launcher icon, TV banner, app strings and About wording change; verify originality, upstream credit, noncommercial license and any trademark restrictions; adapt source identity checks in a reviewed/tested manner; and **preserve existing applicationId, signer and persisted data** for in-place updates unless a separately proven migration is approved. Neither user-facing branding nor app identifiers are changed by this audit.
+
+## 30.3 Newly grounded design decisions
+- Settings' two source variants share fixed controls and only change backdrop. Choose a static/downsampled subtle green header, not a continuously decoded or animated screen-wide material.
+- Bright hero photography in Series and dark photography in Film need independent adaptive gradient scrims; a single fixed alpha will fail one case.
+- Search's five-column web poster grid is a spacious landing state, while long Home's tight poster rails are separate densities. Adjust by measured 960×540dp-ish TV effective bounds, not literal website width.
+- No website comments, people search, streaming-brand icon row, synthetic server ordering, Ads or Febbox unless a current backed capability exists.
+- Prioritize correct native focus, artwork bitmap bounds and poster recycling before tiny color/spacing refinements. Preserve default yellow text/black outline/PT-BR captions and bounded 4K buffer.
+
+---
+
+# 30. AUDIT ADDENDUM (2026-10-24): six new supplied image files, CINEFIRETV naming request, test baseline
+
+**Status: reference audit only, not completed UI and not a release.** The current message supplies six additional web reference captures V1-V6, independently catalogued in [AUDIT_2026-10-24_VISUAL_REFERENCES.md](AUDIT_2026-10-24_VISUAL_REFERENCES.md). Detailed P0/P1 audit and incremental plan: [AUDIT_2026-10-24_TECHNICAL.md](AUDIT_2026-10-24_TECHNICAL.md) and [CINEFIRETV_IMPLEMENTATION_PLAN.md](CINEFIRETV_IMPLEMENTATION_PLAN.md).
+
+## 30.1 User identity decision and compatibility gate
+
+The user now explicitly permits a **CINEFIRETV** visual/app identity instead of the earlier requested Lumora presentation. The inherited README, AGENTS.md and Gradle `verifyLumoraIdentity` task still constrain current source identity and differ from this request. This revision records the decision for **future, separate, reviewed work**, and does not bypass those checks now. Evaluate original-source licensing, required copyright/provenance attribution, trademarks, update signature and app-data preservation before any rebranding implementation. Prefer leaving `applicationId=com.lumora` and signing identity unchanged for an in-place upgrade unless an independently verified migration preserves all data and user settings. The user's name preference is not a legal conclusion.
+
+## 30.2 Screen-by-screen references
+
+- **V1 Search (1920×1711 px):** centered title and pill input, only real history chips, five-across large poster grid when feasible. Adapt search hint to actual Live, Films, Series and EPG indexing, **not people search**. Static optimized green backdrop; never animated continuous effect.
+- **V2 Settings (1173×2048 px):** x≈347-822 web content column with small controls, transparent floating top nav and vivid satin header. For TV, use larger fonts/targets and two-column native Settings, not a 40%-wide desktop web form.
+- **V3 Settings (1173×2048 px):** same UI proportions/positions as V2 but materially different green top artwork state. Infer decorative variation only, **not a requirement to animate the background**. Preserve all currently wired settings and user preferences.
+- **V4 Film Details, Animals (949×2048 px):** film-specific full-width hero with strong scrim, supported real Play/Source/List/Trailer actions, actual cast and relevant recommendations. No CineJoy comment/social backend copied.
+- **V5 Series Details, Grey's Anatomy (1442×2048 px):** art-led hero and 16:9 episode row, actual seasons, progress/watched state, cast and relevant recommendations, separate focus graph. No fictional episode ratings/sort/actions.
+- **V6 Home (480×2048 px):** cinematic featured hero, Continue Watching, configured sources and horizontally scrollable shelves. Implement only real sources, no hard-coded OTT brand icons or gratuitous decoding.
+
+Images' hashes, proportions and shared tokens are in the visual audit. These captures are **source raster px**, not Android dp. No image content may be included in the shipping APK.
+
+## 30.3 Nonnegotiable functionality and performance
+
+- Live TV categories remain always visible on TV; no collapse control or focus dead end.
+- Preserve PT-BR preferred subtitles, yellow text/black outline, existing player buffering for AFTHA001, and exactly one visible subtitle track/layer. Actual duplicate-layer behavior still requires testing.
+- Torrent/magnet are blocked at currently observed resolver stub; remaining plugin/Stremio/infoHash/debrid routes require audited denial tests before any stronger claim.
+- Never introduce CineJoy-only sign-in, Febbox, advertising, Watch Party, comments, people-search or social recommendations.
+- Maintain sports, catch-up, EPG, DVR, real configured providers, settings, favorites, Multiview, plugins and existing data.
+
+## 30.4 Explicit baseline gates
+
+The local Windows suite reproduced **378 tests and 16 failures** on the imported baseline. A separate test-only branch/PR #9 corrects two host path assertions; full rerun on that branch is **378 tests, 14 failures**, all QuickJS desktop-native test setup. The documentation branch does **not** contain those test fixes. An ADB device was not connected, so installed APK/version, current 4K performance and actual TV screenshot delta are not verified. Before implementing any screen, follow the incremental plan and use fresh physical-remote evidence.

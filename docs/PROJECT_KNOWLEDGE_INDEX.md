@@ -43,6 +43,25 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 - The third-party dumbtv launcher supplies HOME and HDMI behavior outside the Lumora application. Never alter system navigation as a consequence of UI redesign.
 - Debug build passed on October 24; 16 of 378 JVM tests failed, requiring independent repair.
 
+## New audit deliverables (2026-10-24)
+
+- [Technical findings and test triage](AUDIT_2026-10-24_TECHNICAL.md): reproduced host JVM failures, two test corrections, and verified vs pending device/security findings.
+- [Six screenshot visual reference audit](AUDIT_2026-10-24_VISUAL_REFERENCES.md): independent V1-V6 image dimensions/checksums, anatomy, feature mapping and TV-only adaptations.
+- [CINEFIRETV incremental implementation plan](CINEFIRETV_IMPLEMENTATION_PLAN.md): small PR stages, source owners, acceptance checks and device tests.
+- Test-only fixes are separate in draft PR #9, branch `fix/20261024-windows-path-tests`, not merged. After that branch's changes, the suite repro was 378 tests with 14 remaining host QuickJS failures. The `main` baseline still contains 16 failures until the PR is merged.
+- User requests **CINEFIRETV** as the redesigned app's name. Existing app identifier/branding check and older docs disagree; this is an explicit migration decision for a later audited change, not an identity change already applied.
+
 ## How to continue work
 
 Start with git status, read this index, roadmap and design spec. Check exact app package/version/cert on the TV using read-only ADB before making installed-state claims. Reproduce target screen on the physical remote, implement one screen per branch, keep API/codec/provider handling intact, avoid uploading private captures, run tests, and provide visual/performance evidence. No all-at-once replacement.
+
+## 2026-10-24 follow-up audit (newer than baseline validation)
+
+This section is a chronological addendum, not a rewrite of the imported source history.
+
+- [Technical audit](AUDIT_2026-10-24_TECHNICAL.md): confirmed environment, 378-test reproduction, root causes and ranked source findings.
+- [Six-image visual audit](AUDIT_2026-10-24_VISUAL_REFERENCES.md): exact supplied filenames, pixel dimensions and original-only native-TV mapping (Search, two Settings states, Film Details, Series Details, long Home).
+- [Small-change plan](CINEFIRETV_IMPLEMENTATION_PLAN.md): phased dependencies, regression gates, code ownership and release protection.
+- Draft [PR #9](https://github.com/murilaiooo/lumorav2/pull/9): Windows file-path unit-test fix. Before: 16/378 failed. After: 14/378 failed, all QuickJS; PR remains unmerged and independent of the docs audit.
+- New owner preference: CINEFIRETV can be the eventual user-visible identity. Previous Lumora-brand constraints in README/AGENTS/design docs have not yet been rewritten or bypassed; package/signing/data and original authorship/license must be assessed in an independent identity PR. This audit did **not** rename or repackage the app.
+- No current ADB-connected device was available. Installed APK parity, D-pad, 4K, subtitle uniqueness and actual TV screenshots remain device-validation gates.
