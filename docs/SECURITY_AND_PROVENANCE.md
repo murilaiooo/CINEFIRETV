@@ -31,3 +31,10 @@ Other flagged strings are test-only placeholder URLs/tokens in parser and ClearK
 - Before every push: review staged file paths, check for secrets, compile and run relevant tests.
 - Do not mix source/provider migration, player buffering experiments and design-only refactoring.
 - Never publish private app backups even if the repository is private today.
+
+
+## Independent GitHub repository release protection (2026-10-24)
+
+During knowledge consolidation we discovered that imported upstream .github/workflows/release.yml was configured to run on every main push, build/sign an APK, create releases and mirror artifacts to original project's external Git homes when secrets exist. This is inappropriate for this independent, private development repository.
+
+The executable workflow was moved to docs/UPSTREAM_RELEASE_WORKFLOW.reference.yml.txt for historical reference. Only validation-only CI now runs automatically, without signing secrets, production credentials or debug APK artifact uploads. See docs/CI_AND_RELEASE_POLICY.md. The upstream three-mirror Git instructions within AGENTS.md apply only to the original author's repository; a new repo-specific appendix explicitly prohibits pushes/releases to those homes.

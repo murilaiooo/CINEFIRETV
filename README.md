@@ -6,13 +6,24 @@ Private, noncommercial TV-first development of Lumora. This repository imports a
 
 ## Documentation
 
+**Start with the [project knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md)**. It distinguishes actual source behavior, dated experiments, user requirements and visual proposals.
+
 | Document | What it contains |
 | --- | --- |
-| [Design master specification](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | Detailed English TV UI/UX blueprint, geometry, subtitles, navigation and test criteria |
+| [Knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md) | All engineering context and evidence hierarchy |
+| [Product decisions](docs/PROJECT_DECISIONS.md) | Nonnegotiable requirements, existing vs proposed features |
+| [Release history](docs/HISTORICAL_RELEASES.md) | Historical personal APK changes and migrations |
+| [Feature and code map](docs/FEATURE_AND_CODE_MAP.md) | Existing modules, implementation owners, torrent restriction |
+| [Playback and device findings](docs/PLAYBACK_AND_DEVICE_FINDINGS.md) | Real 4K, decoder, router, VPN and multiview test findings |
+| [Operations and recovery](docs/OPERATIONS_AND_RECOVERY.md) | Safe upgrades, signing separation and rollback |
+| [Open engineering issues](docs/OPEN_ENGINEERING_ISSUES.md) | P0/P1 focus, native tests, EPG, subtitles and code audits |
+| [Design master specification](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | 29-section TV UI/UX blueprint, geometry, subtitles and D-pad |
 | [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation phases, priority and acceptance gates |
-| [Current TV baseline](docs/CURRENT_TV_BASELINE.md) | Verified source features and device verification limitations |
-| [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | License, derivation, source attribution and privacy requirements |
-| [Original project README](docs/UPSTREAM_README.md) | Lumora original documentation |
+| [Current TV baseline](docs/CURRENT_TV_BASELINE.md) | Verified source features and installed-device caveats |
+| [Validation report](docs/VALIDATION_2026-10-24.md) | Debug APK builds; 16/378 JVM tests failed |
+| [CI and release safety](docs/CI_AND_RELEASE_POLICY.md) | Validation-only actions; upstream auto-release disabled |
+| [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | License, attribution and privacy requirements |
+| [Original project README](docs/UPSTREAM_README.md) | Original Lumora documentation |
 | [Historic design audit](docs/design-review-2026-10.md) | Existing navigation/focus issues |
 
 ## Imported current baseline
@@ -43,7 +54,7 @@ Use Android Studio or, from this repository on Windows, run:
     gradlew.bat :app:assembleDebug
     gradlew.bat :app:testDebugUnitTest
 
-Release signing is intentionally not provided in Git. A debug-signed APK cannot update the existing personally signed release without an authorized matching signature. Do not uninstall or clear the installed app.
+Release signing is intentionally not provided in Git. A debug-signed APK cannot update the existing personally signed release without an authorized matching signature. Do not uninstall or clear the installed app. The imported upstream automatic release/mirroring workflow has been disabled for this independent repository; GitHub CI validates only and does not publish APKs.
 
 ## Origin and licensing
 

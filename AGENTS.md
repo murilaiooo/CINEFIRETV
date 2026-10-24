@@ -34,3 +34,17 @@ Lumora is published from this one working tree to three git homes. `origin` carr
 Tokens for all three homes live in `.git/credentials` via the repo-local `credential.helper = store --file=.git/credentials`; they are never committed. Never paste tokens into tracked files, logs, issues, or release notes. When publishing releases, keep all three homes in sync — `.github/workflows/release.yml` already publishes release assets to the GitLab and GitFlic homes through their APIs.
 
 The legacy `LumoraPlayer/Lumora` repository is a release-mirror target only (the `MIRROR_REPO` variable in each GitHub home reads it). Its own `Build APK` workflow is **disabled on purpose**: mirroring pushes every tag there, and its stale `main` used to trigger that workflow's old copy — which built stale code, fell back to generic release notes, and mirrored that junk back over the real releases on GitHub, GitLab and GitFlic. Do not re-enable it unless its `main` is synced with this repo, and clear its `MIRROR_REPO` variable if you ever do. Release notes come from the tag commit's `## x.y` section of `CHANGELOG.md`, so a release tag must be cut after the changelog entry exists.
+
+
+## Lumora V2 derivative repository: local safety supplement (2026-10-24)
+
+The preceding upstream section "Git homes and mirrors" describes LumoraPlayer's original publication infrastructure. It is historical UPSTREAM guidance and DOES NOT describe this independent derivative working tree.
+
+- This repository's **only writable intended remote** is origin: https://github.com/murilaiooo/lumorav2.git. The upstream LumoraPlayer/Lumora remote exists for reading/comparing source, never for this user's pushes, releases or mirror propagation.
+- Do NOT add upstream's three push URLs, upstream account tokens, signing secrets, mirror jobs or release automation to this derivative. The original auto-release workflow was moved to docs/UPSTREAM_RELEASE_WORKFLOW.reference.yml.txt as non-executable reference.
+- CI is intentionally validation-only: no release artifacts uploaded, signing, token injection or automatic publish. Do not restore release automation without separately evaluating authorization, secrecy and installed-app signing identity.
+- Read docs/PROJECT_KNOWLEDGE_INDEX.md and docs/PROJECT_DECISIONS.md before every significant coding change. The final TV design has NOT been implemented. The detailed spec in docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md is the design contract, not source state.
+- Preserve the original Lumora name, logos, license, package and notices. Changing the presentation/layout while keeping Lumora identity must not be interpreted as creating a different branded app.
+- User-configured playlists, auth tokens, EPG feeds, exported app data, signing material and router/VPN records stay OUTSIDE Git. No device/system changes as a side effect of visual work.
+- Prior requirement: no torrent playback, including any indirect plugin/debrid magnet path. MainActivityPlugins.kt currently has a rejecting stub but outdated code references require audit.
+- Build/secret scans and physical Fire TV navigation/4K tests are mandatory before a release is claimed. Actual prior Windows test baseline: 378 JVM tests, 16 failures; honest evidence only.
