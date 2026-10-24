@@ -1,0 +1,42 @@
+# Build/IDE/tool caches
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.slim/
+node_modules/
+package-lock.json
+package.json
+*.log
+
+# Sensitive signing and config
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+
+# Local private data and app backups
+backups/
+private/
+.local/
+reference-private/
+*.apk
+*.aab
+*.m3u
+*.m3u8
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+*.backup
+
+# Personal code assistant state
+CLAUDE.md
+.claude/
