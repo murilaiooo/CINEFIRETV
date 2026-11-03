@@ -18,7 +18,7 @@ import java.io.InputStreamReader
 /**
  * Fast, streaming M3U playlist parser.
  * Handles standard IPTV M3U format with EXTINF tags.
- * Classifies entries as LIVE, MOVIE, or SERIES based on group-title heuristics.
+ * Classifies entries as LIVE, MOVIE, or SERIES - see [classifyMediaType] for the precedence.
  */
 object M3uParser {
 
@@ -43,6 +43,14 @@ object M3uParser {
     private val MOVIE_TVG_TYPES = setOf("movie", "movies", "vod", "film")
     private val SERIES_TVG_TYPES = setOf("series", "serie", "tv", "show", "tvshow", "tv-show")
     private val LIVE_TVG_TYPES = setOf("live", "channel", "tv channel")
+    /** Finite media files. HLS (.m3u8), MPEG-TS, DASH and extensionless URLs prove nothing
+     *  either way - live and VOD both use them - so only these can make an entry VOD without
+     *  an explicit tvg-type or Xtream path. */
+    private val VOD_FILE_EXTENSIONS = setOf(
+        "mp4", "mkv", "avi", "mov", "m4v", "webm", "wmv", "mpg", "mpeg", "flv", "3gp", "ogv", "divx"
+    )
+    /** Round-the-clock markers: "Movies 24/7", "Friends 24h", "Series 24x7", "Filmes 24 horas". */
+    private val ALWAYS_ON_MARKER = Regex("""(?i)\b24\s*[/x]\s*7\b|\b24\s*h(rs|oras)?\b|\b24\s+horas\b|\b24/24\b""")
 
     /** Parse an M3U playlist from a URL using the provided OkHttp client. */
     suspend fun parseFromUrl(url: String, client: OkHttpClient): ParseResult =
@@ -94,10 +102,26 @@ object M3uParser {
      * sitting in Live TV. Worse, the two keyword sets overlap: "TV VOD" is a series group that
      * contains "vod", so with movies tested first every show in it landed in Films.
      *
-     * So the order is: what the playlist states outright, then what the URL structure proves,
-     * then the group name as a heuristic, then live as the historical default.
+     * The opposite failure is worse (issue #15): public *live* playlists file round-the-clock
+     * channels under "Movies" and "Series", and trusting the group name put 117 linear channels
+     * in the Movies tab on the Fire TV test. A category label is not proof of media type.
+     *
+     * So the order is:
+     *  1. `tvg-type` - the playlist saying so outright.
+     *  2. Xtream URL layout - /series/, /movie/, /live/ are structural.
+     *  3. A 24/7 marker on the name or group - a channel *about* films is still a channel.
+     *  4. A finite media file (.mp4/.mkv/...). Only here may the group name or an SxxEyy tag
+     *     choose MOVIE vs SERIES; a file with a channel identity (tvg-id, tvg-chno, catchup)
+     *     and no VOD word stays LIVE, a bare file with neither is a film.
+     *  5. Everything else (HLS, MPEG-TS, DASH, extensionless) is LIVE whatever its group says.
      */
-    private fun classifyMediaType(tvgType: String?, group: String?, url: String): MediaType {
+    internal fun classifyMediaType(
+        tvgType: String?,
+        group: String?,
+        url: String,
+        name: String = "",
+        hasChannelIdentity: Boolean = false
+    ): MediaType {
         // 1. The provider saying so directly. Nothing beats this.
         when (tvgType?.trim()?.lowercase().orEmpty()) {
             in SERIES_TVG_TYPES -> return MediaType.SERIES
@@ -114,11 +138,27 @@ object M3uParser {
             "/live/" in lowerUrl -> return MediaType.LIVE
         }
 
-        // 3. Group name keywords, series first - see SERIES_GROUP_KEYWORDS.
-        val lower = group?.lowercase() ?: return MediaType.LIVE
-        if (SERIES_GROUP_KEYWORDS.any { lower.contains(it) }) return MediaType.SERIES
+        // 3. Round-the-clock channels, whatever category they were filed under.
+        if (ALWAYS_ON_MARKER.containsMatchIn(name) || ALWAYS_ON_MARKER.containsMatchIn(group.orEmpty())) {
+            return MediaType.LIVE
+        }
+
+        // 4./5. Only a finite file can be VOD; group keywords (series first - see
+        // SERIES_GROUP_KEYWORDS) merely pick which kind.
+        if (urlExtension(lowerUrl) !in VOD_FILE_EXTENSIONS) return MediaType.LIVE
+        val lower = group?.lowercase().orEmpty()
+        if (SERIES_GROUP_KEYWORDS.any { lower.contains(it) } || m3uEpisodeTag(name) != null) return MediaType.SERIES
         if (MOVIE_GROUP_KEYWORDS.any { lower.contains(it) }) return MediaType.MOVIE
-        return MediaType.LIVE
+        return if (hasChannelIdentity) MediaType.LIVE else MediaType.MOVIE
+    }
+
+    /** Lower-case extension of the URL's last path segment, ignoring query, fragment and a
+     *  Kodi `|header=` suffix; null when the segment has none. */
+    private fun urlExtension(lowerUrl: String): String? {
+        val path = lowerUrl.substringBefore('|').substringBefore('?').substringBefore('#')
+        val segment = path.substringAfterLast('/')
+        val dot = segment.lastIndexOf('.')
+        return if (dot in 0 until segment.length - 1) segment.substring(dot + 1) else null
     }
 
     private fun parse(lineIterator: Iterator<String>, baseDir: File? = null): ParseResult {
@@ -206,6 +246,7 @@ object M3uParser {
         var tvgType: String? = null
         var year: String? = null
         var rating: String? = null
+        var catchup: String? = null
 
         if (extInf != null) {
             val attrRegex = """(\w[\w-]*)\s*=\s*"([^"]*)"""".toRegex()
@@ -221,6 +262,7 @@ object M3uParser {
                     "group-title" -> group = match.groupValues[2]
                     "year" -> year = match.groupValues[2]
                     "rating" -> rating = match.groupValues[2]
+                    "catchup", "catchup-source", "timeshift" -> catchup = match.groupValues[2]
                 }
             }
 
@@ -231,7 +273,10 @@ object M3uParser {
             }
         }
 
-        val mediaType = classifyMediaType(tvgType, group, cleanUrl)
+        val mediaType = classifyMediaType(
+            tvgType, group, cleanUrl, name,
+            hasChannelIdentity = !tvgId.isNullOrBlank() || !tvgChno.isNullOrBlank() || !catchup.isNullOrBlank()
+        )
         // m3u_plus panels list every episode as its own entry ("Show (2026) S01E02").
         // Stamp the episode number and the parent show id (the categoryId slot Xtream
         // parseEpisode fills) so the catalog can collapse these rows into one card per

@@ -113,4 +113,81 @@ class M3uParserClassificationTest {
     fun `plain series group still classifies as series`() {
         assertEquals(MediaType.SERIES, classify("""group-title="Series",A Show""", "https://ex.com/1.mkv"))
     }
+
+    // ── Issue #15: a category label is not proof of media type ──
+
+    private fun parseAll(body: String) = M3uParser.parse("#EXTM3U\n$body").channels
+
+    @Test
+    fun `linear channel in a Movies group stays live`() {
+        assertEquals(
+            MediaType.LIVE,
+            classify("""tvg-id="CineFilmes.br" tvg-logo="x.png" group-title="Movies",Cine Filmes""", "https://cdn.ex.com/cinefilmes/index.m3u8")
+        )
+        assertEquals(MediaType.LIVE, classify("""group-title="Movies",Pluto Filmes""", "https://ex.com/play/abc.m3u8"))
+        assertEquals(MediaType.LIVE, classify("""group-title="Filmes",Canal Filmes""", "http://ex.com:8080/12345"))
+    }
+
+    @Test
+    fun `linear channel in a Series group stays live`() {
+        assertEquals(MediaType.LIVE, classify("""tvg-id="x" group-title="Series",Seriados""", "https://ex.com/s/index.m3u8"))
+        assertEquals(MediaType.LIVE, classify("""group-title="TV Shows",Sitcoms Channel""", "https://ex.com/sitcoms.ts"))
+    }
+
+    @Test
+    fun `round the clock channels stay live even when they point at a file`() {
+        assertEquals(MediaType.LIVE, classify("""group-title="Movies",Action Movies 24/7""", "https://ex.com/a.mp4"))
+        assertEquals(MediaType.LIVE, classify("""group-title="Series 24h",Friends""", "https://ex.com/f.mkv"))
+        assertEquals(MediaType.LIVE, classify("""group-title="Filmes",Filmes 24 Horas""", "https://ex.com/f.mp4"))
+    }
+
+    @Test
+    fun `explicit tvg-type movie is a film whatever the url`() {
+        assertEquals(MediaType.MOVIE, classify("""tvg-type="movie" group-title="Action",A Film""", "https://ex.com/a.m3u8"))
+    }
+
+    @Test
+    fun `explicit tvg-type series episodes group under one show`() {
+        val eps = parseAll(
+            "#EXTINF:-1 tvg-type=\"series\" group-title=\"Drama\",Fixture Show (2024) S01E01\nhttps://ex.com/s/1.m3u8\n" +
+                "#EXTINF:-1 tvg-type=\"series\" group-title=\"Drama\",Fixture Show (2024) S01E02\nhttps://ex.com/s/2.m3u8\n"
+        )
+        assertEquals(listOf(MediaType.SERIES, MediaType.SERIES), eps.map { it.mediaType })
+        assertEquals(listOf(1, 2), eps.map { it.episodeNum })
+        assertEquals(1, eps.map { it.categoryId }.distinct().size)
+    }
+
+    @Test
+    fun `media files in a vod group are vod`() {
+        assertEquals(MediaType.MOVIE, classify("""group-title="Filmes | Ação",Um Filme (2021)""", "https://ex.com/v/um-filme.mp4"))
+        assertEquals(MediaType.SERIES, classify("""group-title="Drama",Uma Serie S02E05""", "https://ex.com/v/uma-serie-s02e05.mkv"))
+    }
+
+    @Test
+    fun `a bare media file with no channel identity is a film`() {
+        assertEquals(MediaType.MOVIE, classify("""group-title="Action",Some Film""", "https://ex.com/v/film.mkv?token=1"))
+    }
+
+    @Test
+    fun `a media file carrying a channel identity and no vod word stays live`() {
+        assertEquals(MediaType.LIVE, classify("""tvg-id="loop.us" group-title="General",Loop Channel""", "https://ex.com/loop.mp4"))
+        assertEquals(MediaType.LIVE, classify("""catchup="default" group-title="News",News Loop""", "https://ex.com/news.mp4"))
+    }
+
+    @Test
+    fun `mixed playlist keeps each entry in its own catalogue`() {
+        val types = parseAll(
+            "#EXTINF:-1 tvg-id=\"a\" group-title=\"Movies\",Movie Channel\nhttps://ex.com/a.m3u8\n" +
+                "#EXTINF:-1 group-title=\"Movies\",Real Film (2020)\nhttps://ex.com/real.mp4\n" +
+                "#EXTINF:-1 group-title=\"Series\",Real Show S01E01\nhttps://ex.com/show-1.mkv\n" +
+                "#EXTINF:-1 group-title=\"Series\",Series Channel\nhttps://ex.com/sc.ts\n"
+        ).map { it.mediaType }
+        assertEquals(listOf(MediaType.LIVE, MediaType.MOVIE, MediaType.SERIES, MediaType.LIVE), types)
+    }
+
+    @Test
+    fun `kodi header suffix and query do not hide the file extension`() {
+        assertEquals(MediaType.MOVIE, classify("""group-title="VOD",A Film""", "https://ex.com/a.mp4|User-Agent=Foo"))
+        assertEquals(MediaType.LIVE, classify("""group-title="VOD",A Channel""", "https://ex.com/a.m3u8?x=film.mp4"))
+    }
 }

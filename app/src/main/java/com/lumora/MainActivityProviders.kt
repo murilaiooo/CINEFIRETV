@@ -607,6 +607,7 @@ internal fun MainActivity.dropDisabledPluginContent(channels: List<Channel>): Li
  *  the TTL like everything else. */
 internal fun MainActivity.isCatalogStale(): Boolean {
     val last = prefs.getLong(PREF_CATALOG_REFRESHED_AT, 0L)
+    if (prefs.getInt(PREF_CATALOG_CLASSIFIER, 1) < CATALOG_CLASSIFIER_VERSION) return true
     return last <= 0L || System.currentTimeMillis() - last >= CATALOG_TTL_MS
 }
 
@@ -886,7 +887,8 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
         // Only a load that actually produced a catalog resets the TTL - stamping it on a
         // total failure would leave the app sitting on an empty catalog for 12 hours.
         if (combined.isNotEmpty()) {
-            prefs.edit().putLong(PREF_CATALOG_REFRESHED_AT, System.currentTimeMillis()).apply()
+            prefs.edit().putLong(PREF_CATALOG_REFRESHED_AT, System.currentTimeMillis())
+                .putInt(PREF_CATALOG_CLASSIFIER, CATALOG_CLASSIFIER_VERSION).apply()
         }
 
         if (combined.isEmpty()) {
