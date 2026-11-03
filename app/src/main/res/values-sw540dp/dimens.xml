@@ -147,6 +147,8 @@
     <dimen name="live_card_image_height">112dp</dimen>
     <!-- content_rail_offset (16dp) + this = the 32dp TV safe margin. -->
     <dimen name="browse_shelf_inset">16dp</dimen>
+    <!-- The content column has no end offset, so the full 32dp safe margin sits here. -->
+    <dimen name="browse_shelf_inset_end">32dp</dimen>
     <!-- Cast row / person page at TV scale - see values/dimens.xml for the role of each.
          Half dimensions (quarter area) like the base tier: a compact face strip. -->
     <dimen name="cast_photo_size">72dp</dimen>

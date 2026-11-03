@@ -292,6 +292,8 @@ internal fun MainActivity.selectTab(index: Int) {
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     activeTab = index
+    // The previous section's empty note must not linger while this one builds.
+    binding.browseEmptyText.visibility = View.GONE
     showingDownloads = false
     showingDiscover = false
     hideSports()

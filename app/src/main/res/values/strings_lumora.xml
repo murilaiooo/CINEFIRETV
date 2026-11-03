@@ -44,6 +44,9 @@
     <string name="shelf_all_films">All movies</string>
     <string name="shelf_all_series">All series</string>
     <string name="live_choose_source">Sources (%1$d)</string>
+    <string name="browse_empty_live">No live channels in your enabled sources yet.</string>
+    <string name="browse_empty_movies">No on-demand movies in your enabled sources. Channels that show films stay in Live TV.</string>
+    <string name="browse_empty_series">No on-demand series in your enabled sources. Channels that show series stay in Live TV.</string>
 </resources>
 
 

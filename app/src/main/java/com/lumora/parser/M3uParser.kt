@@ -27,14 +27,10 @@ object M3uParser {
         val header: String? = null
     )
 
-    private val MOVIE_GROUP_KEYWORDS = setOf(
-        "movie", "movies", "film", "films", "vod", "cinema", "pelicula", "peliculas"
-    )
-    /** Tested *before* the movie keywords, because the two overlap constantly: a provider that
-     *  files its shows under "TV VOD", "Series VOD" or "VOD - TV Shows" matches "vod" as well,
-     *  and whichever set is checked first wins. Series is the more specific claim of the two -
-     *  "vod" only says "not live" - so it gets the first look. "tv" is deliberately absent:
-     *  as a substring it would swallow every live group called "UK TV", "TV Sports" and so on. */
+    /** Splits a media-file entry between Series and Movies: a provider that files its shows
+     *  under "TV VOD", "Series VOD" or "VOD - TV Shows" gets Series, every other file entry is
+     *  a film. Never a reason to call something VOD on its own (see classifyMediaType). "tv"
+     *  is deliberately absent: as a substring it would swallow "UK TV", "TV Sports" and so on. */
     private val SERIES_GROUP_KEYWORDS = setOf(
         "series", "serie", "tv show", "tv shows", "episode", "episodio", "episodes",
         "season", "seasons", "tv vod"
@@ -45,9 +41,10 @@ object M3uParser {
     private val LIVE_TVG_TYPES = setOf("live", "channel", "tv channel")
     /** Finite media files. HLS (.m3u8), MPEG-TS, DASH and extensionless URLs prove nothing
      *  either way - live and VOD both use them - so only these can make an entry VOD without
-     *  an explicit tvg-type or Xtream path. */
+     *  an explicit tvg-type or Xtream path. No .flv: HTTP-FLV is a live streaming format
+     *  (public lists carry 24/7 "Movies" channels as `.../play/live_x.flv`). */
     private val VOD_FILE_EXTENSIONS = setOf(
-        "mp4", "mkv", "avi", "mov", "m4v", "webm", "wmv", "mpg", "mpeg", "flv", "3gp", "ogv", "divx"
+        "mp4", "mkv", "avi", "mov", "m4v", "webm", "wmv", "mpg", "mpeg", "3gp", "ogv", "divx"
     )
     /** Round-the-clock markers: "Movies 24/7", "Friends 24h", "Series 24x7", "Filmes 24 horas". */
     private val ALWAYS_ON_MARKER = Regex("""(?i)\b24\s*[/x]\s*7\b|\b24\s*h(rs|oras)?\b|\b24\s+horas\b|\b24/24\b""")
@@ -110,10 +107,11 @@ object M3uParser {
      *  1. `tvg-type` - the playlist saying so outright.
      *  2. Xtream URL layout - /series/, /movie/, /live/ are structural.
      *  3. A 24/7 marker on the name or group - a channel *about* films is still a channel.
-     *  4. A finite media file (.mp4/.mkv/...). Only here may the group name or an SxxEyy tag
-     *     choose MOVIE vs SERIES; a file with a channel identity (tvg-id, tvg-chno, catchup)
-     *     and no VOD word stays LIVE, a bare file with neither is a film.
-     *  5. Everything else (HLS, MPEG-TS, DASH, extensionless) is LIVE whatever its group says.
+     *  4. A channel identity (non-blank tvg-id, tvg-chno, catchup) - EPG wiring a VOD title
+     *     never has - is LIVE.
+     *  5. A finite media file (.mp4/.mkv/..., not .flv): a series word in the group or an
+     *     SxxEyy tag makes it SERIES, anything else MOVIE.
+     *  6. Everything else (HLS, MPEG-TS, DASH, FLV, extensionless) is LIVE whatever its group.
      */
     internal fun classifyMediaType(
         tvgType: String?,
@@ -143,13 +141,16 @@ object M3uParser {
             return MediaType.LIVE
         }
 
-        // 4./5. Only a finite file can be VOD; group keywords (series first - see
-        // SERIES_GROUP_KEYWORDS) merely pick which kind.
+        // 4. A guide identity (tvg-id, tvg-chno, catchup) is what a channel carries for its EPG;
+        // titles in a VOD list have none. It outranks any category word.
+        if (hasChannelIdentity) return MediaType.LIVE
+
+        // 5./6. Only a finite file can be VOD; group keywords (series first - see
+        // SERIES_GROUP_KEYWORDS) and SxxEyy merely pick which kind.
         if (urlExtension(lowerUrl) !in VOD_FILE_EXTENSIONS) return MediaType.LIVE
         val lower = group?.lowercase().orEmpty()
         if (SERIES_GROUP_KEYWORDS.any { lower.contains(it) } || m3uEpisodeTag(name) != null) return MediaType.SERIES
-        if (MOVIE_GROUP_KEYWORDS.any { lower.contains(it) }) return MediaType.MOVIE
-        return if (hasChannelIdentity) MediaType.LIVE else MediaType.MOVIE
+        return MediaType.MOVIE
     }
 
     /** Lower-case extension of the URL's last path segment, ignoring query, fragment and a

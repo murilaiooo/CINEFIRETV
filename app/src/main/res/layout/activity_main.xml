@@ -822,7 +822,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="@dimen/browse_shelf_inset"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
@@ -981,7 +982,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="@dimen/browse_shelf_inset"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
@@ -994,12 +996,27 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="@dimen/browse_shelf_inset"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
                     </FrameLayout>
                 </LinearLayout>
+
+                <!-- Honest empty state for the full-width shelves (issues #16-#18): says why a
+                     section has nothing instead of leaving a blank pane. Not focusable - the
+                     top bar keeps focus, so nothing dead can be selected. -->
+                <TextView
+                    android:id="@+id/browseEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:paddingHorizontal="64dp"
+                    android:textAppearance="@style/TextAppearance.Lumora.Body"
+                    android:textColor="@color/text_secondary"
+                    android:visibility="gone" />
 
                 <!-- Content area: Sports board. A header band above the list (what day it is,
                      how many games, how many are live, and the one explanation for fixtures

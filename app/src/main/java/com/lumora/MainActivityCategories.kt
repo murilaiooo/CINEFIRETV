@@ -1421,6 +1421,7 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
                 binding.seriesContent.layoutManager = LinearLayoutManager(this)
                 binding.seriesContent.adapter = seriesShelfAdapter
                 seriesShelfAdapter.submitList(seriesShelves)
+                showBrowseEmpty(1, seriesShelves.isEmpty())
             } else {
                 val filtered = withContext(Dispatchers.Default) { source.filter { it.filterKey() in matchIds } }
                 // A newer category switch started while this filter ran - its result is the
@@ -1476,6 +1477,7 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
                 binding.filmsContent.layoutManager = LinearLayoutManager(this)
                 binding.filmsContent.adapter = filmsShelfAdapter
                 filmsShelfAdapter.submitList(filmShelves)
+                showBrowseEmpty(2, filmShelves.isEmpty())
             } else {
                 val filtered = withContext(Dispatchers.Default) { source.filter { it.filterKey() in matchIds } }
                 // A newer category switch started while this filter ran - its result is the

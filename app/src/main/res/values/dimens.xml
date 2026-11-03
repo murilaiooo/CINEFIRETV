@@ -124,6 +124,7 @@
     <dimen name="live_card_image_height">84dp</dimen>
     <!-- Horizontal inset of the full-width browse shelves inside the content column. -->
     <dimen name="browse_shelf_inset">10dp</dimen>
+    <dimen name="browse_shelf_inset_end">10dp</dimen>
     <!-- Cast row on the detail screen and the person page behind it. The photo is a square
          face shot; the cell width just has to hold it plus its padding, and the photo stops
          a comfortable margin short of the card's edge - the focused cell draws its white

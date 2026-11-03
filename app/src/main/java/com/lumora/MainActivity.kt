@@ -240,10 +240,11 @@ internal const val PREF_CATALOG_REFRESHED_AT = "catalog_refreshed_at"
 internal const val CATALOG_TTL_MS = 24 * 60 * 60 * 1000L
 // Which media-type classifier wrote the cached catalog. The cache stores each item's
 // LIVE/MOVIE/SERIES verdict, so a stricter classifier (v2: issue #15, linear channels never
-// VOD) would otherwise keep serving the old verdicts until the 24h TTL ran out. A lower
-// stored value makes the cache stale once; the data itself is refetched, never wiped.
+// VOD; v3: a guide identity outranks category words, HTTP-FLV is live) would otherwise keep
+// serving the old verdicts until the 24h TTL ran out. A lower stored value makes the cache
+// stale once; the data itself is refetched, never wiped.
 internal const val PREF_CATALOG_CLASSIFIER = "catalog_classifier_version"
-internal const val CATALOG_CLASSIFIER_VERSION = 2
+internal const val CATALOG_CLASSIFIER_VERSION = 3
 /** How long the projected-display driving warning stays up before accepting itself. The
  *  warning must never be a dead end on a head unit whose only input this dialog cannot see,
  *  and the app behind it is unreachable until the warning is gone. */

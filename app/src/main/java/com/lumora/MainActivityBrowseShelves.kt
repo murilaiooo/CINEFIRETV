@@ -52,6 +52,24 @@ internal fun MainActivity.applyLiveBrowseMode() {
     if (shelves) binding.livePreviewGutter.visibility = View.GONE
 }
 
+/** Shows why section [tab] (0 Live, 1 Series, 2 Movies) has no shelves, or clears the note.
+ *  Shelf mode only - the rail layout has its own empty handling. */
+internal fun MainActivity.showBrowseEmpty(tab: Int, empty: Boolean) {
+    val view = binding.browseEmptyText
+    if (!empty || !isShelfBrowse() || activeTab != tab) {
+        view.visibility = View.GONE
+        return
+    }
+    view.setText(
+        when (tab) {
+            0 -> R.string.browse_empty_live
+            1 -> R.string.browse_empty_series
+            else -> R.string.browse_empty_movies
+        }
+    )
+    view.visibility = View.VISIBLE
+}
+
 /** One-time wiring for the shelf lists, called from setupChannelList. */
 internal fun MainActivity.setupBrowseShelves() {
     binding.liveShelves.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
@@ -118,6 +136,7 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
         )
     }
     if (!isShelfBrowse() || activeTab != 0) return
+    showBrowseEmpty(0, shelves.isEmpty())
     liveShelfAdapter.submitList(shelves) {
         liveShelfAdapter.refreshVisibleCards()
         if (focusFirst) focusFirstShelfCard(binding.liveShelves)

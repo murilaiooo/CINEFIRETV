@@ -169,9 +169,26 @@ class M3uParserClassificationTest {
     }
 
     @Test
-    fun `a media file carrying a channel identity and no vod word stays live`() {
+    fun `a media file carrying a channel identity stays live`() {
         assertEquals(MediaType.LIVE, classify("""tvg-id="loop.us" group-title="General",Loop Channel""", "https://ex.com/loop.mp4"))
         assertEquals(MediaType.LIVE, classify("""catchup="default" group-title="News",News Loop""", "https://ex.com/news.mp4"))
+        assertEquals(MediaType.LIVE, classify("""tvg-id="cine.br" group-title="Movies",Cine Loop""", "https://ex.com/cine.mp4"))
+    }
+
+    @Test
+    fun `an empty tvg-id is not a channel identity`() {
+        assertEquals(MediaType.MOVIE, classify("""tvg-id="" group-title="Movies",Some Film (2019)""", "https://ex.com/film.mkv"))
+    }
+
+    // Shape seen on the Fire TV test (2026-11-03): two US "Movies" channels served as HTTP-FLV
+    // with a tvg-id stayed in the Movies tab after the first fix. FLV is a live format.
+    @Test
+    fun `http-flv movie channels with a guide id stay live`() {
+        assertEquals(
+            MediaType.LIVE,
+            classify("""tvg-id="Example.us@HD" group-title="Movies",Example Live (720p)""", "https://cdn.ex.com/play/live_example.flv")
+        )
+        assertEquals(MediaType.LIVE, classify("""group-title="Movies",Example Live""", "https://cdn.ex.com/play/live_example.flv"))
     }
 
     @Test
