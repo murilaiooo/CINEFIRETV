@@ -14,10 +14,10 @@
     <dimen name="rail_brand_size">40dp</dimen>
     <dimen name="rail_clock_width">64dp</dimen>
     <dimen name="content_start_inset">104dp</dimen>
-    <dimen name="content_end_inset">36dp</dimen>
+    <dimen name="content_end_inset">32dp</dimen>
     <dimen name="page_header_top">24dp</dimen>
 
-    <dimen name="home_hero_height">300dp</dimen>
+    <dimen name="home_hero_height">270dp</dimen>
     <dimen name="home_hero_title_text">34sp</dimen>
 
     <dimen name="player_chip_height">40dp</dimen>
@@ -29,13 +29,13 @@
     <dimen name="detail_poster_width">150dp</dimen>
     <dimen name="detail_poster_height">225dp</dimen>
     <dimen name="detail_action_height">50dp</dimen>
-    <dimen name="card_gap">22dp</dimen>
+    <dimen name="card_gap">10dp</dimen>
     <dimen name="grid_card_gap_h">11dp</dimen>
     <dimen name="grid_card_gap_v">10dp</dimen>
-    <dimen name="shelf_gap">26dp</dimen>
+    <dimen name="shelf_gap">24dp</dimen>
     <dimen name="spotlight_art_inset">300dp</dimen>
     <dimen name="spotlight_text_width">600dp</dimen>
-    <dimen name="page_gutter">20dp</dimen>
+    <dimen name="page_gutter">16dp</dimen>
     <dimen name="detail_hero_height">470dp</dimen>
     <dimen name="detail_hero_inset">280dp</dimen>
     <dimen name="detail_hero_fade_top">270dp</dimen>

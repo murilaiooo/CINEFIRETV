@@ -141,15 +141,15 @@
          (960 minus the 200dp sidebar and its margin, minus the list's own padding), and each
          card carries a 14dp end margin: 5 x (130 + 14) = 720dp. Image height keeps the 2:3
          artwork ratio against the 114dp of card left inside the 8dp padding. -->
-    <dimen name="shelf_poster_width">116dp</dimen>
-    <dimen name="shelf_poster_image_height">174dp</dimen>
+    <dimen name="shelf_poster_width">102dp</dimen>
+    <dimen name="shelf_poster_image_height">153dp</dimen>
     <!-- Cast row / person page at TV scale - see values/dimens.xml for the role of each.
          Half dimensions (quarter area) like the base tier: a compact face strip. -->
     <dimen name="cast_photo_size">72dp</dimen>
     <dimen name="cast_cell_width">96dp</dimen>
     <dimen name="cast_name_text">12sp</dimen>
     <dimen name="cast_role_text">11sp</dimen>
-    <dimen name="poster_image_corner_radius">18dp</dimen>
+    <dimen name="poster_image_corner_radius">8dp</dimen>
     <dimen name="detail_image_corner_radius">14dp</dimen>
     <dimen name="small_image_corner_radius">8dp</dimen>
     <dimen name="detail_actions_start_margin">16dp</dimen>
@@ -159,7 +159,7 @@
 
     <!-- Shelf headers sit above the posters and name the row, so they carry more weight than
          the 16sp/12sp they inherited from the shared scale. -->
-    <dimen name="shelf_title_text">20sp</dimen>
+    <dimen name="shelf_title_text">18sp</dimen>
     <dimen name="shelf_action_text">15sp</dimen>
     <!-- See All across a room, at D-pad distance - see values/dimens.xml for why these are
          dimens rather than literals in item_shelf.xml. Tightened with the phone tier: 18sp
