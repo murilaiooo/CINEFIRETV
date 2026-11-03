@@ -17,7 +17,7 @@
     <dimen name="content_end_inset">32dp</dimen>
     <dimen name="page_header_top">24dp</dimen>
 
-    <dimen name="home_hero_height">270dp</dimen>
+    <dimen name="home_hero_height">290dp</dimen>
     <dimen name="home_hero_title_text">34sp</dimen>
 
     <dimen name="player_chip_height">40dp</dimen>
@@ -33,11 +33,11 @@
     <dimen name="grid_card_gap_h">11dp</dimen>
     <dimen name="grid_card_gap_v">10dp</dimen>
     <dimen name="shelf_gap">24dp</dimen>
-    <dimen name="spotlight_art_inset">300dp</dimen>
-    <dimen name="spotlight_text_width">600dp</dimen>
+    <dimen name="spotlight_art_inset">0dp</dimen>
+    <dimen name="spotlight_text_width">@dimen/hero_copy_max</dimen>
     <dimen name="page_gutter">16dp</dimen>
     <dimen name="detail_hero_height">470dp</dimen>
-    <dimen name="detail_hero_inset">280dp</dimen>
+    <dimen name="detail_hero_inset">0dp</dimen>
     <dimen name="detail_hero_fade_top">270dp</dimen>
     <dimen name="detail_page_start">76dp</dimen>
     <dimen name="detail_page_top">84dp</dimen>
@@ -45,8 +45,8 @@
     <dimen name="detail_back_margin">20dp</dimen>
     <dimen name="detail_title_max_width">700dp</dimen>
     <dimen name="player_logo_size">56dp</dimen>
-    <dimen name="episode_thumb_width">176dp</dimen>
-    <dimen name="episode_thumb_height">99dp</dimen>
+    <dimen name="episode_thumb_width">@dimen/episode_wide_width</dimen>
+    <dimen name="episode_thumb_height">@dimen/episode_wide_height</dimen>
     <dimen name="toast_text">17sp</dimen>
     <dimen name="toast_bottom_offset">64dp</dimen>
     <dimen name="cast_cell_gap">14dp</dimen>

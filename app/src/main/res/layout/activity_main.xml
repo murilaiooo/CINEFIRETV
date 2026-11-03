@@ -297,10 +297,14 @@
             android:id="@+id/homeSpotlight"
             android:layout_width="match_parent"
             android:layout_height="@dimen/home_hero_height"
+            android:layout_marginStart="@dimen/home_hero_bleed_start"
             android:layout_marginTop="@dimen/home_hero_bleed_top"
             android:clipChildren="true"
             android:visibility="gone">
 
+            <!-- Full-bleed cinematic hero (spec 6.1 / 17.1 / 20.2): artwork across the whole
+                 width under the floating nav, then the compositing stack - left scrim for
+                 the copy, bottom fade into the #04120B canvas with no hard edge. -->
             <ImageView
                 android:id="@+id/homeSpotlightArt"
                 android:layout_width="match_parent"
@@ -316,7 +320,7 @@
 
             <View
                 android:layout_width="match_parent"
-                android:layout_height="140dp"
+                android:layout_height="@dimen/hero_fade_height"
                 android:layout_gravity="bottom"
                 android:background="@drawable/bg_hero_scrim_bottom" />
 
@@ -324,8 +328,10 @@
                 android:layout_width="@dimen/spotlight_text_width"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|start"
-                android:layout_marginStart="@dimen/page_gutter"
-                android:layout_marginBottom="12dp"
+                android:layout_marginStart="@dimen/hero_text_start"
+                android:layout_marginBottom="@dimen/hero_text_bottom"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical">
 
                 <TextView
@@ -344,7 +350,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="2"
+                    android:maxLines="@integer/hero_title_max_lines"
                     android:shadowColor="#99000000"
                     android:shadowDy="2"
                     android:shadowRadius="8"
@@ -359,17 +365,99 @@
                     android:ellipsize="end"
                     android:fontFamily="@font/inter_semibold"
                     android:maxLines="1"
-                    android:textColor="@color/primary_light"
-                    android:textSize="@dimen/text_body" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/hero_meta_text" />
 
                 <TextView
                     android:id="@+id/homeSpotlightPlot"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:ellipsize="end"
-                    android:maxLines="3"
-                    android:textAppearance="@style/TextAppearance.Lumora.Body" />
+                    android:maxLines="@integer/hero_summary_max_lines"
+                    android:textAppearance="@style/TextAppearance.Lumora.Body"
+                    android:textSize="@dimen/hero_body_text" />
+
+                <!-- Hero actions, in the spec's stable order: Play/Resume (first focus, the
+                     clearest), Details, My List. They act on the title the hero is showing -
+                     the one the D-pad last rested on - so what you see is what you play.
+                     Hidden until a real title is spotlit; never a dead button. -->
+                <LinearLayout
+                    android:id="@+id/homeHeroActions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/homeHeroPlay"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:background="@drawable/bg_play_button"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="@dimen/hero_primary_min_width"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="22dp"
+                        android:stateListAnimator="@animator/focus_scale_flat">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="8dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_play"
+                            android:tint="@color/text_on_primary" />
+
+                        <TextView
+                            android:id="@+id/homeHeroPlayLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/inter_semibold"
+                            android:maxLines="1"
+                            android:text="@string/play"
+                            android:textColor="@color/text_on_primary"
+                            android:textSize="@dimen/text_body" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/homeHeroDetails"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:layout_marginStart="@dimen/hero_action_gap"
+                        android:background="@drawable/bg_focus_item"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_semibold"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="20dp"
+                        android:stateListAnimator="@animator/focus_scale_flat"
+                        android:text="@string/hero_details"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_body" />
+
+                    <TextView
+                        android:id="@+id/homeHeroMyList"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:layout_marginStart="@dimen/hero_action_gap"
+                        android:background="@drawable/bg_focus_item"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_semibold"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="20dp"
+                        android:stateListAnimator="@animator/focus_scale_flat"
+                        android:text="@string/hero_my_list_add"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Home's own search entry point, kept as a pill in the spotlight's corner:

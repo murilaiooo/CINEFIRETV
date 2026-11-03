@@ -1685,7 +1685,7 @@ internal fun MainActivity.selectHome() {
     // bar's pill uses (hasSearchableCatalog), so the two can never disagree about it.
     // selectHome used to force it visible unconditionally, which is why it lingered on
     // the empty first screen.
-    binding.homeSearchBar.visibility = if (hasSearchableCatalog()) View.VISIBLE else View.GONE
+    binding.homeSearchBar.visibility = if (showsHomeSearchPill()) View.VISIBLE else View.GONE
     applyPanelWidth(binding.homeSearchBar, R.dimen.home_search_bar_width)
     updateTabStyles(binding.tabHome)
     homeShelfAdapter.submitList(buildHomeShelves())

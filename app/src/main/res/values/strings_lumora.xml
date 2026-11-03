@@ -5,7 +5,12 @@
     <string name="refresh">Refresh</string>
     <string name="spotlight_episode">S%1$d · E%2$d</string>
     <string name="home_empty_title">Your home is ready</string>
-    <string name="home_empty_body">What you watch, favourite or start will gather here. Open Live TV, Movies or Series from the menu on the left to begin.</string>
+    <string name="home_empty_body">What you watch, favourite or start will gather here. Open Live TV, Movies or Series from the menu to begin.</string>
+    <!-- V2 Home hero actions (spec 7.1). -->
+    <string name="hero_resume">Resume</string>
+    <string name="hero_details">Details</string>
+    <string name="hero_my_list_add">+ My List</string>
+    <string name="hero_my_list_saved">✓ My List</string>
 </resources>
 
 

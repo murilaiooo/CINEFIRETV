@@ -4,7 +4,11 @@
     <string name="refresh">Atualizar</string>
     <string name="spotlight_episode">T%1$d · E%2$d</string>
     <string name="home_empty_title">Sua tela inicial está pronta</string>
-    <string name="home_empty_body">O que você assistir, favoritar ou começar vai aparecer aqui. Abra TV ao vivo, Filmes ou Séries no menu à esquerda para começar.</string>
+    <string name="home_empty_body">O que você assistir, favoritar ou começar vai aparecer aqui. Abra TV ao vivo, Filmes ou Séries no menu para começar.</string>
+    <string name="hero_resume">Continuar</string>
+    <string name="hero_details">Detalhes</string>
+    <string name="hero_my_list_add">+ Minha lista</string>
+    <string name="hero_my_list_saved">✓ Minha lista</string>
 </resources>
 
 

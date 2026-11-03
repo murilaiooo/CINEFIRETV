@@ -26,6 +26,13 @@ private const val SPOTLIGHT_SETTLE_MS = 140L
 internal fun MainActivity.setupHomeSpotlight() {
     binding.homeContent.linkedViews = listOf(binding.homeSpotlight)
     homeShelfAdapter.onItemFocused = { channel, shelf -> showHomeSpotlight(channel, shelf) }
+    binding.homeHeroPlay.setOnClickListener { spotlightItem?.let { playFromHero(it) } }
+    binding.homeHeroDetails.setOnClickListener { spotlightItem?.let { openDetailsFromHero(it) } }
+    binding.homeHeroMyList.setOnClickListener {
+        val item = spotlightItem ?: return@setOnClickListener
+        toggleFavoriteVodItem(item)
+        bindHeroMyList(item)
+    }
     // Shelves are replaced wholesale (new provider data, a hidden row, a cleared Continue
     // Watching): keep the spotlight on a title that is still there, or move it to the first.
     homeShelfAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
@@ -50,7 +57,10 @@ internal fun MainActivity.primeHomeSpotlight() {
 
 private fun MainActivity.showEmptySpotlight() {
     spotlightItemId = null
+    spotlightItem = null
+    spotlightShelf = null
     spotlightJob?.cancel()
+    binding.homeHeroActions.visibility = View.GONE
     binding.homeSpotlightEyebrow.visibility = View.VISIBLE
     binding.homeSpotlightEyebrow.text = getString(R.string.app_name)
     binding.homeSpotlightTitle.text = getString(R.string.home_empty_title)
@@ -67,6 +77,7 @@ internal fun MainActivity.showHomeSpotlight(channel: Channel, shelf: ContentShel
     spotlightJob = scope.launch {
         if (!immediate) delay(SPOTLIGHT_SETTLE_MS)
         bindSpotlightText(channel, shelf)
+        bindHeroActions(channel, shelf)
         // Never leave the previous title's cover visible while a new image is downloading.
         val art = binding.homeSpotlightArt
         art.animate().cancel()
@@ -125,6 +136,74 @@ private fun MainActivity.bindSpotlightText(channel: Channel, shelf: ContentShelf
     val plot = channel.description?.trim()
     binding.homeSpotlightPlot.visibility = if (plot.isNullOrBlank()) View.GONE else View.VISIBLE
     binding.homeSpotlightPlot.text = plot
+}
+
+/** A title the hero can open a details page for (a plugin-resolved entry has none). */
+private fun MainActivity.heroDetailsTarget(channel: Channel): Channel? = when {
+    channel.pluginToken != null -> null
+    channel.mediaType == MediaType.MOVIE -> channel
+    channel.mediaType == MediaType.SERIES ->
+        if (channel.episodeNum != null) resolveHomeTileSeries(channel) else channel
+    else -> null
+}
+
+/** Whether Play can start this title directly: live, a film, or a concrete episode. A
+ *  top-level series has no single thing to play - its details page picks the episode. */
+private fun heroCanPlay(channel: Channel): Boolean =
+    channel.mediaType != MediaType.SERIES || channel.episodeNum != null
+
+/** Binds the hero's action row to the spotlit title, showing only actions that work for it
+ *  (spec 7.1: no focusable control without a real action). On the first real title after
+ *  launch the primary action takes focus, unless the user has already moved elsewhere. */
+private fun MainActivity.bindHeroActions(channel: Channel, shelf: ContentShelf?) {
+    spotlightItem = channel
+    spotlightShelf = shelf
+    val canPlay = heroCanPlay(channel)
+    binding.homeHeroPlay.visibility = if (canPlay) View.VISIBLE else View.GONE
+    val resumable = shelf?.title == getString(R.string.category_continue_watching)
+    binding.homeHeroPlayLabel.setText(if (resumable) R.string.hero_resume else R.string.play)
+    binding.homeHeroDetails.visibility = if (heroDetailsTarget(channel) != null) View.VISIBLE else View.GONE
+    binding.homeHeroMyList.visibility = if (channel.id.isNotBlank()) View.VISIBLE else View.GONE
+    bindHeroMyList(channel)
+    val actions = binding.homeHeroActions
+    val anyAction = listOf(binding.homeHeroPlay, binding.homeHeroDetails, binding.homeHeroMyList)
+        .any { it.visibility == View.VISIBLE }
+    actions.visibility = if (anyAction) View.VISIBLE else View.GONE
+    if (!heroInitialFocusDone && anyAction && binding.homeContent.isShown) {
+        heroInitialFocusDone = true
+        val focused = currentFocus
+        // Only take over focus that is still where the app put it (the Home tab or nowhere).
+        if (focused == null || focused.id == R.id.tabHome || focused === binding.root) {
+            actions.post { firstHeroAction()?.requestFocus() }
+        }
+    }
+}
+
+internal fun MainActivity.firstHeroAction(): View? =
+    listOf(binding.homeHeroPlay, binding.homeHeroDetails, binding.homeHeroMyList)
+        .firstOrNull { it.visibility == View.VISIBLE && binding.homeHeroActions.isShown }
+
+private fun MainActivity.bindHeroMyList(channel: Channel) {
+    val saved = if (channel.mediaType == MediaType.LIVE) {
+        channel.id in com.lumora.cache.FavoritesStore.getFavoriteChannelIds(this)
+    } else {
+        com.lumora.cache.FavoritesStore.isFavoriteSeries(this, channel.id)
+    }
+    binding.homeHeroMyList.setText(if (saved) R.string.hero_my_list_saved else R.string.hero_my_list_add)
+}
+
+private fun MainActivity.playFromHero(channel: Channel) {
+    // User-initiated play - same flag handling as a shelf click (see onHomeItemClick).
+    skipResumePrompt = false
+    if (channel.mediaType == MediaType.SERIES && channel.episodeNum != null) {
+        playHomeEpisodeTile(channel)
+    } else {
+        onHomeItemClick(channel)
+    }
+}
+
+private fun MainActivity.openDetailsFromHero(channel: Channel) {
+    heroDetailsTarget(channel)?.let { showContentDetail(it) }
 }
 
 // ── Movies / Series spotlight ──────────────────────────────────────────────────────────

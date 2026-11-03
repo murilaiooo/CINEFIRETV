@@ -41,4 +41,11 @@
     <dimen name="live_program_cell_height">52dp</dimen>
     <dimen name="settings_rail_width">240dp</dimen>
     <dimen name="dialog_max_width">740dp</dimen>
+
+    <!-- Home hero: bleeds out of the content column to the physical left edge, copy back on
+         the spec's x=42dp axis inside the safe area. -->
+    <dimen name="home_hero_bleed_start">-16dp</dimen>
+    <dimen name="hero_fade_height">150dp</dimen>
+    <dimen name="hero_text_start">42dp</dimen>
+    <dimen name="hero_text_bottom">10dp</dimen>
 </resources>

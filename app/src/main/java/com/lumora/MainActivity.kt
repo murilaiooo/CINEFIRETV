@@ -1269,6 +1269,11 @@ class MainActivity : AppCompatActivity() {
     /** Home spotlight state: the title on show and its in-flight artwork load. */
     internal var spotlightItemId: String? = null
     internal var spotlightJob: kotlinx.coroutines.Job? = null
+    /** The title the Home hero's actions act on, and the shelf it came from. */
+    internal var spotlightItem: Channel? = null
+    internal var spotlightShelf: ContentShelf? = null
+    /** Home hero takes first focus once per launch (spec 7.1), never again behind the user. */
+    internal var heroInitialFocusDone = false
     /** Movies/Series spotlight state, the same pair for the band over those lists. */
     internal var vodSpotlightId: String? = null
     internal var vodSpotlightJob: kotlinx.coroutines.Job? = null

@@ -233,6 +233,11 @@ internal fun MainActivity.updateChromeFocusChain() {
 internal fun MainActivity.hasSearchableCatalog(): Boolean =
     liveChannels.isNotEmpty() || filmList.isNotEmpty() || seriesList.isNotEmpty()
 
+/** Home's own search pill. On TV the floating top bar already carries Search one press away,
+ *  and the pill would sit under that bar on the full-bleed hero, so only phones show it. */
+internal fun MainActivity.showsHomeSearchPill(): Boolean =
+    hasSearchableCatalog() && !binding.navRail.isTopBar
+
 /** Simple mode is "TV only": Live TV and Home stay reachable (Catch Up through its own
  *  small chip, not a tab), Series/Films/Discover/Downloads/Search go - there is nothing to
  *  browse there once VOD is off. The toolbar above the bar stays, so Settings/Refresh

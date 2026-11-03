@@ -139,7 +139,7 @@ class ShelfAdapter(
 
         private fun focusOutsideTopShelf(): Boolean {
             val root = itemView.rootView
-            val search = root.findViewById<View>(R.id.homeSearchBar)?.takeIf { it.isShown }
+            val search = homeHeroUpTarget(root)
             val target = search ?: topRowFocusUpTargetId.takeIf { it != View.NO_ID }
                 ?.let { root.findViewById<View>(it) }
             return target?.takeIf { it.isShown }?.requestFocus() ?: true
@@ -159,6 +159,12 @@ class ShelfAdapter(
         override fun areContentsTheSame(old: ContentShelf, new: ContentShelf): Boolean = old == new
     }
 }
+
+/** What UP from Home's top shelf lands on: the hero's first visible action (spec 8.3), else
+ *  Home's search pill. Null on every other screen, where neither is shown. */
+private fun homeHeroUpTarget(root: View): View? =
+    listOf(R.id.homeHeroPlay, R.id.homeHeroDetails, R.id.homeHeroMyList, R.id.homeSearchBar)
+        .firstNotNullOfOrNull { id -> root.findViewById<View>(id)?.takeIf { it.isShown } }
 
 private class ShelfPosterAdapter(
     private val onItemClick: (Channel) -> Unit,
@@ -229,9 +235,10 @@ private class ShelfPosterAdapter(
                         return@setOnKeyListener true
                     }
                     val root = v.rootView
-                    // Home's search bar sits directly above the shelves when visible -
-                    // prefer it over the tab so the bar stays reachable via D-pad.
-                    var target: View? = root.findViewById<View>(R.id.homeSearchBar)?.takeIf { it.isShown }
+                    // Home's hero actions (or, on phone, its search bar) sit directly above
+                    // the shelves when visible - prefer them over the tab so UP from the first
+                    // shelf returns to the nearest hero action, and UP again to the nav.
+                    var target: View? = homeHeroUpTarget(root)
                     if (target == null && topRowFocusUpTargetId != View.NO_ID) {
                         target = root.findViewById<View>(topRowFocusUpTargetId)
                     }

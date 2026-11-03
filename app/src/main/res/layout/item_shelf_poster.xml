@@ -44,8 +44,8 @@
         android:ellipsize="end"
         android:fontFamily="@font/inter_medium"
         android:lineSpacingExtra="1dp"
-        android:maxLines="2"
-        android:minLines="2"
+        android:maxLines="@integer/poster_title_lines"
+        android:minLines="@integer/poster_title_lines"
         android:paddingHorizontal="2dp"
         android:textColor="@color/card_title_text"
         android:textSize="@dimen/poster_title_text" />

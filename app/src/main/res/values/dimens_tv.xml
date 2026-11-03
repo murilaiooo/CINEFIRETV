@@ -54,4 +54,10 @@
     <dimen name="live_program_cell_height">48dp</dimen>
     <dimen name="settings_rail_width">200dp</dimen>
     <dimen name="dialog_max_width">560dp</dimen>
+
+    <!-- Home hero geometry (phone has no hero band: home_hero_height is 0 there). -->
+    <dimen name="home_hero_bleed_start">0dp</dimen>
+    <dimen name="hero_fade_height">140dp</dimen>
+    <dimen name="hero_text_start">@dimen/page_gutter</dimen>
+    <dimen name="hero_text_bottom">12dp</dimen>
 </resources>
