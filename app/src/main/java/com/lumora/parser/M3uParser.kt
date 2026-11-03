@@ -35,6 +35,16 @@ object M3uParser {
         "series", "serie", "tv show", "tv shows", "episode", "episodio", "episodes",
         "season", "seasons", "tv vod"
     )
+    /** Finite files can also be continuous TV channels. Without an explicit type or guide
+     *  identity, only a VOD-like category or dated film title is positive movie evidence.
+     *  Country and provider groups ("Italy", "ShareExt@Relax") are not movie categories. */
+    private val MOVIE_GROUP_KEYWORDS = setOf(
+        "vod", "movie", "film", "cinema", "pelicul", "action", "ação", "acao",
+        "comedy", "comédia", "comedia", "drama", "horror", "terror",
+        "thriller", "documentary", "documentário", "animation", "animação",
+        "romance", "fiction", "ficção", "adventure", "aventura"
+    )
+    private val MOVIE_YEAR_IN_TITLE = Regex("""\((?:19|20)\d{2}\)""")
     /** Explicit `tvg-type` values, which say outright what the entry is. */
     private val MOVIE_TVG_TYPES = setOf("movie", "movies", "vod", "film")
     private val SERIES_TVG_TYPES = setOf("series", "serie", "tv", "show", "tvshow", "tv-show")
@@ -109,9 +119,10 @@ object M3uParser {
      *  3. A 24/7 marker on the name or group - a channel *about* films is still a channel.
      *  4. A channel identity (non-blank tvg-id, tvg-chno, catchup) - EPG wiring a VOD title
      *     never has - is LIVE.
-     *  5. A finite media file (.mp4/.mkv/..., not .flv): a series word in the group or an
-     *     SxxEyy tag makes it SERIES, anything else MOVIE.
-     *  6. Everything else (HLS, MPEG-TS, DASH, FLV, extensionless) is LIVE whatever its group.
+     *  5. A finite file (.mp4/.mkv/..., not .flv) with a series group or SxxEyy is SERIES.
+     *     A finite file with a movie/genre group or dated title is MOVIE.
+     *  6. Everything else is LIVE. Files under broad live categories (Italy, provider names)
+     *     can be 24/7 video loops, so a file extension alone does not prove on-demand VOD.
      */
     internal fun classifyMediaType(
         tvgType: String?,
@@ -145,12 +156,17 @@ object M3uParser {
         // titles in a VOD list have none. It outranks any category word.
         if (hasChannelIdentity) return MediaType.LIVE
 
-        // 5./6. Only a finite file can be VOD; group keywords (series first - see
-        // SERIES_GROUP_KEYWORDS) and SxxEyy merely pick which kind.
+        // 5./6. A finite file alone is not VOD: channels also loop .mp4/.wmv files.
+        // Require positive VOD context instead of sending unrelated country/provider
+        // groups into Movies. An unknown group stays LIVE until the playlist supplies
+        // a reliable hint, keeping 24/7 channels out of the on-demand catalogue.
         if (urlExtension(lowerUrl) !in VOD_FILE_EXTENSIONS) return MediaType.LIVE
         val lower = group?.lowercase().orEmpty()
         if (SERIES_GROUP_KEYWORDS.any { lower.contains(it) } || m3uEpisodeTag(name) != null) return MediaType.SERIES
-        return MediaType.MOVIE
+        if (MOVIE_GROUP_KEYWORDS.any { lower.contains(it) } || MOVIE_YEAR_IN_TITLE.containsMatchIn(name)) {
+            return MediaType.MOVIE
+        }
+        return MediaType.LIVE
     }
 
     /** Lower-case extension of the URL's last path segment, ignoring query, fragment and a

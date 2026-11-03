@@ -207,4 +207,14 @@ class M3uParserClassificationTest {
         assertEquals(MediaType.MOVIE, classify("""group-title="VOD",A Film""", "https://ex.com/a.mp4|User-Agent=Foo"))
         assertEquals(MediaType.LIVE, classify("""group-title="VOD",A Channel""", "https://ex.com/a.m3u8?x=film.mp4"))
     }
+
+    // Imported real-world linear playlists included short .mp4/.wmv channel clips under
+    // broad country/provider groups, without tvg-id. A finite extension alone is not
+    // evidence that an entry belongs in the on-demand Movies catalogue.
+    @Test
+    fun `generic live groups do not become vod from media file extension alone`() {
+        assertEquals(MediaType.LIVE, classify("""group-title="Italy",News24 City""", "https://ex.com/news24.mp4"))
+        assertEquals(MediaType.LIVE, classify("""group-title="Italy",Tv Uno""", "https://ex.com/tvuno.wmv"))
+        assertEquals(MediaType.LIVE, classify("""group-title="ShareExt@Relax",WELCOME@SHAREEXT@REBORN""", "https://ex.com/welcome.mp4"))
+    }
 }
