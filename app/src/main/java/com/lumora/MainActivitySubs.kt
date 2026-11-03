@@ -58,10 +58,31 @@ internal fun DownloadedSubtitle.toExternalSubtitle(): PlayerManager.ExternalSubt
         isDefault = true
     )
 
-/** Applies the persisted subtitle text-size pref to the player's SubtitleView. Called when
- *  the player is set up and whenever the size picker changes it. */
+/** Subtitle appearance option tables (spec 19.2 Appearance). Index 0 is the classic Lumora
+ *  look wherever a default applies, so absent prefs keep yellow text with a black outline.
+ *  Every option is one the single Media3 SubtitleView can actually render. */
+private val SUBTITLE_COLORS = intArrayOf(Color.YELLOW, Color.WHITE, Color.CYAN, Color.GREEN)
+private val SUBTITLE_EDGES = intArrayOf(
+    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+    CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+    CaptionStyleCompat.EDGE_TYPE_NONE
+)
+private val SUBTITLE_BACKGROUNDS = intArrayOf(Color.TRANSPARENT, 0x99000000.toInt(), Color.BLACK)
+/** Bottom padding as a fraction of the video height; 0.08 is Media3's own default. */
+private val SUBTITLE_POSITIONS = floatArrayOf(0.08f, 0.15f, 0.25f)
+private val SUBTITLE_FONTS = arrayOf<android.graphics.Typeface?>(
+    null, android.graphics.Typeface.SERIF, android.graphics.Typeface.MONOSPACE
+)
+
+private fun MainActivity.subtitlePref(key: String, size: Int): Int =
+    prefs.getInt(key, 0).coerceIn(0, size - 1)
+
+/** Applies the persisted subtitle size and appearance prefs to the player's one SubtitleView.
+ *  Called when the player is set up and whenever a picker changes them, so every change is
+ *  previewed live on the video behind the menu. Embedded styles stay off: one caption layer,
+ *  one look, never a styled embedded copy drawn alongside ours. */
 internal fun MainActivity.applySubtitleStyle() {
-    // TV-sized yellow lettering with a black outline stays readable over any scene.
+    // TV-sized lettering stays readable over any scene.
     // The previous Large value (22sp) was too small on a 58-inch 4K screen.
     val sizes = floatArrayOf(13f, 18f, 28f)
     val index = prefs.getInt(PREF_SUBTITLE_SIZE, 2).coerceIn(0, sizes.size - 1)
@@ -69,15 +90,79 @@ internal fun MainActivity.applySubtitleStyle() {
         setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizes[index])
         setApplyEmbeddedStyles(false)
         setApplyEmbeddedFontSizes(false)
+        setBottomPaddingFraction(SUBTITLE_POSITIONS[subtitlePref(PREF_SUBTITLE_POSITION, SUBTITLE_POSITIONS.size)])
         setStyle(CaptionStyleCompat(
-            Color.YELLOW,
+            SUBTITLE_COLORS[subtitlePref(PREF_SUBTITLE_COLOR, SUBTITLE_COLORS.size)],
+            SUBTITLE_BACKGROUNDS[subtitlePref(PREF_SUBTITLE_BACKGROUND, SUBTITLE_BACKGROUNDS.size)],
             Color.TRANSPARENT,
-            Color.TRANSPARENT,
-            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            SUBTITLE_EDGES[subtitlePref(PREF_SUBTITLE_EDGE, SUBTITLE_EDGES.size)],
             Color.BLACK,
-            null
+            SUBTITLE_FONTS[subtitlePref(PREF_SUBTITLE_FONT, SUBTITLE_FONTS.size)]
         ))
     }
+}
+
+/** One Appearance row: its label, the option labels, and the pref it writes. */
+private class SubtitleAppearanceRow(val title: Int, val key: String, val options: List<Int>, val default: Int = 0)
+
+private fun subtitleAppearanceRows() = listOf(
+    SubtitleAppearanceRow(R.string.subs_text_size, PREF_SUBTITLE_SIZE,
+        listOf(R.string.subs_size_small, R.string.subs_size_medium, R.string.subs_size_large), default = 2),
+    SubtitleAppearanceRow(R.string.subs_text_color, PREF_SUBTITLE_COLOR,
+        listOf(R.string.subs_color_yellow, R.string.subs_color_white, R.string.subs_color_cyan, R.string.subs_color_green)),
+    SubtitleAppearanceRow(R.string.subs_edge, PREF_SUBTITLE_EDGE,
+        listOf(R.string.subs_edge_outline, R.string.subs_edge_shadow, R.string.subs_edge_none)),
+    SubtitleAppearanceRow(R.string.subs_background, PREF_SUBTITLE_BACKGROUND,
+        listOf(R.string.subs_background_off, R.string.subs_background_dim, R.string.subs_background_black)),
+    SubtitleAppearanceRow(R.string.subs_position, PREF_SUBTITLE_POSITION,
+        listOf(R.string.subs_position_bottom, R.string.subs_position_raised, R.string.subs_position_high)),
+    SubtitleAppearanceRow(R.string.subs_font, PREF_SUBTITLE_FONT,
+        listOf(R.string.subs_font_sans, R.string.subs_font_serif, R.string.subs_font_mono)),
+)
+
+/**
+ * Appearance (spec 19.2 / 22.3): every row shows its current value; picking one opens that
+ * row's choices, applies the pick to the live subtitle layer at once and comes back here, so
+ * the video behind the menu is the preview. Reset restores the classic yellow text with black
+ * outline at Large size. Text tracks (embedded or downloaded) follow it; image-based tracks
+ * (PGS/DVB) are bitmaps the renderer cannot restyle.
+ */
+internal fun MainActivity.showSubtitleAppearanceDialog() {
+    val rows = subtitleAppearanceRows()
+    val labels = rows.map { row ->
+        val current = prefs.getInt(row.key, row.default).coerceIn(0, row.options.size - 1)
+        "${getString(row.title)}: ${getString(row.options[current])}"
+    } + getString(R.string.subs_appearance_reset)
+    AlertDialog.Builder(this)
+        .setTitle(getString(R.string.subs_appearance))
+        .setItems(labels.toTypedArray()) { dialog, which ->
+            dialog.dismiss()
+            if (which == rows.size) {
+                val edit = prefs.edit()
+                rows.forEach { edit.remove(it.key) }
+                edit.apply()
+                applySubtitleStyle()
+                showSubtitleAppearanceDialog()
+            } else {
+                showSubtitleAppearanceOption(rows[which])
+            }
+        }
+        .setNegativeButton(getString(R.string.cancel), null)
+        .let(::showControlsDialog)
+}
+
+private fun MainActivity.showSubtitleAppearanceOption(row: SubtitleAppearanceRow) {
+    val current = prefs.getInt(row.key, row.default).coerceIn(0, row.options.size - 1)
+    AlertDialog.Builder(this)
+        .setTitle(getString(row.title))
+        .setSingleChoiceItems(row.options.map { getString(it) }.toTypedArray(), current) { dialog, which ->
+            prefs.edit().putInt(row.key, which).apply()
+            applySubtitleStyle()
+            dialog.dismiss()
+            showSubtitleAppearanceDialog()
+        }
+        .setNegativeButton(getString(R.string.cancel)) { _, _ -> showSubtitleAppearanceDialog() }
+        .let(::showControlsDialog)
 }
 
 /** When the stream has no PT-BR/PT track, try one matching external subtitle without
@@ -423,24 +508,6 @@ private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
     }
 }
 
-/** Text-size control: three steps, applied to the SubtitleView immediately. */
-internal fun MainActivity.showSubtitleSizeDialog() {
-    val labels = arrayOf(
-        getString(R.string.subs_size_small),
-        getString(R.string.subs_size_medium),
-        getString(R.string.subs_size_large)
-    )
-    val current = prefs.getInt(PREF_SUBTITLE_SIZE, 2).coerceIn(0, 2)
-    AlertDialog.Builder(this)
-        .setTitle(getString(R.string.subs_text_size))
-        .setSingleChoiceItems(labels, current) { dialog, which ->
-            prefs.edit().putInt(PREF_SUBTITLE_SIZE, which).apply()
-            applySubtitleStyle()
-            dialog.dismiss()
-        }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
-}
 
 /**
  * Provider keys. OpenSubtitles (through Stremio's addon) needs none and is always searched;
@@ -493,13 +560,15 @@ internal fun MainActivity.showSubtitleProviderSettingsDialog() {
 internal fun MainActivity.subtitlePickerExtras(): Pair<List<String>, List<() -> Unit>> {
     val labels = mutableListOf<String>()
     val actions = mutableListOf<() -> Unit>()
+    // Spec 19.2 order after the tracks themselves: Find, Appearance, Sync. Sync only while a
+    // downloaded subtitle exists - embedded tracks cannot be re-timed (see the file header).
     labels.add(getString(R.string.subs_search_online))
     actions.add { showSubtitleSearchDialog() }
+    labels.add(getString(R.string.subs_appearance_entry))
+    actions.add { showSubtitleAppearanceDialog() }
     if (downloadedSubtitle != null) {
         labels.add(getString(R.string.subs_sync))
         actions.add { showSubtitleOffsetDialog() }
     }
-    labels.add(getString(R.string.subs_text_size))
-    actions.add { showSubtitleSizeDialog() }
     return labels to actions
 }

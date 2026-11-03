@@ -14,6 +14,31 @@
     <!-- V2 Search landing (spec 26.3). Only real searchable types are promised. -->
     <string name="search_prompt">What would you like to watch?</string>
     <string name="search_landing_hint">Start typing to search your channels, movies and series.</string>
+    <!-- V2 subtitle appearance (spec 19.2). -->
+    <string name="subs_appearance">Subtitle appearance</string>
+    <string name="subs_appearance_entry">Subtitle appearance\u2026</string>
+    <string name="subs_appearance_reset">Reset appearance</string>
+    <string name="subs_text_color">Text color</string>
+    <string name="subs_color_yellow">Yellow</string>
+    <string name="subs_color_white">White</string>
+    <string name="subs_color_cyan">Cyan</string>
+    <string name="subs_color_green">Green</string>
+    <string name="subs_edge">Edge</string>
+    <string name="subs_edge_outline">Black outline</string>
+    <string name="subs_edge_shadow">Drop shadow</string>
+    <string name="subs_edge_none">None</string>
+    <string name="subs_background">Background</string>
+    <string name="subs_background_off">Off</string>
+    <string name="subs_background_dim">Semi-transparent</string>
+    <string name="subs_background_black">Black</string>
+    <string name="subs_position">Position</string>
+    <string name="subs_position_bottom">Bottom</string>
+    <string name="subs_position_raised">Raised</string>
+    <string name="subs_position_high">Higher</string>
+    <string name="subs_font">Font</string>
+    <string name="subs_font_sans">Sans</string>
+    <string name="subs_font_serif">Serif</string>
+    <string name="subs_font_mono">Monospace</string>
 </resources>
 
 

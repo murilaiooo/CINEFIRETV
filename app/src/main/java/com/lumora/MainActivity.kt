@@ -102,6 +102,13 @@ internal const val PREF_SKIP_SEGMENTS = "skip_segments_enabled"
 internal const val PREF_SKIP_AUTO = "skip_segments_auto"
 /** Subtitle text size for the player: 0 small, 1 medium (default), 2 large. */
 internal const val PREF_SUBTITLE_SIZE = "subtitle_text_size"
+// Subtitle appearance (V2, spec 19): indexes into the option tables in MainActivitySubs.kt.
+// Absent = the classic default (yellow, black outline, no background, bottom, sans).
+internal const val PREF_SUBTITLE_COLOR = "subtitle_text_color"
+internal const val PREF_SUBTITLE_EDGE = "subtitle_edge_type"
+internal const val PREF_SUBTITLE_BACKGROUND = "subtitle_background"
+internal const val PREF_SUBTITLE_POSITION = "subtitle_position"
+internal const val PREF_SUBTITLE_FONT = "subtitle_font"
 /** Optional API keys for the name-keyed subtitle providers (see SubtitleSearch). Empty/absent
  *  means that provider is simply not asked; OpenSubtitles needs no key at all. */
 internal const val PREF_SUBDL_KEY = "subtitle_subdl_key"
