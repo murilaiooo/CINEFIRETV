@@ -29,6 +29,7 @@
     <!-- Overrides the content pane's uniform 24dp padding on the end edge only, so it must
          restate that 24dp as the non-TV baseline rather than being a 0dp "no inset". -->
     <dimen name="settings_content_inset">24dp</dimen>
+    <dimen name="settings_provider_content_inset">24dp</dimen>
 
     <!-- Settings card rows are wrap_content in height with this above and below the label,
          so a row is exactly as tall as its text needs rather than a fixed 44/48dp box that

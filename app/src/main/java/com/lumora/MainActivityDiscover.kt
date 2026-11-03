@@ -1612,7 +1612,12 @@ internal fun MainActivity.continueWatchingTiles(items: List<Channel>): List<Chan
     // ids are provider-scoped, so collisions are only possible across providers. Tiles the id
     // index misses fall back to the name-based resolve below, one scan each - see there.
     val candidates = HashMap<String, MutableList<Channel>>()
+    // Older progress snapshots omitted presentation metadata. Reuse this catalog pass
+    // to restore it by exact identity/source, without changing their playable recipe.
+    val displayIds = live.mapTo(HashSet()) { it.id }
+    val displayCandidates = HashMap<String, MutableList<Channel>>()
     for (ch in allChannels) {
+        if (ch.id in displayIds) displayCandidates.getOrPut(ch.id) { mutableListOf() }.add(ch)
         if (ch.mediaType != MediaType.SERIES) continue
         if (ch.id !in wanted) continue
         candidates.getOrPut(ch.id) { mutableListOf() }.add(ch)
@@ -1639,7 +1644,8 @@ internal fun MainActivity.continueWatchingTiles(items: List<Channel>): List<Chan
         seenEpisodes.addAll(keys)
         return true
     }
-    return live.mapNotNull { item ->
+    return live.mapNotNull { snapshot ->
+        val item = com.lumora.cache.enrichPlaybackDisplayMetadata(snapshot, displayCandidates[snapshot.id].orEmpty())
         val episode = item.episodeNum ?: return@mapNotNull item
         val seriesId = item.categoryId?.takeIf { it.isNotBlank() }
         val series = seriesId?.let { id ->

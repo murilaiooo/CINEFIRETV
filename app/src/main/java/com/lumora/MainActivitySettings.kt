@@ -968,7 +968,14 @@ internal fun MainActivity.showProviderSettings() {
         // Resolved lazily at show()-time (see MainActivity.FullScreenOverlay) - if nothing's
         // configured yet, openIptvForm(null) has already run by then and hidden
         // addIptvProviderButton, so fall back to the first type card instead.
-        initialFocus = { if (addIptvProviderButton.visibility == View.VISIBLE) addIptvProviderButton else typeM3u }
+        // With providers configured, open on the rail's Providers row: focusing the Add button
+        // (the last row of the list) scrolled a long provider list to its end on every open,
+        // cutting the first providers off under the pane's top edge.
+        initialFocus = {
+            if (addIptvProviderButton.visibility == View.VISIBLE) {
+                dialogView.findViewById<View>(R.id.navProviders)?.takeIf { it.isShown } ?: addIptvProviderButton
+            } else typeM3u
+        }
     )
 
     /** MediaServerConfig.id the form is editing, or null when it is adding a new account.
@@ -2318,7 +2325,17 @@ internal fun MainActivity.showProviderSettings() {
     // rail refocusing the previously selected row).
     var activeSection = 0
     fun selectSection(index: Int) {
+        val changedPane = activeSection != index || openPluginId != null
         activeSection = index
+        val container = dialogView.findViewById<View>(R.id.settingsPaneContainer)
+        container.setPaddingRelative(
+            container.paddingStart,
+            container.paddingTop,
+            resources.getDimensionPixelSize(
+                if (index == 0) R.dimen.settings_provider_content_inset else R.dimen.settings_content_inset
+            ),
+            container.paddingBottom
+        )
         navRows.forEachIndexed { i, (row, pane) ->
             row.isSelected = i == index
             pane.visibility = if (i == index) View.VISIBLE else View.GONE
@@ -2335,6 +2352,12 @@ internal fun MainActivity.showProviderSettings() {
         // rail's own listener, which opens either the list or a specific plugin's page.
         openPluginId = null
         dialogView.findViewById<View>(R.id.panePluginDetail)?.visibility = View.GONE
+        if (changedPane) {
+            val scroll = dialogView.findViewById<ScrollView>(R.id.settingsContentScroll)
+            scroll.post {
+                if (activeSection == index && dialogView.isShown) scroll.scrollTo(0, 0)
+            }
+        }
         // Reachable from code, not just a rail click (e.g. the nav rail's plugin dropdown
         // opening a plugin's page, or the first-run chooser landing on Providers) - without
         // this the D-pad's focus is left on whatever view triggered the jump, which has

@@ -123,4 +123,31 @@ class StremioCatalogClientTest {
         assertNull(StremioCatalogSnapshot.decode("on", serialized, nowMs = 8L * 24 * 60 * 60 * 1000))
         assertNull(StremioCatalogSnapshot.decode("on", "{broken", nowMs = 2000L))
     }
+
+    @Test
+    fun `card ids keep meta ids that contain colons`() {
+        val ref = StremioCatalogClient.parseCardId("stremio-catalog:tmdb-addon:SERIES:tmdb:1399")
+        assertEquals("tmdb-addon", ref?.addonId)
+        assertEquals(MediaType.SERIES, ref?.type)
+        assertEquals("tmdb:1399", ref?.metaId)
+        assertNull(StremioCatalogClient.parseCardId("stremio-catalog:x:SERIES:"))
+        assertNull(StremioCatalogClient.parseCardId("m3u:abc"))
+    }
+
+    @Test
+    fun `series meta videos become sorted seasons with specials last`() {
+        val body = """{"meta":{"videos":[
+            {"id":"bp_1:2:1","title":"Pilot","season":2,"episode":1},
+            {"id":"bp_1:0:1","name":"Special","season":0,"episode":1},
+            {"id":"bp_1:1:2","season":1,"number":2},
+            {"id":"bp_1:1:1","season":1,"episode":1,"thumbnail":"javascript:x"},
+            {"id":"bp_1:1:1b","season":1,"episode":1},
+            {"id":"no-episode","season":1}
+        ]}}"""
+        val videos = StremioCatalogClient.parseVideos(body)
+        assertEquals(listOf(1 to 1, 1 to 2, 2 to 1, 0 to 1), videos.map { it.season to it.episode })
+        assertNull(videos.first().thumbnail)
+        assertEquals("Pilot", videos[2].title)
+        assertTrue(StremioCatalogClient.parseVideos("{broken").isEmpty())
+    }
 }

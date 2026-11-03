@@ -292,6 +292,7 @@
     <string name="ui_not_driving_continue">Não estou a conduzir - continuar</string>
     <string name="list_find_and_play">Procurar e reproduzir</string>
     <string name="list_season_number">Temporada %1$d</string>
+    <string name="list_specials">Especiais</string>
 
     <!-- i18n pass: transport contentDescriptions, form hints, plugin auto-update, upcoming-episode labels. -->
     <string name="plug_auto_update">Atualizar plugins automaticamente ao iniciar</string>

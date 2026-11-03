@@ -25,6 +25,7 @@ private const val SPOTLIGHT_SETTLE_MS = 140L
 
 internal fun MainActivity.setupHomeSpotlight() {
     binding.homeContent.linkedViews = listOf(binding.homeSpotlight)
+    binding.homeContent.clipTopEdge = true
     homeShelfAdapter.onItemFocused = { channel, shelf -> showHomeSpotlight(channel, shelf) }
     binding.homeHeroPlay.setOnClickListener { spotlightItem?.let { playFromHero(it) } }
     binding.homeHeroDetails.setOnClickListener { spotlightItem?.let { openDetailsFromHero(it) } }
@@ -45,8 +46,15 @@ internal fun MainActivity.setupHomeSpotlight() {
 /** Shows the first title on Home when nothing is spotlit yet (or the spotlit one is gone). */
 internal fun MainActivity.primeHomeSpotlight() {
     val shelves = homeShelfAdapter.currentList
-    val stillThere = spotlightItemId != null && shelves.any { shelf -> shelf.items.any { it.id == spotlightItemId } }
-    if (stillThere) return
+    val currentShelf = shelves.firstOrNull { shelf ->
+        shelf.title == spotlightShelf?.title && shelf.items.any { it.id == spotlightItemId }
+    } ?: shelves.firstOrNull { shelf -> shelf.items.any { it.id == spotlightItemId } }
+    val current = currentShelf?.items?.firstOrNull { it.id == spotlightItemId }
+    if (current != null) {
+        // Catalog/progress refreshes can fill metadata for the same title after launch.
+        showHomeSpotlight(current, currentShelf, immediate = true)
+        return
+    }
     val first = shelves.firstOrNull { it.items.isNotEmpty() }
     if (first == null) {
         showEmptySpotlight()
@@ -71,7 +79,8 @@ private fun MainActivity.showEmptySpotlight() {
 }
 
 internal fun MainActivity.showHomeSpotlight(channel: Channel, shelf: ContentShelf?, immediate: Boolean = false) {
-    if (channel.id.isNotBlank() && channel.id == spotlightItemId) return
+    // A -> B -> A during the settle delay must cancel B, even while A is still shown.
+    if (spotlightJob?.isActive != true && channel == spotlightItem && shelf?.title == spotlightShelf?.title) return
     spotlightItemId = channel.id
     spotlightJob?.cancel()
     spotlightJob = scope.launch {

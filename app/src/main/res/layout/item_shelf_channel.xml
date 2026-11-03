@@ -48,7 +48,7 @@
             android:paddingVertical="3dp"
             android:text="@string/live_badge"
             android:textAllCaps="true"
-            android:textColor="@android:color/white"
+            android:textColor="@color/text_on_primary"
             android:textSize="@dimen/text_tiny" />
 
         <TextView

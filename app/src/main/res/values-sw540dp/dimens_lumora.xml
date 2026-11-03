@@ -17,7 +17,8 @@
     <dimen name="content_end_inset">32dp</dimen>
     <dimen name="page_header_top">24dp</dimen>
 
-    <dimen name="home_hero_height">290dp</dimen>
+    <!-- Leaves the context label below the floating navigation at the TV type scale. -->
+    <dimen name="home_hero_height">282dp</dimen>
     <dimen name="home_hero_title_text">34sp</dimen>
 
     <dimen name="player_chip_height">40dp</dimen>

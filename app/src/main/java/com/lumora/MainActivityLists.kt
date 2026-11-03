@@ -624,6 +624,8 @@ internal suspend fun MainActivity.loadSeriesContent(
             }
             itemDetails to listOf("Season 1" to episodes)
         }
+        item.isStremioCatalogCard() && item.mediaType == MediaType.SERIES ->
+            itemDetails to stremioSeriesSeasons(item)
         item.isJellyfin -> {
             val cfg = jellyfinConfigFor(item)
             val jellyfin = jellyfinClientOrConnect(cfg)

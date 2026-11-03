@@ -48,6 +48,9 @@
     <dimen name="hero_fade_height">150dp</dimen>
     <dimen name="hero_text_start">42dp</dimen>
     <dimen name="hero_text_bottom">10dp</dimen>
+    <!-- Copy column sits 12dp outside the text start / 8dp below the bottom inset and pads it back: the hero's frame clips its children, so the focused action button's scale needs that room. -->
+    <dimen name="hero_copy_start">30dp</dimen>
+    <dimen name="hero_copy_bottom">2dp</dimen>
 
     <dimen name="live_end_inset">32dp</dimen>
     <dimen name="live_preview_top">26dp</dimen>

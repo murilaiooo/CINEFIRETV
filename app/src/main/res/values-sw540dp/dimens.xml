@@ -78,6 +78,9 @@
          only lever that narrows them: the panes are LinearLayouts, which ignore maxWidth.
          Overrides the content pane's uniform 24dp padding on the end edge only. -->
     <dimen name="settings_content_inset">200dp</dimen>
+    <!-- Provider rows include name, content filters and Edit/Remove; they need the
+         available TV width rather than the narrower prose measure of other panes. -->
+    <dimen name="settings_provider_content_inset">32dp</dimen>
 
     <!-- Vertical padding on settings card rows, which are wrap_content so their height is
          whatever the label needs plus this - see values/dimens.xml. -->
@@ -229,7 +232,9 @@
          two-up results grid without either running to the bezels. -->
     <dimen name="search_panel_width">820dp</dimen>
     <dimen name="search_panel_padding">20dp</dimen>
-    <dimen name="search_keyboard_width">300dp</dimen>
+    <!-- 300dp left ten letter keys ~26dp wide (APAGAR/LIMPAR touched their edges); 352dp
+         gives ~31dp keys and still leaves four result columns. -->
+    <dimen name="search_keyboard_width">352dp</dimen>
     <dimen name="keyboard_key_height">46dp</dimen>
     <dimen name="keyboard_key_gap">4dp</dimen>
     <dimen name="keyboard_key_text">18sp</dimen>

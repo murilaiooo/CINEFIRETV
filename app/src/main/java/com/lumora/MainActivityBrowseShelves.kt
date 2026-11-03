@@ -240,3 +240,21 @@ internal fun MainActivity.returnToSeeAllOrigin(list: RecyclerView, adapter: Shel
     }
     return true
 }
+
+/** DOWN from a browse tab lands on the first card of the top shelf. Geometric focus search
+ *  instead picked whichever control sat nearest below the tab - usually the top shelf's
+ *  "See all" at the far right - so the first press from Movies/Series/Live opened nothing
+ *  useful and a second press was needed to reach the posters. */
+internal fun MainActivity.focusFirstShelfCardFromTab(): Boolean {
+    val focused = currentFocus ?: return false
+    val list = when (focused.id) {
+        R.id.tabFilms -> binding.filmsContent
+        R.id.tabSeries -> binding.seriesContent
+        R.id.tabLive -> binding.liveShelves
+        else -> return false
+    }
+    if (!list.isShown || list.adapter !is com.lumora.adapter.ShelfAdapter) return false
+    val holder = list.findViewHolderForAdapterPosition(0) as? com.lumora.adapter.ShelfAdapter.ShelfViewHolder
+        ?: return false
+    return holder.focusCardNear(0)
+}

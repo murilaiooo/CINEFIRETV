@@ -389,6 +389,12 @@ internal fun MainActivity.enabledStremioStreamAddons(item: Channel? = null): Lis
 private fun MainActivity.stremioAddonServes(addon: StremioAddon, item: Channel): Boolean {
     val type = if (item.mediaType == MediaType.SERIES) "series" else "movie"
     if (!StremioProtocol.acceptsType(addon, type)) return false
+    // An addon-catalog card can be asked by its own id: the addon that listed it, or any
+    // addon declaring that id's prefix (Brazuca's "bp_" ids), needs no TMDB lookup at all.
+    com.lumora.plugin.stremio.StremioCatalogClient.parseCardId(item.id)?.let { ref ->
+        val declared = addon.idPrefixes.any { it.isNotBlank() && ref.metaId.startsWith(it) }
+        if (declared || addon.id == ref.addonId) return true
+    }
     if (addon.idPrefixes.isNotEmpty() &&
         addon.idPrefixes.none { it.startsWith("tt") || it.startsWith("imdb") || it.startsWith("tmdb") }
     ) {
@@ -427,7 +433,11 @@ internal suspend fun MainActivity.stremioBaseIds(item: Channel, isSeries: Boolea
     val tmdbId = fromItem ?: fromId ?: resolved
     val imdb = tmdbId?.let { runCatching { tmdbClient.imdbId(it, isSeries) }.getOrNull() }
         ?: Regex("tt\\d{7,10}$").find(item.id)?.value
-    return StremioProtocol.idCandidates(imdb, tmdbId)
+    // An addon-catalog card also carries the addon's own id ("bp_...", "tt...", "tmdb:...").
+    // Offered last: the addons that declare that id shape can answer it even when TMDB is
+    // not configured, which is what left catalog titles without any source to search.
+    val native = com.lumora.plugin.stremio.StremioCatalogClient.parseCardId(item.id)?.metaId
+    return (StremioProtocol.idCandidates(imdb, tmdbId) + listOfNotNull(native)).distinct()
 }
 
 /**

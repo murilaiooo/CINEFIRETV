@@ -2585,6 +2585,9 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && focusFirstShelfCardFromTab()
+        ) return true
         // Two-stage OK while fullscreen: first press only reveals the controls, a second one
         // (on the play/pause button they land focus on) is what actually pauses. Glancing at
         // the clock or the now-playing programme is then free - on LIVE especially, where an

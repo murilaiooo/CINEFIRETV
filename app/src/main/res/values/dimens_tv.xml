@@ -60,6 +60,9 @@
     <dimen name="hero_fade_height">140dp</dimen>
     <dimen name="hero_text_start">@dimen/page_gutter</dimen>
     <dimen name="hero_text_bottom">12dp</dimen>
+    <!-- Copy column sits 12dp outside the text start / 8dp below the bottom inset and pads it back: the hero's frame clips its children, so the focused action button's scale needs that room. -->
+    <dimen name="hero_copy_start">4dp</dimen>
+    <dimen name="hero_copy_bottom">4dp</dimen>
 
     <!-- Live TV: right edge of the guide/preview, and where the preview's top lines up with
          the first channel row (ruler 22dp + list margin 4dp). -->

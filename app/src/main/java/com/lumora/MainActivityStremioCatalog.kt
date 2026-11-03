@@ -141,3 +141,33 @@ internal fun MainActivity.loadMoreStremioCatalogsWhenNeeded() {
         }
     }
 }
+
+/** Seasons of an addon-catalog series, from the addons' own `meta` resource. Episodes carry
+ *  no URL: like TMDB placeholder episodes they route to Find Stream with season/episode,
+ *  which asks the stream addons by the card's own id. Empty when no addon answers. */
+internal suspend fun MainActivity.stremioSeriesSeasons(item: Channel): List<Pair<String, List<Channel>>> {
+    val videos = stremioCatalogClient.seriesVideos(item, stremioAddonManager.getDiscoveredAddons())
+    if (videos.isEmpty()) return emptyList()
+    val generic = Regex("""^(?:epis[oó]dio|episode|ep\.?)\s*\d+$""", RegexOption.IGNORE_CASE)
+    return videos.groupBy { it.season }.map { (season, list) ->
+        val label = if (season == 0) getString(R.string.list_specials)
+            else getString(R.string.list_season_number, season)
+        label to list.map { video ->
+            val title = video.title?.takeUnless { generic.matches(it) }
+            Channel(
+                id = "${item.id}:s${season}e${video.episode}",
+                name = if (title != null) "E%02d · %s".format(video.episode, title) else "E%02d".format(video.episode),
+                url = "",
+                posterUrl = video.thumbnail ?: item.posterUrl,
+                backdropUrl = item.backdropUrl,
+                mediaType = com.lumora.model.MediaType.SERIES,
+                season = season,
+                episodeNum = video.episode,
+                releaseDate = video.released,
+                description = video.overview,
+                categoryName = item.name,
+                group = item.group,
+            )
+        }
+    }
+}

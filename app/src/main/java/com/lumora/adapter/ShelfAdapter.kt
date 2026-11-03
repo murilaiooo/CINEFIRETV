@@ -134,6 +134,8 @@ class ShelfAdapter(
             posterAdapter.topShelfHeaderActionProvider = { firstVisibleHeaderAction() }
             posterAdapter.onItemFocused = { item -> onItemFocused?.invoke(item, current) }
             posterAdapter.trapHorizontalEdgesProvider = { trapHorizontalEdges }
+            posterAdapter.verticalMove = { delta, from -> moveToAdjacentShelf(delta, from) }
+            posterAdapter.endOfRowAction = { firstVisibleHeaderAction()?.takeIf { it.isShown } }
             seeAllButton.setOnClickListener { current?.let { onSeeAllClick?.invoke(it) } }
             pinButton.setOnClickListener { current?.let(onPinClick) }
             hideButton.setOnClickListener { current?.let(onHideClick) }
@@ -200,6 +202,54 @@ class ShelfAdapter(
             listOf(seeAllButton, pinButton, hideButton)
                 .firstOrNull { it.visibility == View.VISIBLE && it.isFocusable }
 
+        /** D-pad UP/DOWN from a card goes to the nearest card of the neighbouring shelf and
+         *  brings that whole shelf (heading included) into view. Left to focus search, DOWN
+         *  from a card landed on the next shelf's "See all" at the far right of the screen
+         *  (it sits between the two card rows), and the shelf heading could stay hidden
+         *  under the spotlight band. */
+        private fun moveToAdjacentShelf(delta: Int, from: View): Boolean {
+            val outer = itemView.parent as? RecyclerView ?: return false
+            val target = bindingAdapterPosition + delta
+            val count = outer.adapter?.itemCount ?: 0
+            if (bindingAdapterPosition == RecyclerView.NO_POSITION) return false
+            if (target < 0 || target >= count) return delta > 0
+            val loc = IntArray(2)
+            from.getLocationOnScreen(loc)
+            val fromX = loc[0] + from.width / 2
+            fun land(): Boolean {
+                val holder = outer.findViewHolderForAdapterPosition(target) as? ShelfViewHolder ?: return false
+                if (!holder.focusCardNear(fromX)) return false
+                outer.post {
+                    val top = holder.itemView.top - outer.paddingTop
+                    if (holder.itemView.parent === outer && top != 0) outer.smoothScrollBy(0, top)
+                }
+                return true
+            }
+            if (!land()) {
+                outer.scrollToPosition(target)
+                outer.post { if (!land()) outer.post { land() } }
+            }
+            return true
+        }
+
+        /** Focuses the on-screen card whose centre is nearest [screenX]; header action when
+         *  the row has no cards. */
+        fun focusCardNear(screenX: Int): Boolean {
+            val loc = IntArray(2)
+            var best: View? = null
+            var bestDistance = Int.MAX_VALUE
+            for (i in 0 until itemsList.childCount) {
+                val child = itemsList.getChildAt(i)
+                if (!child.isFocusable || child.visibility != View.VISIBLE) continue
+                child.getLocationOnScreen(loc)
+                // Only cards actually inside the row's viewport.
+                if (child.right <= 0 || child.left >= itemsList.width) continue
+                val distance = kotlin.math.abs(loc[0] + child.width / 2 - screenX)
+                if (distance < bestDistance) { best = child; bestDistance = distance }
+            }
+            return best?.requestFocus() ?: firstVisibleHeaderAction()?.requestFocus() ?: false
+        }
+
         private fun focusOutsideTopShelf(): Boolean {
             val root = itemView.rootView
             val search = homeHeroUpTarget(root)
@@ -254,6 +304,11 @@ private class ShelfPosterAdapter(
     var isTopShelfProvider: () -> Boolean = { false }
     var onItemFocused: ((Channel) -> Unit)? = null
     var trapHorizontalEdgesProvider: () -> Boolean = { false }
+    /** Card-to-card move into the shelf above (-1) or below (+1); see ShelfViewHolder. */
+    var verticalMove: ((Int, View) -> Boolean)? = null
+    /** Where RIGHT on the row's last card goes - the shelf's first header action (See all,
+     *  or ✕ on Continue Watching), when shown. */
+    var endOfRowAction: (() -> View?)? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -303,6 +358,20 @@ private class ShelfPosterAdapter(
                 if (hasFocus) current?.let { onItemFocused?.invoke(it) }
             }
             itemView.setOnKeyListener { v, keyCode, event ->
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                        return@setOnKeyListener verticalMove?.invoke(1, v) ?: false
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && !isTopShelfProvider()) {
+                        return@setOnKeyListener verticalMove?.invoke(-1, v) ?: false
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT &&
+                        itemCount > 0 && bindingAdapterPosition == itemCount - 1
+                    ) {
+                        val seeAll = endOfRowAction?.invoke()
+                        if (seeAll != null && seeAll.requestFocus()) return@setOnKeyListener true
+                    }
+                }
                 if (event.action == android.view.KeyEvent.ACTION_DOWN && trapHorizontalEdgesProvider() &&
                     isShelfEdgeKey(keyCode, bindingAdapterPosition, itemCount)
                 ) return@setOnKeyListener true
@@ -310,10 +379,9 @@ private class ShelfPosterAdapter(
                     keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP &&
                     isTopShelfProvider()
                 ) {
-                    val headerAction = topShelfHeaderActionProvider?.invoke()
-                    if (headerAction != null && headerAction.isShown && headerAction.requestFocus()) {
-                        return@setOnKeyListener true
-                    }
+                    // The shelf's own header actions (See all / ✕) are reached with RIGHT
+                    // from the row's last card; UP goes straight on up instead of jumping
+                    // diagonally to a small button at the far edge of the screen.
                     val root = v.rootView
                     // Home's hero actions (or, on phone, its search bar) sit directly above
                     // the shelves when visible - prefer them over the tab so UP from the first

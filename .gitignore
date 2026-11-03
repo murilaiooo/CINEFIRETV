@@ -40,3 +40,7 @@ reference-private/
 # Personal code assistant state
 CLAUDE.md
 .claude/
+
+# Locally installed design tooling and session caches (reinstall with npx impeccable).
+.agents/skills/impeccable/
+.impeccable/

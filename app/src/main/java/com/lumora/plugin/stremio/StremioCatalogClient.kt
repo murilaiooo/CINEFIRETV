@@ -127,12 +127,90 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         )
     }.getOrNull()
 
+    /** One episode entry of an addon's series meta (`meta.videos`). */
+    internal data class Video(
+        val season: Int, val episode: Int, val title: String?, val released: String?,
+        val thumbnail: String?, val overview: String?
+    )
+
+    /**
+     * Episode list for a series catalog card, read from the `meta` resource of the addon the
+     * card came from (then any other enabled addon that declares `meta` for that id shape).
+     * Without it, a series from an addon catalog opened on an empty "no episodes" state
+     * unless TMDB happened to be configured - every addon series was a dead end.
+     * Metadata only: playback still goes through Find Stream, never a torrent engine.
+     */
+    suspend fun seriesVideos(card: Channel, addons: List<StremioAddon>): List<Video> = withContext(Dispatchers.IO) {
+        val ref = parseCardId(card.id) ?: return@withContext emptyList()
+        if (ref.type != MediaType.SERIES) return@withContext emptyList()
+        val candidates = addons.filter {
+            it.enabled && StremioProtocol.RESOURCE_META in it.resources &&
+                StremioProtocol.acceptsId(it, ref.metaId) && StremioProtocol.acceptsType(it, "series")
+        }.sortedBy { if (it.id == ref.addonId) 0 else 1 }.take(3)
+        for (addon in candidates) {
+            val url = addon.manifestUrl.removeSuffix("/manifest.json") + "/meta/series/" +
+                segment(ref.metaId) + ".json"
+            val body = runCatching {
+                val request = Request.Builder().url(url).header("Accept", "application/json").build()
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful || (response.body?.contentLength() ?: 0L) > MAX_BYTES) null
+                    else response.body?.byteStream()?.use { it.readBounded(MAX_BYTES) }?.let { String(it, Charsets.UTF_8) }
+                }
+            }.getOrNull() ?: continue
+            val videos = parseVideos(body)
+            if (videos.isNotEmpty()) return@withContext videos
+        }
+        emptyList()
+    }
+
     companion object {
         private const val CACHE_FILE = "stremio_catalogs_last_good.json"
         private const val MAX_CACHE_BYTES = 8L * 1024 * 1024
         private const val MAX_BYTES = 2L * 1024 * 1024
         private const val MAX_ITEMS_PER_PAGE = 100
         private const val MAX_CATALOGS_PER_ADDON = 16
+
+        private const val CARD_PREFIX = "stremio-catalog:"
+        private const val MAX_VIDEOS = 2000
+
+        internal data class CardRef(val addonId: String, val type: MediaType, val metaId: String)
+
+        /** Splits a card id built by [parseItems]: `stremio-catalog:{addon}:{TYPE}:{metaId}`.
+         *  The meta id may itself contain ':' (e.g. `tmdb:123`), so the type marker anchors it. */
+        internal fun parseCardId(id: String): CardRef? {
+            if (!id.startsWith(CARD_PREFIX)) return null
+            val rest = id.removePrefix(CARD_PREFIX)
+            for (type in MediaType.entries) {
+                val marker = ":" + type.name + ":"
+                val at = rest.indexOf(marker)
+                if (at > 0) {
+                    val metaId = rest.substring(at + marker.length)
+                    return if (metaId.isBlank()) null else CardRef(rest.substring(0, at), type, metaId)
+                }
+            }
+            return null
+        }
+
+        internal fun parseVideos(body: String): List<Video> {
+            val videos = runCatching {
+                JsonParser.parseString(body).asJsonObject.getAsJsonObject("meta").getAsJsonArray("videos")
+            }.getOrNull() ?: return emptyList()
+            return videos.take(MAX_VIDEOS).mapNotNull { value ->
+                val v = value.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                fun string(key: String) = v.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf(String::isNotBlank)
+                fun int(key: String) = string(key)?.toDoubleOrNull()?.toInt()
+                val episode = int("episode") ?: int("number") ?: return@mapNotNull null
+                Video(
+                    season = (int("season") ?: 1).coerceAtLeast(0),
+                    episode = episode,
+                    title = (string("title") ?: string("name"))?.take(300),
+                    released = string("released")?.take(10),
+                    thumbnail = string("thumbnail")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
+                    overview = (string("overview") ?: string("description"))?.take(2000)
+                )
+            }.distinctBy { it.season to it.episode }
+                .sortedWith(compareBy({ if (it.season == 0) Int.MAX_VALUE else it.season }, { it.episode }))
+        }
 
         internal fun mergePages(previous: Page, incoming: Page): Page {
             val seen = previous.shelf.items.mapTo(HashSet()) { it.id }
