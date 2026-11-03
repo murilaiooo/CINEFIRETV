@@ -11,6 +11,9 @@
     <string name="hero_details">Details</string>
     <string name="hero_my_list_add">+ My List</string>
     <string name="hero_my_list_saved">✓ My List</string>
+    <!-- V2 Search landing (spec 26.3). Only real searchable types are promised. -->
+    <string name="search_prompt">What would you like to watch?</string>
+    <string name="search_landing_hint">Start typing to search your channels, movies and series.</string>
 </resources>
 
 

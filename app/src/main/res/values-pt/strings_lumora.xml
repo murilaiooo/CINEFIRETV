@@ -9,6 +9,8 @@
     <string name="hero_details">Detalhes</string>
     <string name="hero_my_list_add">+ Minha lista</string>
     <string name="hero_my_list_saved">✓ Minha lista</string>
+    <string name="search_prompt">O que você quer assistir?</string>
+    <string name="search_landing_hint">Comece a digitar para buscar seus canais, filmes e séries.</string>
 </resources>
 
 

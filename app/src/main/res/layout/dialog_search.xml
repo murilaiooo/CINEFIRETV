@@ -20,6 +20,21 @@
         android:orientation="vertical"
         android:padding="@dimen/search_panel_padding">
 
+        <!-- Search landing prompt (spec 26.3): one short question over the field, shown only
+             while nothing has been typed; the results engine below is unchanged. -->
+        <TextView
+            android:id="@+id/searchPrompt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_3"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_bold"
+            android:gravity="center_horizontal"
+            android:maxLines="2"
+            android:text="@string/search_prompt"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/search_prompt_text" />
+
         <!-- Header: the query box reads as a display of what the on-screen keyboard below
              has typed. It stays focusable so a real (bluetooth/USB) keyboard still works,
              but showSoftInputOnFocus is turned off in code so the platform IME never opens
@@ -61,12 +76,13 @@
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
                     android:inputType="text"
-                    android:paddingHorizontal="14dp"
+                    android:minHeight="@dimen/search_input_height"
+                    android:paddingHorizontal="18dp"
                     android:paddingVertical="12dp"
                     android:singleLine="true"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_tertiary"
-                    android:textSize="@dimen/text_subhead" />
+                    android:textSize="@dimen/search_input_text" />
 
                 <com.lumora.ui.BlinkingCursorView
                     android:id="@+id/searchCursor"
@@ -136,7 +152,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:paddingBottom="8dp"
-                    android:text="@string/type_to_search"
+                    android:text="@string/search_landing_hint"
                     android:textColor="@color/text_secondary"
                     android:textSize="@dimen/text_body" />
 

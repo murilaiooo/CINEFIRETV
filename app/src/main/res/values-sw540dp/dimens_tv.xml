@@ -52,4 +52,8 @@
     <dimen name="live_end_inset">32dp</dimen>
     <dimen name="live_preview_top">26dp</dimen>
     <dimen name="live_preview_dock_gap">12dp</dimen>
+
+    <dimen name="search_prompt_text">28sp</dimen>
+    <dimen name="search_input_height">54dp</dimen>
+    <dimen name="search_input_text">18sp</dimen>
 </resources>

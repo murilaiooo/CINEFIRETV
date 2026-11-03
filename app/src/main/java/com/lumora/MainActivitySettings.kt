@@ -773,6 +773,9 @@ internal fun MainActivity.multiviewPanesRow(): TextView {
  *  rail's isSidebarCollapsed() exactly. */
 internal fun MainActivity.isSettingsRailCollapsed(): Boolean =
     if (isPortraitPhone()) !portraitSettingsRailExpanded
+    // TV: the Settings section list stays persistently visible (spec 25.4), the same rule
+    // the Live TV categories follow - a stale persisted collapse never hides it there.
+    else if (binding.navRail.isTopBar) false
     else prefs.getBoolean(PREF_SETTINGS_RAIL_COLLAPSED, false)
 
 /** Single place that decides the Settings rail's visibility: collapses the rail + divider
@@ -842,7 +845,11 @@ internal fun MainActivity.showProviderSettings() {
         binding.btnRefresh
     )
     val browseChromeVisibility = browseChromeViews.map { it.visibility }
-    if (tabBarWasVisible) browseChromeViews.forEach { it.visibility = View.INVISIBLE }
+    // The rail keeps their slots (INVISIBLE) so its column doesn't jump; the TV top bar drops
+    // them outright, so the pill shrinks to the Close button instead of spanning an empty
+    // row over the brand - either way none of them can take focus behind Settings.
+    val hiddenChromeVisibility = if (binding.navRail.isTopBar) View.GONE else View.INVISIBLE
+    if (tabBarWasVisible) browseChromeViews.forEach { it.visibility = hiddenChromeVisibility }
     val settingsButtonDescription = binding.btnSettings.contentDescription
     val settingsButtonIcon = binding.btnSettings.findViewById<ImageView>(R.id.btnSettingsIcon)
     val settingsButtonNextFocusLeftId = binding.btnSettings.nextFocusLeftId
@@ -2341,7 +2348,11 @@ internal fun MainActivity.showProviderSettings() {
     // Collapse/expand of the rail itself, mirroring the category sidebar: a "Collapse" row
     // at the top of the rail hides it, and the floating pill that replaces it brings it
     // back and refocuses the section that was selected.
-    dialogView.findViewById<View>(R.id.navCollapseRail).setOnClickListener { collapseSettingsRail() }
+    dialogView.findViewById<View>(R.id.navCollapseRail).apply {
+        setOnClickListener { collapseSettingsRail() }
+        // No collapse on TV, so no row that would only do nothing (spec 25.6).
+        if (binding.navRail.isTopBar) visibility = View.GONE
+    }
     val settingsExpandRailButton = dialogView.findViewById<View>(R.id.settingsExpandRailButton)
     settingsExpandRailButton.setOnClickListener {
         // Portrait's auto-hide is transient state, not the pref - see isSettingsRailCollapsed().

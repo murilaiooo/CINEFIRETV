@@ -53,6 +53,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     val recentsBlock = searchView.findViewById<View>(R.id.searchRecentsBlock)
     val recentsRow = searchView.findViewById<LinearLayout>(R.id.searchRecentsRow)
     val filtersRow = searchView.findViewById<View>(R.id.searchFiltersRow)
+    // Landing question over the field (TV/landscape layout only - the portrait layout has none).
+    val prompt: View? = searchView.findViewById(R.id.searchPrompt)
 
     val keyboard = searchView.findViewById<com.lumora.ui.OnScreenKeyboard>(R.id.searchKeyboard)
     applyPanelWidth(searchView.findViewById(R.id.searchPanel), R.dimen.search_panel_width)
@@ -298,8 +300,9 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
             if (query.length < 2) {
                 // Invalidate any in-flight async search so it can't publish for the old query.
                 searchRunId++
-                statusText.text = getString(R.string.type_to_search)
+                statusText.text = getString(if (prompt != null) R.string.search_landing_hint else R.string.type_to_search)
                 statusText.visibility = View.VISIBLE
+                prompt?.visibility = View.VISIBLE
                 resultsList.visibility = View.GONE
                 filtersRow.visibility = View.GONE
                 updateSearchFocusTargets(filtersVisible = false)
@@ -309,6 +312,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 return
             }
             filtersRow.visibility = View.VISIBLE
+            // Results take the space the landing question held.
+            prompt?.visibility = View.GONE
             updateSearchFocusTargets(filtersVisible = true)
             // Recents are the idle-state surface - once results take over, get them off
             // the panel (on portrait they'd squeeze the grid with the filters and keyboard).

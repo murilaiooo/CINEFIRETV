@@ -66,4 +66,9 @@
     <dimen name="live_end_inset">16dp</dimen>
     <dimen name="live_preview_top">26dp</dimen>
     <dimen name="live_preview_dock_gap">12dp</dimen>
+
+    <!-- Search landing (spec 26.4 / 26.6). -->
+    <dimen name="search_prompt_text">20sp</dimen>
+    <dimen name="search_input_height">48dp</dimen>
+    <dimen name="search_input_text">16sp</dimen>
 </resources>
