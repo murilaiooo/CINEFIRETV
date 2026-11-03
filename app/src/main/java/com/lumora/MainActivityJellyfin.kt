@@ -357,7 +357,8 @@ internal fun MainActivity.switchJellyfinAudioStream(streamIndex: Int) {
             startPositionMs = resumeMs,
             // The track was chosen by hand; re-applying the language preference on top of
             // it would only fight the pick.
-            preferAudioLanguage = false
+            preferAudioLanguage = false,
+            autoPortugueseSubtitles = true
         )
         jellyfinPlaySession = resolved
         reportJellyfinStart(itemId, resolved, resumeMs)

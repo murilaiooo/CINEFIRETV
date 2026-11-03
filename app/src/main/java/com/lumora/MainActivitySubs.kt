@@ -170,31 +170,70 @@ private fun MainActivity.showSubtitleAppearanceOption(row: SubtitleAppearanceRow
  * A per-session guard ensures network searches never repeat on buffering or track changes. */
 internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
     val channel = nowPlayingChannel ?: return
-    if (!isPlayerVisible || channel.mediaType == MediaType.LIVE) return
-    if (!prefs.getBoolean(PREF_SUBTITLES_ENABLED, false)) return
-    val preferred = prefs.getString(PREF_SUBTITLE_LANGUAGE, "pt").orEmpty()
-    if (!preferred.startsWith("pt", ignoreCase = true) && preferred != "por") return
+    if (!isPlayerVisible || channel.mediaType !in setOf(MediaType.MOVIE, MediaType.SERIES)) return
     val player = playerManager.getExoPlayer()
     if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
     val session = autoSubtitleSession
-    if (autoSubtitleAttempted == session || autoSubtitleJob != null || downloadedSubtitle != null) return
+    if (autoSubtitleAttempted == session || autoSubtitleJob != null) return
+
+    val tracks = player.currentTracks
+    val audio = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
+            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
+    val embeddedPortuguese = tracks.groups.any { group ->
+        group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
+            (0 until group.length).any { i ->
+                val f = group.getTrackFormat(i)
+                com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
+            }
+    }
+    val action = com.lumora.player.PortugueseSubtitleLanguage.playbackAction(audio, embeddedPortuguese)
+    android.util.Log.i("LumoraSubtitle", "auto Portuguese action=$action selectedAudio=$audio")
+    when (action) {
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES -> {
+            autoSubtitleAttempted = session
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                .build()
+            return
+        }
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.USE_EMBEDDED -> {
+            autoSubtitleAttempted = session
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                .build()
+            return
+        }
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE -> {
+            if (downloadedSubtitle != null) return
+            // Never leave an unrelated English/Spanish default caption selected while searching.
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
+    }
     autoSubtitleAttempted = session
     val playKey = channel.id.ifBlank { channel.url }
     autoSubtitleJob = scope.launch {
-        // HLS/DASH can publish caption groups well after the first READY.
-        // Check repeatedly for an available Portuguese track to avoid an unnecessary
-        // external subtitle and avoid a second line appearing mid-movie.
-        repeat(9) {
-            kotlinx.coroutines.delay(700L)
+        // Late HLS/DASH text groups may arrive shortly after the audio becomes ready.
+        // A short grace period prevents duplicate sidecars without delaying search for seconds.
+        repeat(3) {
+            kotlinx.coroutines.delay(450L)
             if (autoSubtitleSession != session) return@launch
-            val embeddedPortuguese = player.currentTracks.groups.any { group ->
+            val latePortugueseSubtitle = player.currentTracks.groups.any { group ->
                 group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
                     (0 until group.length).any { i ->
                         val f = group.getTrackFormat(i)
                         com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
                     }
             }
-            if (embeddedPortuguese) return@launch
+            if (latePortugueseSubtitle) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                return@launch
+            }
         }
         fun stillPlaying(): Boolean {
             val active = nowPlayingChannel
@@ -210,7 +249,11 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                     com.lumora.player.PortugueseSubtitleLanguage.rank(format.language, format.label) < Int.MAX_VALUE
                 }
         }
-        if (anyPortuguese) return@launch
+        if (anyPortuguese) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+            return@launch
+        }
         val identity = runCatching { resolveSubtitleIdentity(channel) }.getOrNull() ?: return@launch
         if (channel.mediaType == MediaType.SERIES &&
             (identity.season == null || identity.episode == null)) return@launch
@@ -245,7 +288,11 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                         val f = group.getTrackFormat(i)
                         com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
                     }
-            }) return@launch
+            }) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+            return@launch
+        }
         val sessionSubtitle = DownloadedSubtitle(
             original = file, current = file, offsetMs = 0,
             label = hit.label, languageCode = hit.languageCode

@@ -4,6 +4,28 @@ import java.util.Locale
 
 /** Resolves real-world IPTV language tags and informal Portuguese subtitle labels. */
 internal object PortugueseSubtitleLanguage {
+    enum class PlaybackAction { NO_SUBTITLES, USE_EMBEDDED, SEARCH_ONLINE }
+
+    /** The selected audio track, not another available dub, decides whether captions help. */
+    fun playbackAction(
+        selectedAudio: List<Pair<String?, String?>>,
+        hasPortugueseText: Boolean
+    ): PlaybackAction {
+        val portugueseAudio = selectedAudio.any { (language, label) ->
+            val code = language.orEmpty().trim()
+            if (code.isBlank() || code.equals("und", ignoreCase = true)) {
+                rank(null, label) < Int.MAX_VALUE
+            } else {
+                rank(code, null) < Int.MAX_VALUE
+            }
+        }
+        return when {
+            portugueseAudio -> PlaybackAction.NO_SUBTITLES
+            hasPortugueseText -> PlaybackAction.USE_EMBEDDED
+            else -> PlaybackAction.SEARCH_ONLINE
+        }
+    }
+
     fun rank(language: String?, label: String?): Int {
         val code = language.orEmpty().trim().lowercase(Locale.ROOT).replace('_', '-')
         val name = java.text.Normalizer.normalize(label.orEmpty(), java.text.Normalizer.Form.NFD)

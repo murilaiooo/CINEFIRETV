@@ -5,6 +5,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PortugueseSubtitleLanguageTest {
+    @Test fun selectedPortugueseDubDisablesAutomaticSubtitles() {
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES,
+            PortugueseSubtitleLanguage.playbackAction(listOf("pt-BR" to "Português"), true))
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES,
+            PortugueseSubtitleLanguage.playbackAction(listOf("por" to null), false))
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES,
+            PortugueseSubtitleLanguage.playbackAction(listOf(null to "Áudio brasileiro"), false))
+    }
+
+    @Test fun foreignAudioUsesEmbeddedPortugueseBeforeOnlineSearch() {
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.USE_EMBEDDED,
+            PortugueseSubtitleLanguage.playbackAction(listOf("en" to "English"), true))
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE,
+            PortugueseSubtitleLanguage.playbackAction(listOf("en" to "English"), false))
+    }
+
+    @Test fun unselectedPortugueseTrackDoesNotSuppressSearch() {
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE,
+            PortugueseSubtitleLanguage.playbackAction(listOf("es" to "Español"), false))
+    }
+
+    @Test fun unknownAudioIsSearchedButExplicitForeignLanguageWinsOverMisleadingLabel() {
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE,
+            PortugueseSubtitleLanguage.playbackAction(emptyList(), false))
+        assertEquals(PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE,
+            PortugueseSubtitleLanguage.playbackAction(listOf("eng" to "Portuguese commentary"), false))
+    }
+
     @Test fun ptBrIsPreferred() {
         assertEquals(0, PortugueseSubtitleLanguage.rank("pt-BR", null))
         assertEquals(0, PortugueseSubtitleLanguage.rank("pob", "Português"))
