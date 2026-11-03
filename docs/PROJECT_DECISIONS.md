@@ -6,11 +6,11 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | --- | --- | --- |
 | DEC-01 | REQUIREMENT | Preserve Lumora name, original source notices, package com.lumora and noncommercial license. |
 | DEC-02 | REQUIREMENT | Preserve every user's provider/source, EPG configuration, plugin, favorite, watched state, preference and credentials across signed upgrades. Never wipe installed data. |
-| DEC-03 | REQUIREMENT | Live TV categories are PERMANENTLY visible. No hide/collapse setting. Movies/Series can use full-width cinematic rails instead. |
+| DEC-03 | SUPERSEDED 2026-11-03 | ~~Live TV categories are PERMANENTLY visible.~~ Replaced by DEC-22: on TV every category is a full-width shelf, no left category column (the portrait phone keeps its rail). |
 | DEC-04 | SOURCE | Local personal.11 changes remove collapse utility row and correct adapter glyph corruption; separately preserve portrait-phone handling. |
 | DEC-05 | REQUIREMENT | New native TV UI inspired by provided CineJoy screenshots, adapted for D-pad remote and constrained Fire TV hardware; no WebView site clone or protected scripts/artwork. |
 | DEC-06 | REQUIREMENT | Any visible action must work with remote; no focus traps, dead menus, inaccessible category tabs or unexplained disappearing nav. Restore focused card/scroll after Back. |
-| DEC-07 | REQUIREMENT | Keep present Live TV/Guide, Movies, Series, Sports, Catch Up, recordings/reminders, Favorites, Multiview, Discover, Search, plugins, providers and shares. |
+| DEC-07 | REQUIREMENT (EPG part superseded 2026-11-03) | Keep present Live TV, Movies, Series, Sports, Catch Up, recordings/reminders, Favorites, Multiview, Discover, Search, plugins, providers and shares. The Live TV EPG grid/guide in normal browsing is superseded by DEC-23; EPG data, sources, Catch Up, reminders and recordings are kept. |
 | DEC-08 | REQUIREMENT | Do not support BitTorrent/magnet playback. A torrent engine was removed, but remaining debrid/plugin magnet references require audit and regression tests. |
 | DEC-09 | SOURCE | Personal updates disabled through PERSONAL_UPDATES_DISABLED in current source; cosmetic redesign must not reactivate nagging prompts. |
 | DEC-10 | REQUIREMENT | Prefer PT-BR or Portuguese subtitles automatically when available, yellow text with black outline, readable size and exactly one active subtitle layer. |
@@ -24,5 +24,9 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-18 | REQUIREMENT | Commit small, testable milestones and document current actual state vs proposals. |
 | DEC-19 | REQUIREMENT | No secrets/private backups/credentials/API keys from personal settings in the repository, even private. |
 | DEC-20 | REQUIREMENT | Original app's accessible options should remain accessible through clearer Settings screens; no fake toggles or unsupported provider icons. |
+| DEC-21 | REQUIREMENT 2026-11-03 (#15) | Strict media types: Live TV = linear channels, Movies = on-demand films, Series = on-demand shows. An M3U `group-title` alone never makes an entry VOD; precedence is tvg-type → Xtream path → 24/7 marker (live) → finite media file → live. See spec 30.1. |
+| DEC-22 | REQUIREMENT 2026-11-03 (#16–#18) | Live TV, Movies and Series on TV: no left category sidebar; one full-width horizontal shelf per category, UP/DOWN between shelves, LEFT/RIGHT within; closing "All" shelf keeps every item reachable; exact focus/scroll restore after Details, Player and See All. See spec 30.2. |
+| DEC-23 | REQUIREMENT 2026-11-03 (#16) | Live TV shows large 16:9 channel cards by category; no EPG grid, time ruler, "No programme info" cells or docked preview, and no decoder while browsing. OK plays; hold OK = Favourite / Sources / Catch Up when available. Multiview (max 2), failover and channel up/down preserved. |
+| DEC-24 | REQUIREMENT 2026-11-03 (#17, #18) | Movies/Series list only real VOD, complete provider catalogs (no first-30 caps), virtualized rows, bounded artwork loading; no duplicate pages or fake controls. |
 
 A historical observation is not continuous verification. If multiple requirements conflict, preserve functioning app and user data, then explicitly document tradeoffs rather than silently removing features.
