@@ -484,7 +484,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     )
     // The old buildShelves() count-sorting is gone - shelf order IS the sidebar's row
     // order. Films keeps its single "Newest" prepend, exactly as before.
-    val filmShelvesLocal = shelvesFromCategoryRows(filmCategoryRows.rows, films)
+    val filmShelfItems = (films + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
+    val filmShelvesLocal = buildVodGenreShelves(filmShelfItems)
         .let { shelves -> if (newestFilms.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestFilms, categoryId = NEWEST_CATEGORY_ID)) + shelves }
         // One merged Continue Watching row leads the poster, mirroring the Series tab's
         // lead shelf (films have no Up Next and no poster favourites shelf, so it is
@@ -496,9 +497,7 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
         }
         // Closing "All" shelf: every film reachable from the shelves, categorized or not.
         .let { shelves ->
-            val catalogShelves = stremioFilmShelves
-            val all = (films + catalogShelves.flatMap { it.items }).distinctBy { it.id }
-            assembleBrowseShelves(emptyList(), shelves + catalogShelves, getString(R.string.shelf_all_films), all)
+            assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_films), filmShelfItems)
         }
 
     val series: List<Channel>
@@ -549,7 +548,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     // shelves, and one merged Continue Watching row leads the lot - Continue Watching, Up
     // Next and Favourites are a single shelf here rather than the three separate rows the
     // sidebar keeps (see seriesPosterLeadShelfItems).
-    val seriesShelvesLocal = shelvesFromCategoryRows(seriesCategoryRows.rows, series)
+    val seriesShelfItems = (series + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
+    val seriesShelvesLocal = buildVodGenreShelves(seriesShelfItems)
         .let { shelves ->
             (if (newestSeries.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestSeries, categoryId = NEWEST_CATEGORY_ID)) + shelves)
         }
@@ -559,9 +559,7 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + shelves
         }
         .let { shelves ->
-            val catalogShelves = stremioSeriesShelves
-            val all = (series + catalogShelves.flatMap { it.items }).distinctBy { it.id }
-            assembleBrowseShelves(emptyList(), shelves + catalogShelves, getString(R.string.shelf_all_series), all)
+            assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_series), seriesShelfItems)
         }
 
     perf("deriveFilmsSeriesHalf", startedAt, "${films.size} films / ${series.size} series")

@@ -313,7 +313,8 @@ internal fun MainActivity.refreshSeriesShelvesIfShowing(force: Boolean = false) 
     if (!force && binding.seriesContent.visibility != View.VISIBLE) return
     val favoriteSeries = seriesList.filter { it.id in FavoritesStore.getFavoriteSeriesIds(this) }
     val newestSeries = newestByDate(seriesList)
-    val shelves = shelvesFromCategoryRows(cachedSeriesCategoryRows, seriesList)
+    val allSeries = (seriesList + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
+    val shelves = buildVodGenreShelves(allSeries)
         .let { s -> (if (newestSeries.isEmpty()) s else listOf(ContentShelf(getString(R.string.category_newest), newestSeries, categoryId = NEWEST_CATEGORY_ID)) + s) }
         .let { s ->
             val lead = seriesPosterLeadShelfItems(favoriteSeries)
@@ -321,8 +322,7 @@ internal fun MainActivity.refreshSeriesShelvesIfShowing(force: Boolean = false) 
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
         .let { s ->
-            val all = (seriesList + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
-            assembleBrowseShelves(emptyList(), s + stremioSeriesShelves, getString(R.string.shelf_all_series), all)
+            assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_series), allSeries)
         }
     seriesShelves = shelves
     seriesShelfAdapter.submitList(shelves)
@@ -336,7 +336,8 @@ internal fun MainActivity.refreshFilmShelvesIfShowing(force: Boolean = false) {
     if (!force && (showingHome || activeTab != 2)) return
     if (!force && binding.filmsContent.visibility != View.VISIBLE) return
     val newestFilms = newestByDate(filmList)
-    val shelves = shelvesFromCategoryRows(cachedFilmCategoryRows, filmList)
+    val allFilms = (filmList + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
+    val shelves = buildVodGenreShelves(allFilms)
         .let { s -> if (newestFilms.isEmpty()) s else listOf(ContentShelf(getString(R.string.category_newest), newestFilms, categoryId = NEWEST_CATEGORY_ID)) + s }
         .let { s ->
             val lead = movieContinueItems()
@@ -344,8 +345,7 @@ internal fun MainActivity.refreshFilmShelvesIfShowing(force: Boolean = false) {
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
         .let { s ->
-            val all = (filmList + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
-            assembleBrowseShelves(emptyList(), s + stremioFilmShelves, getString(R.string.shelf_all_films), all)
+            assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_films), allFilms)
         }
     filmShelves = shelves
     filmsShelfAdapter.submitList(shelves)

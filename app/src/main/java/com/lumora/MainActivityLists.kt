@@ -596,7 +596,8 @@ internal suspend fun MainActivity.loadSeriesContent(
 ): Pair<XtreamClient.ContentDetails?, List<Pair<String, List<Channel>>>> {
     val itemDetails = XtreamClient.ContentDetails(
         plot = item.description,
-        genre = item.categoryName,
+        genre = item.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: item.categoryName?.takeUnless { item.isStremioCatalogCard() },
         rating = item.rating,
         backdropUrl = item.backdropUrl,
         releaseDate = item.releaseDate
@@ -1458,7 +1459,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         val mustFind = target.url.isBlank() && target.stalkerCmd.isNullOrBlank() &&
             !item.id.startsWith(AnimeCatalogClient.ID_PREFIX)
         val verb = when {
-            mustFind -> R.string.list_find_and_play
+            mustFind -> R.string.play
             selection.isResume -> R.string.list_resume
             else -> R.string.play
         }
@@ -1614,7 +1615,8 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 val details = if (isJellyfin || item.isPlex || itemXtream == null) {
                     XtreamClient.ContentDetails(
                         plot = item.description,
-                        genre = item.categoryName,
+                        genre = item.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                            ?: item.categoryName?.takeUnless { item.isStremioCatalogCard() },
                         rating = item.rating,
                         backdropUrl = item.backdropUrl,
                         releaseDate = item.releaseDate
@@ -1656,14 +1658,13 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     versions.any { it.url.isNotBlank() || !it.stalkerCmd.isNullOrBlank() }
                 val mustFind = !playable && canFindStream(item)
                 playButtonLabel.text = when {
-                    mustFind -> getString(R.string.list_find_and_play)
+                    mustFind -> getString(R.string.play)
                     filmProgress != null -> getString(R.string.list_resume)
                     else -> getString(R.string.play)
                 }
                 playButton.visibility = if (playable || mustFind) View.VISIBLE else View.GONE
-                // mustFind means Play is saying "Find & Play" - the toolbar Find button would
-                // repeat the same label on the same screen, so it hides for as long as that
-                // holds (and returns if a later open leaves Play playable again).
+                // Play auto-resolves a source; Search Sources lets the viewer choose first.
+                // Keep both actions independent for catalog-only titles.
                 syncFindStreamButton(item, playButtonOwnsFind = mustFind)
                 // Same person-page guard as wirePlayButton: a slow film-metadata load must
                 // not pull focus off the cast face the user just pressed.

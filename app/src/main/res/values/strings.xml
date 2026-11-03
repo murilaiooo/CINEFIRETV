@@ -175,6 +175,7 @@
     <string name="cast">Cast</string>
     <string name="play">Play</string>
     <string name="find_stream">Find &amp; Play</string>
+    <string name="search_sources">Search sources</string>
     <string name="trailer">Trailer</string>
     <!-- Image-only detail-screen action (detailDownloadButton) - the glyph alone gives
          TalkBack nothing. Deliberately generic: it serves films and series alike. -->

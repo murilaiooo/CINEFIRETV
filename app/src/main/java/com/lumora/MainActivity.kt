@@ -694,6 +694,8 @@ class MainActivity : AppCompatActivity() {
     internal var stremioFilmShelves: List<ContentShelf> = emptyList()
     internal var stremioSeriesShelves: List<ContentShelf> = emptyList()
     internal var stremioCatalogJob: Job? = null
+    internal var stremioCatalogMoreJob: Job? = null
+    internal var stremioCatalogLastLoadMoreAt = 0L
     internal var stremioCatalogSignature: String? = null
     internal var stremioCatalogFetchedAt = 0L
     internal val jsPluginEngine by lazy { JsPluginEngine() }

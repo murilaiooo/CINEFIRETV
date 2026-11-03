@@ -216,10 +216,25 @@ internal fun MainActivity.setupVodSpotlight() {
     binding.seriesContent.onVisibilityChanged = update
     binding.filmsContent.onVisibilityChanged = update
     val onFocused: (Channel) -> Unit = { showVodSpotlight(it) }
-    seriesShelfAdapter.onItemFocused = { channel, _ -> onFocused(channel) }
-    filmsShelfAdapter.onItemFocused = { channel, _ -> onFocused(channel) }
-    seriesGridAdapter.onItemFocused = onFocused
-    filmsGridAdapter.onItemFocused = onFocused
+    fun nearEnd(items: List<Channel>, focused: Channel): Boolean {
+        val index = items.indexOfLast { it.id == focused.id }
+        return index >= 0 && items.lastIndex - index <= 5
+    }
+    fun shelfFocus(channel: Channel, shelf: ContentShelf?) {
+        onFocused(channel)
+        if (shelf?.categoryId?.startsWith("genre:") == true ||
+            shelf?.categoryId == ALL_SHELF_CATEGORY_ID) {
+            if (nearEnd(shelf.items, channel)) loadMoreStremioCatalogsWhenNeeded()
+        }
+    }
+    seriesShelfAdapter.onItemFocused = ::shelfFocus
+    filmsShelfAdapter.onItemFocused = ::shelfFocus
+    val gridFocus: (Channel) -> Unit = { channel ->
+        onFocused(channel)
+        selectedShelfItems?.let { if (nearEnd(it, channel)) loadMoreStremioCatalogsWhenNeeded() }
+    }
+    seriesGridAdapter.onItemFocused = gridFocus
+    filmsGridAdapter.onItemFocused = gridFocus
     updateVodSpotlightVisibility()
 }
 

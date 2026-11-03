@@ -23,7 +23,13 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
         now - stremioCatalogFetchedAt < 5 * 60_000L) return
     if (stremioCatalogJob?.isActive == true && signature == stremioCatalogSignature) return
 
+    // Retain already loaded pages during the periodic refresh for the same addon set.
+    val retainedInMemory = if (signature == stremioCatalogSignature) {
+        stremioFilmShelves.map { com.lumora.plugin.stremio.StremioCatalogClient.Page(com.lumora.model.MediaType.MOVIE, it) } +
+            stremioSeriesShelves.map { com.lumora.plugin.stremio.StremioCatalogClient.Page(com.lumora.model.MediaType.SERIES, it) }
+    } else emptyList()
     stremioCatalogJob?.cancel()
+    if (signature != stremioCatalogSignature) stremioCatalogMoreJob?.cancel()
     stremioCatalogSignature = signature
     stremioCatalogJob = scope.launch {
         // Restore the small disk snapshot before launching network requests: concurrent
@@ -33,9 +39,10 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
         android.util.Log.i("LumoraStartup", "catalog cache: loaded ${cached?.size ?: 0} shelves")
         if (!isActive || signature != stremioCatalogSignature) return@launch
         if (!cached.isNullOrEmpty()) {
-            stremioFilmShelves = cached.filter { it.type == com.lumora.model.MediaType.MOVIE }
+            val restored = (retainedInMemory + cached).distinctBy { it.shelf.categoryId }
+            stremioFilmShelves = restored.filter { it.type == com.lumora.model.MediaType.MOVIE }
                 .map { it.shelf }
-            stremioSeriesShelves = cached.filter { it.type == com.lumora.model.MediaType.SERIES }
+            stremioSeriesShelves = restored.filter { it.type == com.lumora.model.MediaType.SERIES }
                 .map { it.shelf }
             android.util.Log.i("LumoraCatalog", "Restored ${stremioFilmShelves.size} movie and ${stremioSeriesShelves.size} series shelves from disk")
             publishStremioShelves()
@@ -43,9 +50,16 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
 
         val fetched = stremioCatalogClient.load(enabled)
         if (!isActive || signature != stremioCatalogSignature) return@launch
-        // Preserve individual last-good shelves when one addon times out during a refresh.
+        // A five-minute refresh starts at page one again. Preserve later pages already
+        // loaded by scrolling, while preferring fresh first-page metadata.
+        val retained = (retainedInMemory + cached.orEmpty()).distinctBy { it.shelf.categoryId }
+        val retainedById = retained.associateBy { it.shelf.categoryId }
         val returnedKeys = fetched.mapTo(mutableSetOf()) { it.shelf.categoryId }
-        val result = fetched + cached.orEmpty().filter { it.shelf.categoryId !in returnedKeys }
+        val result = fetched.map { page ->
+            retainedById[page.shelf.categoryId]?.let {
+                com.lumora.plugin.stremio.StremioCatalogClient.mergePages(page, it)
+            } ?: page
+        } + retained.filter { it.shelf.categoryId !in returnedKeys }
         if (result.isEmpty()) {
             stremioCatalogFetchedAt = System.currentTimeMillis()
             android.util.Log.w("LumoraCatalog", "All catalog requests failed; preserving current shelves")
@@ -76,5 +90,54 @@ private suspend fun MainActivity.publishStremioShelves() {
         refreshSeriesShelvesIfShowing(force = true)
     } else {
         classifyAndShow(preserveUi = true)
+    }
+}
+
+/**
+ * Add one more page from every paginated catalog when the viewer reaches a shelf edge.
+ * There is no global title limit; add-ons that ignore skip or return no new titles stop.
+ */
+internal fun MainActivity.loadMoreStremioCatalogsWhenNeeded() {
+    if (stremioCatalogJob?.isActive == true || stremioCatalogMoreJob?.isActive == true) return
+    val now = System.currentTimeMillis()
+    if (now - stremioCatalogLastLoadMoreAt < 1_500L) return
+    val signature = stremioCatalogSignature ?: return
+    val enabled = stremioAddonManager.getDiscoveredAddons()
+        .filter { it.enabled && "catalog" in it.resources }
+    val existing = stremioFilmShelves.map {
+        com.lumora.plugin.stremio.StremioCatalogClient.Page(com.lumora.model.MediaType.MOVIE, it)
+    } + stremioSeriesShelves.map {
+        com.lumora.plugin.stremio.StremioCatalogClient.Page(com.lumora.model.MediaType.SERIES, it)
+    }
+    if (existing.isEmpty()) return
+    stremioCatalogLastLoadMoreAt = now
+    stremioCatalogMoreJob = scope.launch {
+        val updated = stremioCatalogClient.loadMore(enabled, existing)
+        if (!isActive || signature != stremioCatalogSignature || updated.isEmpty()) return@launch
+        val byId = updated.associateBy { it.shelf.categoryId }
+        val combined = existing.map { byId[it.shelf.categoryId] ?: it }
+        stremioFilmShelves = combined.filter { it.type == com.lumora.model.MediaType.MOVIE }.map { it.shelf }
+        stremioSeriesShelves = combined.filter { it.type == com.lumora.model.MediaType.SERIES }.map { it.shelf }
+        android.util.Log.i("LumoraCatalog", "Paged catalogs: " +
+            stremioFilmShelves.sumOf { it.items.size } + " films, " +
+            stremioSeriesShelves.sumOf { it.items.size } + " series")
+        stremioCatalogClient.saveCached(signature, combined)
+        publishStremioShelves()
+
+        // A See All grid is already showing the older page. Extend it in place, preserving
+        // scroll/focus rather than sending the viewer back to the first poster.
+        val selectedTitle = selectedCategoryLabel
+        if (selectedShelfItems != null && selectedTitle != null) {
+            val fresh = when (activeTab) {
+                1 -> seriesShelves
+                2 -> filmShelves
+                else -> emptyList()
+            }.firstOrNull { it.title == selectedTitle }
+            if (fresh != null) {
+                selectedShelfItems = fresh.items
+                if (activeTab == 1) seriesGridAdapter.replaceAll(fresh.items)
+                if (activeTab == 2) filmsGridAdapter.replaceAll(fresh.items)
+            }
+        }
     }
 }

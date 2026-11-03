@@ -86,6 +86,7 @@
     <string name="cast">Elenco</string>
     <string name="play">Reproduzir</string>
     <string name="find_stream">Encontrar &amp; reproduzir</string>
+    <string name="search_sources">Procurar fontes</string>
     <string name="trailer">Trailer</string>
     <string name="speed_default">1.0x</string>
     <string name="sleep_timer_button">Dormir</string>

@@ -20,7 +20,8 @@ internal fun MainActivity.showFindStreamDialog(
      * uses it to find a source for a title that has none yet. The [Channel] carries the resolved
      * url and headers; nothing is started, so no watchdog is armed.
      */
+    chooseSource: Boolean = false,
     onResolved: ((Channel) -> Unit)? = null,
 ) {
-    StreamResolver(this, item, season, episode, onResolved).start()
+    StreamResolver(this, item, season, episode, onResolved, chooseSource = chooseSource).start()
 }

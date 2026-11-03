@@ -2167,7 +2167,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/inter_semibold"
-                                    android:text="@string/find_stream"
+                                    android:text="@string/search_sources"
                                     android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_body" />
                             </LinearLayout>

@@ -131,7 +131,9 @@ data class Channel(
     // the opaque response directive (raw passthrough unless handled).
     val drmLicenseHeaders: Map<String, String>? = null,
     val drmPostData: String? = null,
-    val drmLicenseResponse: String? = null
+    val drmLicenseResponse: String? = null,
+    // Metadata catalogs can assign more than one genre to the same title.
+    val genres: List<String>? = null
 ) {
     /** True for anything out of the user's own media server, whichever one it is. Used where
      *  the distinction that matters is "own library vs an IPTV panel" - version ranking,

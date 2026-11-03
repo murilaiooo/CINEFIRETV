@@ -13,7 +13,7 @@ internal object StremioCatalogSnapshot {
     private const val VERSION = 1
     private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     private const val MAX_PAGES = 128
-    private const val MAX_ITEMS_PER_PAGE = 100
+    // The serialized file's byte ceiling bounds disk use; no per-shelf title cap.
     private val gson = Gson()
 
     private data class Saved(
@@ -41,8 +41,7 @@ internal object StremioCatalogSnapshot {
         val pages = saved.pages
         if (pages.isEmpty() || pages.size > MAX_PAGES) return null
         if (pages.any { page ->
-                page.shelf.items.isEmpty() || page.shelf.items.size > MAX_ITEMS_PER_PAGE ||
-                    page.shelf.items.any { item ->
+                page.shelf.items.isEmpty() || page.shelf.items.any { item ->
                         !item.id.startsWith("stremio-catalog:") ||
                             item.url.isNotBlank() || item.mediaType != page.type
                     }

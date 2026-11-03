@@ -12,6 +12,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.ConcurrentHashMap
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -22,14 +25,53 @@ import java.util.concurrent.TimeUnit
  * open Discover's detail/Find Stream flow, never a direct player or torrent engine. */
 internal class StremioCatalogClient(private val context: Context, client: OkHttpClient) {
     private val http = client.newBuilder().callTimeout(35, TimeUnit.SECONDS).build()
+    private val exhaustedCatalogs = ConcurrentHashMap.newKeySet<String>()
     data class Page(val type: MediaType, val shelf: ContentShelf)
     internal data class Catalog(
         val addonId: String, val addonName: String, val manifestUrl: String,
-        val type: MediaType, val id: String, val name: String
+        val type: MediaType, val id: String, val name: String,
+        val supportsSkip: Boolean = false
     )
 
     suspend fun load(addons: List<StremioAddon>): List<Page> = coroutineScope {
-        val requests = addons.filter { it.enabled && "catalog" in it.resources }.flatMap { addon ->
+        exhaustedCatalogs.clear()
+        availableCatalogs(addons).map { request ->
+            async(Dispatchers.IO) { fetch(request) }
+        }.awaitAll().filterNotNull()
+    }
+
+    /**
+     * Load just the next page when someone reaches a shelf edge. There is no total-title
+     * ceiling: every subsequent edge visit can advance another page until the addon
+     * returns nothing or repeats the same items. Unpaged addons are never polled again.
+     */
+    suspend fun loadMore(addons: List<StremioAddon>, current: List<Page>): List<Page> = coroutineScope {
+        val byId = current.associateBy { it.shelf.categoryId }
+        val gate = Semaphore(3)
+        availableCatalogs(addons).filter { it.supportsSkip }.map { catalog ->
+            async(Dispatchers.IO) {
+                val key = "stremio:" + catalog.addonId + ":" + catalog.type + ":" + catalog.id
+                val prior = byId[key] ?: return@async null
+                if (key in exhaustedCatalogs) return@async null
+                gate.withPermit {
+                    val next = fetch(catalog, skip = prior.shelf.items.size)
+                    if (next == null) {
+                        exhaustedCatalogs.add(key)
+                        null
+                    } else {
+                        val merged = mergePages(prior, next)
+                        if (merged.shelf.items.size == prior.shelf.items.size) {
+                            exhaustedCatalogs.add(key)
+                            null
+                        } else merged
+                    }
+                }
+            }
+        }.awaitAll().filterNotNull()
+    }
+
+    private fun availableCatalogs(addons: List<StremioAddon>): List<Catalog> =
+        addons.filter { it.enabled && "catalog" in it.resources }.flatMap { addon ->
             val name = addon.id.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json"
             val manifest = runCatching {
                 val raw = File(context.filesDir, "stremio_addons/" + name).readText()
@@ -37,9 +79,6 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
             }.getOrNull()
             if (manifest == null) emptyList() else catalogs(manifest, addon)
         }
-        requests.map { request -> async(Dispatchers.IO) { fetch(request) } }
-            .awaitAll().filterNotNull()
-    }
 
     /** Uses the last successful result while the network refresh runs. Kept out of Auto Backup. */
     suspend fun loadCached(signature: String): List<Page>? = withContext(Dispatchers.IO) {
@@ -66,9 +105,9 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         }.getOrDefault(false)
     }
 
-    private fun fetch(catalog: Catalog): Page? = runCatching {
+    private fun fetch(catalog: Catalog, skip: Int = 0): Page? = runCatching {
         val base = catalog.manifestUrl.removeSuffix("/manifest.json")
-        val path = "/catalog/" + segment(catalog.type.name.lowercase()) + "/" + segment(catalog.id) + ".json"
+        val path = catalogRequestPath(catalog, skip)
         val request = Request.Builder().url(base + path).header("Accept", "application/json").build()
         val body = http.newCall(request).execute().use { response ->
             if (!response.isSuccessful || (response.body?.contentLength() ?: 0L) > MAX_BYTES) return null
@@ -94,6 +133,16 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         private const val MAX_BYTES = 2L * 1024 * 1024
         private const val MAX_ITEMS_PER_PAGE = 100
         private const val MAX_CATALOGS_PER_ADDON = 16
+
+        internal fun mergePages(previous: Page, incoming: Page): Page {
+            val seen = previous.shelf.items.mapTo(HashSet()) { it.id }
+            val added = incoming.shelf.items.filter { seen.add(it.id) }
+            return previous.copy(shelf = previous.shelf.copy(items = previous.shelf.items + added))
+        }
+
+        internal fun catalogRequestPath(catalog: Catalog, skip: Int): String =
+            "/catalog/" + segment(catalog.type.name.lowercase()) + "/" + segment(catalog.id) +
+                (if (skip > 0) "/skip=$skip" else "") + ".json"
 
         private fun segment(text: String): String =
             URLEncoder.encode(text, "UTF-8").replace("+", "%20")
@@ -127,7 +176,10 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
                 if (extra?.any {
                     it.isJsonObject && it.asJsonObject.get("isRequired")?.asBoolean == true
                 } == true) return@mapNotNull null
-                Catalog(addon.id, prefix, addon.manifestUrl, type, id, obj.get("name")?.asString ?: id)
+                Catalog(addon.id, prefix, addon.manifestUrl, type, id,
+                    obj.get("name")?.asString ?: id,
+                    supportsSkip = extra?.any { it.isJsonObject &&
+                        it.asJsonObject.get("name")?.asString == "skip" } == true)
             }.take(MAX_CATALOGS_PER_ADDON)
         }
 
@@ -155,6 +207,9 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
                     mediaType = catalog.type,
                     categoryId = "stremio:" + catalog.addonId + ":" + catalog.type + ":" + catalog.id,
                     categoryName = catalog.addonName,
+                    genres = m.get("genres")?.takeIf { it.isJsonArray }?.asJsonArray
+                        ?.mapNotNull { genre -> genre.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf(String::isNotBlank) }
+                        ?.take(20).orEmpty(),
                     description = string("description")?.take(5000),
                     year = year,
                     rating = string("imdbRating")?.take(20),

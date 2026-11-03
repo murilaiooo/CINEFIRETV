@@ -279,18 +279,12 @@ internal fun MainActivity.showTrailerPlayer(youtubeKey: String) {
 }
 
 /**
- * True while the primary Play button is describing the same job this one does - a title with
- * no playable URL relabels Play to "Find & Play" (see wirePlayButton and the film branch in
- * showContentDetail). Both were visible on that screen, same label and same dialog, so the
- * toolbar button steps aside for as long as Play owns the action, and returns the moment Play
- * means play again. One-way only: with Play back to "Play", a title can still have somewhere
- * else to look, which is this button's remaining reason to exist.
- *
- * Only ever sets visibility - wireFindStreamButton owns the click listener.
+ * Keep the manual Search Sources action visible independently of the automatic Play action.
+ * Only sets visibility; wireFindStreamButton owns the click listener.
  */
 internal fun MainActivity.syncFindStreamButton(item: Channel, playButtonOwnsFind: Boolean) {
-    binding.detailFindStreamButton.visibility =
-        if (!playButtonOwnsFind && canFindStream(item)) View.VISIBLE else View.GONE
+    // Search is a separate source picker, even when Play must auto-resolve a stream.
+    binding.detailFindStreamButton.visibility = if (canFindStream(item)) View.VISIBLE else View.GONE
 }
 
 /**
@@ -317,10 +311,10 @@ internal fun MainActivity.wireFindStreamButton(item: Channel) {
             // "No episodes found" case on a Discover series).
             if (item.mediaType == MediaType.SERIES) {
                 showSeriesEpisodePicker(item) { season, episode ->
-                    showFindStreamDialog(item, season, episode)
+                    showFindStreamDialog(item, season, episode, chooseSource = true)
                 }
             } else {
-                showFindStreamDialog(item)
+                showFindStreamDialog(item, chooseSource = true)
             }
         }
     )
