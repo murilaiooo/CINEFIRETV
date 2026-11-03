@@ -495,7 +495,11 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + shelves
         }
         // Closing "All" shelf: every film reachable from the shelves, categorized or not.
-        .let { shelves -> assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_films), films) }
+        .let { shelves ->
+            val catalogShelves = stremioFilmShelves
+            val all = (films + catalogShelves.flatMap { it.items }).distinctBy { it.id }
+            assembleBrowseShelves(emptyList(), shelves + catalogShelves, getString(R.string.shelf_all_films), all)
+        }
 
     val series: List<Channel>
     val seriesVers: Map<String, List<Channel>>
@@ -554,7 +558,11 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
             if (lead.isEmpty()) shelves
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + shelves
         }
-        .let { shelves -> assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_series), series) }
+        .let { shelves ->
+            val catalogShelves = stremioSeriesShelves
+            val all = (series + catalogShelves.flatMap { it.items }).distinctBy { it.id }
+            assembleBrowseShelves(emptyList(), shelves + catalogShelves, getString(R.string.shelf_all_series), all)
+        }
 
     perf("deriveFilmsSeriesHalf", startedAt, "${films.size} films / ${series.size} series")
     return MainActivity.FilmsSeriesContent(

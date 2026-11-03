@@ -63,7 +63,8 @@ internal fun MainActivity.scrapersUsable(): Boolean =
  * hidden, and no way to reach content it was perfectly able to play.
  */
 internal fun MainActivity.hasProviderlessSource(): Boolean =
-    enabledStreamSearchPlugin() != null || scrapersUsable() || enabledStremioStreamAddons().isNotEmpty()
+    enabledStreamSearchPlugin() != null || scrapersUsable() || enabledStremioStreamAddons().isNotEmpty() ||
+        stremioAddonManager.getDiscoveredAddons().any { it.enabled && "catalog" in it.resources }
 
 /** "<site> · <host>" - the key the last-good-source memory is stored under. */
 private fun sourceKey(source: ScraperCatalog.Source) =

@@ -292,6 +292,7 @@ internal fun MainActivity.selectTab(index: Int) {
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     activeTab = index
+    if (index != 0) refreshStremioCatalogsIfNeeded()
     // The previous section's empty note must not linger while this one builds.
     binding.browseEmptyText.visibility = View.GONE
     showingDownloads = false
@@ -337,7 +338,8 @@ internal fun MainActivity.selectTab(index: Int) {
     // Series/Films with no IPTV/Jellyfin provider: the catalog these tabs normally browse
     // is empty, but a plugin can still resolve a stream for a TMDB title, so fall back to
     // Discover's own catalog instead of an empty category sidebar.
-    if (index != 0 && !hasProviderEnabled() && hasProviderlessSource()) {
+    if (index != 0 && !hasProviderEnabled() && hasProviderlessSource() &&
+        stremioAddonManager.getDiscoveredAddons().none { it.enabled && "catalog" in it.resources }) {
         showDiscoverBackedCatalogTab(index)
         return
     }

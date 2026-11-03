@@ -320,7 +320,10 @@ internal fun MainActivity.refreshSeriesShelvesIfShowing() {
             if (lead.isEmpty()) s
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
-        .let { s -> assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_series), seriesList) }
+        .let { s ->
+            val all = (seriesList + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
+            assembleBrowseShelves(emptyList(), s + stremioSeriesShelves, getString(R.string.shelf_all_series), all)
+        }
     seriesShelves = shelves
     seriesShelfAdapter.submitList(shelves)
 }
@@ -340,7 +343,10 @@ internal fun MainActivity.refreshFilmShelvesIfShowing() {
             if (lead.isEmpty()) s
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
-        .let { s -> assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_films), filmList) }
+        .let { s ->
+            val all = (filmList + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
+            assembleBrowseShelves(emptyList(), s + stremioFilmShelves, getString(R.string.shelf_all_films), all)
+        }
     filmShelves = shelves
     filmsShelfAdapter.submitList(shelves)
 }

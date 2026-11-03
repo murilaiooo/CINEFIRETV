@@ -404,7 +404,8 @@ private fun MainActivity.stremioAddonServes(addon: StremioAddon, item: Channel):
     // title search) or something the item itself already carries. Without either, the addon
     // cannot be asked at all - counting it as a source would lead the user to a Find Stream
     // that can only end in "no sources".
-    return tmdbClient.hasKey() || item.tmdbTypeAndId() != null || tmdbTypeAndId(item.id) != null
+    return tmdbClient.hasKey() || item.tmdbTypeAndId() != null || tmdbTypeAndId(item.id) != null ||
+        Regex("tt\\d{7,10}$").containsMatchIn(item.id)
 }
 
 /**
@@ -431,6 +432,7 @@ internal suspend fun MainActivity.stremioBaseIds(item: Channel, isSeries: Boolea
     }
     val tmdbId = fromItem ?: fromId ?: resolved
     val imdb = tmdbId?.let { runCatching { tmdbClient.imdbId(it, isSeries) }.getOrNull() }
+        ?: Regex("tt\\d{7,10}$").find(item.id)?.value
     return StremioProtocol.idCandidates(imdb, tmdbId)
 }
 

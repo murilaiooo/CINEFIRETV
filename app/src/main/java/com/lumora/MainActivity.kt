@@ -688,6 +688,14 @@ class MainActivity : AppCompatActivity() {
      *  discovered at startup (the Find Stream gate reads the cache) and refreshed whenever
      *  Settings > Plugins is opened. */
     internal val stremioAddonManager by lazy { com.lumora.plugin.stremio.StremioAddonManager(this) }
+    internal val stremioCatalogClient by lazy {
+        com.lumora.plugin.stremio.StremioCatalogClient(this, BaseApplication.instance.okHttpClient)
+    }
+    internal var stremioFilmShelves: List<ContentShelf> = emptyList()
+    internal var stremioSeriesShelves: List<ContentShelf> = emptyList()
+    internal var stremioCatalogJob: Job? = null
+    internal var stremioCatalogSignature: String? = null
+    internal var stremioCatalogFetchedAt = 0L
     internal val jsPluginEngine by lazy { JsPluginEngine() }
     /** IntroDB client for skip segments (intro/recap/credits) - see MainActivitySkip.kt. */
     internal val introDbClient by lazy { com.lumora.skip.IntroDbClient(BaseApplication.instance.okHttpClient) }
@@ -1278,14 +1286,14 @@ class MainActivity : AppCompatActivity() {
         // onHomeItemClick, not playItem: the Continue Watching shelf row holds EPISODES,
         // and playItem's SERIES branch would open the episode itself as a dead detail page.
         // onHomeItemClick resolves an episode to its series (with direct-play fallback).
-        onItemClick = { item -> rememberBrowseFocus(); onHomeItemClick(item) },
+        onItemClick = { item -> rememberBrowseFocus(); if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else onHomeItemClick(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(1, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(1, shelf) },
         onSeeAllClick = { shelf -> showSeeAll(shelf) }
     ).apply { topRowFocusUpTargetId = R.id.tabSeries }
     internal val filmsShelfAdapter = ShelfAdapter(
-        onItemClick = { item -> rememberBrowseFocus(); playItem(item) },
+        onItemClick = { item -> rememberBrowseFocus(); if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(2, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(2, shelf) },
@@ -1319,10 +1327,10 @@ class MainActivity : AppCompatActivity() {
     // single row.
     internal val seriesGridAdapter = com.lumora.adapter.PosterGridAdapter(
         onItemLongClick = { item -> onGridItemLongClick(item) }
-    ) { item -> onHomeItemClick(item) }
+    ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else onHomeItemClick(item) }
     internal val filmsGridAdapter = com.lumora.adapter.PosterGridAdapter(
         onItemLongClick = { item -> onGridItemLongClick(item) }
-    ) { item -> playItem(item) }
+    ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) }
     internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient()
     /** Discover tile id -> short badge naming the sources that already carry the title.
      *  Filled by loadDiscover() off the main thread; empty means "not in your library". */
@@ -1435,6 +1443,7 @@ class MainActivity : AppCompatActivity() {
             // Find Stream gate (canFindStream) reads this cache - so an addon-only setup must
             // have it loaded before the gate is asked, exactly like the scripts above.
             stremioAddonManager.discoverAddons()
+            refreshStremioCatalogsIfNeeded()
             // Opt-in only (Settings > Plugins). Ahead of loadScraperSiteManifest() so a
             // scraper_sites update fetched here is the one that gets applied below, not one
             // launch later.
