@@ -226,18 +226,25 @@ internal fun MainActivity.setupVodSpotlight() {
 private fun MainActivity.updateVodSpotlightVisibility() {
     val series = binding.seriesContent.visibility == View.VISIBLE
     val films = binding.filmsContent.visibility == View.VISIBLE
-    val show = series || films
+    val visibleTab = when {
+        series && films -> if (activeTab == 2) 2 else 1
+        series -> 1
+        films -> 2
+        else -> null
+    }
     val band = binding.vodSpotlight
-    if (show && band.visibility != View.VISIBLE) {
-        // A fresh section: show its name until a card is focused.
+    if (visibleTab != null && (band.visibility != View.VISIBLE || vodSpotlightVisibleTab != visibleTab)) {
+        // The band is shared by Movies and Series. Reset its heading when switching tabs,
+        // even when the band itself never becomes GONE between the two lists.
         vodSpotlightId = null
         vodSpotlightJob?.cancel()
-        binding.vodSpotlightTitle.text = getString(if (series) R.string.series_tab else R.string.films_tab)
+        binding.vodSpotlightTitle.text = getString(if (visibleTab == 1) R.string.series_tab else R.string.films_tab)
         binding.vodSpotlightMeta.visibility = View.GONE
         binding.vodSpotlightPlot.visibility = View.GONE
         binding.vodSpotlightArt.setImageDrawable(null)
     }
-    band.visibility = if (show) View.VISIBLE else View.GONE
+    vodSpotlightVisibleTab = visibleTab
+    band.visibility = if (visibleTab != null) View.VISIBLE else View.GONE
 }
 
 private fun MainActivity.showVodSpotlight(channel: Channel) {

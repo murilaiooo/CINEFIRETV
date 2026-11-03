@@ -1321,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
     internal var heroInitialFocusDone = false
     /** Movies/Series spotlight state, the same pair for the band over those lists. */
     internal var vodSpotlightId: String? = null
+    internal var vodSpotlightVisibleTab: Int? = null
     internal var vodSpotlightJob: kotlinx.coroutines.Job? = null
     // Single-category selection swaps to these - a vertical, scrollable grid instead of
     // the shelves' horizontal strip, since one category's whole catalog doesn't fit a
@@ -1437,13 +1438,19 @@ class MainActivity : AppCompatActivity() {
         // which reads this discovery's cached result - awaited here so a plugin-only setup
         // (no traditional provider) isn't wrongly bounced to "Add a Provider" on cold start
         // because that check ran against the still-empty pre-discovery cache.
-        val pluginDiscoveryOnStart = scope.launch {
-            pluginScriptManager.discoverScripts()
-            // The stream resource is the only part of a Stremio addon Lumora uses, and the
-            // Find Stream gate (canFindStream) reads this cache - so an addon-only setup must
-            // have it loaded before the gate is asked, exactly like the scripts above.
+        // Stremio catalog discovery is independent of the JS engine. Start it first so
+        // a slow script scan cannot prevent the saved Movies/Series shelves from painting.
+        val stremioDiscoveryOnStart = scope.launch {
             stremioAddonManager.discoverAddons()
+            android.util.Log.i("LumoraStartup", "plugin discovery: Stremio ready")
             refreshStremioCatalogsIfNeeded()
+        }
+        val pluginDiscoveryOnStart = scope.launch {
+            android.util.Log.i("LumoraStartup", "plugin discovery: start")
+            pluginScriptManager.discoverScripts()
+            android.util.Log.i("LumoraStartup", "plugin discovery: scripts ready")
+            // The provider-less Find Stream gate needs both discovery caches populated.
+            stremioDiscoveryOnStart.join()
             // Opt-in only (Settings > Plugins). Ahead of loadScraperSiteManifest() so a
             // scraper_sites update fetched here is the one that gets applied below, not one
             // launch later.

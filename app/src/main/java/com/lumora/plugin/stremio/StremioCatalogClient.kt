@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -40,6 +41,31 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
             .awaitAll().filterNotNull()
     }
 
+    /** Uses the last successful result while the network refresh runs. Kept out of Auto Backup. */
+    suspend fun loadCached(signature: String): List<Page>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = File(context.noBackupFilesDir, CACHE_FILE)
+            if (!file.isFile || file.length() !in 1..MAX_CACHE_BYTES) null
+            else StremioCatalogSnapshot.decode(signature, file.readText())
+        }.getOrNull()
+    }
+
+    /** Atomic replacement: a failed or partial fetch must never destroy the last-good cache. */
+    suspend fun saveCached(signature: String, pages: List<Page>): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (pages.isEmpty()) return@runCatching false
+            val json = StremioCatalogSnapshot.encode(signature, pages)
+            if (json.toByteArray(Charsets.UTF_8).size > MAX_CACHE_BYTES) return@runCatching false
+            val target = File(context.noBackupFilesDir, CACHE_FILE)
+            val temp = File(context.noBackupFilesDir, CACHE_FILE + ".tmp")
+            temp.writeText(json)
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                false
+            } else true
+        }.getOrDefault(false)
+    }
+
     private fun fetch(catalog: Catalog): Page? = runCatching {
         val base = catalog.manifestUrl.removeSuffix("/manifest.json")
         val path = "/catalog/" + segment(catalog.type.name.lowercase()) + "/" + segment(catalog.id) + ".json"
@@ -63,6 +89,8 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
     }.getOrNull()
 
     companion object {
+        private const val CACHE_FILE = "stremio_catalogs_last_good.json"
+        private const val MAX_CACHE_BYTES = 8L * 1024 * 1024
         private const val MAX_BYTES = 2L * 1024 * 1024
         private const val MAX_ITEMS_PER_PAGE = 100
         private const val MAX_CATALOGS_PER_ADDON = 16

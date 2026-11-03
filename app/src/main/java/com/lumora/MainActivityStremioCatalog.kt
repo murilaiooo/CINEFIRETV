@@ -26,8 +26,31 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
     stremioCatalogJob?.cancel()
     stremioCatalogSignature = signature
     stremioCatalogJob = scope.launch {
-        val result = stremioCatalogClient.load(enabled)
+        // Restore the small disk snapshot before launching network requests: concurrent
+        // HTTP traffic and full-library processing contend for this TV's limited CPU.
+        android.util.Log.i("LumoraStartup", "catalog refresh: start")
+        val cached = stremioCatalogClient.loadCached(signature)
+        android.util.Log.i("LumoraStartup", "catalog cache: loaded ${cached?.size ?: 0} shelves")
         if (!isActive || signature != stremioCatalogSignature) return@launch
+        if (!cached.isNullOrEmpty()) {
+            stremioFilmShelves = cached.filter { it.type == com.lumora.model.MediaType.MOVIE }
+                .map { it.shelf }
+            stremioSeriesShelves = cached.filter { it.type == com.lumora.model.MediaType.SERIES }
+                .map { it.shelf }
+            android.util.Log.i("LumoraCatalog", "Restored ${stremioFilmShelves.size} movie and ${stremioSeriesShelves.size} series shelves from disk")
+            publishStremioShelves()
+        }
+
+        val fetched = stremioCatalogClient.load(enabled)
+        if (!isActive || signature != stremioCatalogSignature) return@launch
+        // Preserve individual last-good shelves when one addon times out during a refresh.
+        val returnedKeys = fetched.mapTo(mutableSetOf()) { it.shelf.categoryId }
+        val result = fetched + cached.orEmpty().filter { it.shelf.categoryId !in returnedKeys }
+        if (result.isEmpty()) {
+            stremioCatalogFetchedAt = System.currentTimeMillis()
+            android.util.Log.w("LumoraCatalog", "All catalog requests failed; preserving current shelves")
+            return@launch
+        }
         stremioFilmShelves = result.filter { it.type == com.lumora.model.MediaType.MOVIE }
             .map { it.shelf }
         stremioSeriesShelves = result.filter { it.type == com.lumora.model.MediaType.SERIES }
@@ -39,6 +62,19 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
                 " movies, " + stremioSeriesShelves.sumOf { it.items.size } + " series; shelves=" +
                 result.joinToString(" | ") { it.shelf.title + ":" + it.shelf.items.size }.take(1700)
         )
+        if (stremioCatalogClient.saveCached(signature, result)) {
+            android.util.Log.i("LumoraCatalog", "Saved last-good catalog snapshot")
+        }
+        publishStremioShelves()
+    }
+}
+
+/** Catalog changes only touch movie/series shelves. Never reclassify thousands of live channels. */
+private suspend fun MainActivity.publishStremioShelves() {
+    if (hasProviderConfigured()) {
+        refreshFilmShelvesIfShowing(force = true)
+        refreshSeriesShelvesIfShowing(force = true)
+    } else {
         classifyAndShow(preserveUi = true)
     }
 }

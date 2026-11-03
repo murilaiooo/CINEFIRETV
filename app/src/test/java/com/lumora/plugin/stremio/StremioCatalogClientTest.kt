@@ -58,4 +58,40 @@ class StremioCatalogClientTest {
         assertEquals("https://example.org/poster.jpg", item.posterUrl)
         assertTrue(item.id.startsWith("stremio-catalog:"))
     }
+
+    @Test fun savedCatalogIsAvailableOnNextLaunchForTheSameEnabledAddons() {
+        val catalog = StremioCatalogClient.Catalog(
+            "tmdb-addon", "TMDB", "https://example.org/manifest.json",
+            MediaType.MOVIE, "tmdb.top", "Popular"
+        )
+        val items = StremioCatalogClient.parseItems(
+            """{"metas":[{"id":"tmdb:12345","name":"Cached Movie","poster":"https://example.org/p.jpg"}]}""",
+            catalog
+        )
+        val page = StremioCatalogClient.Page(
+            MediaType.MOVIE, com.lumora.model.ContentShelf("TMDB · Popular", items)
+        )
+        val serialized = StremioCatalogSnapshot.encode("enabled-tmdb", listOf(page), nowMs = 1000L)
+
+        val restored = StremioCatalogSnapshot.decode("enabled-tmdb", serialized, nowMs = 2000L)
+        assertNotNull(restored)
+        assertEquals("TMDB · Popular", restored!!.single().shelf.title)
+        assertEquals("Cached Movie", restored.single().shelf.items.single().name)
+        assertEquals("", restored.single().shelf.items.single().url)
+        assertNull(StremioCatalogSnapshot.decode("other-addon-set", serialized, nowMs = 2000L))
+    }
+
+    @Test fun savedCatalogRejectsExpiredAndMalformedData() {
+        val page = StremioCatalogClient.Page(
+            MediaType.SERIES, com.lumora.model.ContentShelf("Series", listOf(
+                com.lumora.model.Channel(
+                    id = "stremio-catalog:tmdb-addon:SERIES:tt1234567",
+                    name = "Cached Show", url = "", mediaType = MediaType.SERIES
+                )
+            ))
+        )
+        val serialized = StremioCatalogSnapshot.encode("on", listOf(page), nowMs = 1000L)
+        assertNull(StremioCatalogSnapshot.decode("on", serialized, nowMs = 8L * 24 * 60 * 60 * 1000))
+        assertNull(StremioCatalogSnapshot.decode("on", "{broken", nowMs = 2000L))
+    }
 }

@@ -308,9 +308,9 @@ internal fun MainActivity.refreshHomeShelvesIfShowing() {
  *  (continue watching + up next + favourites) and Newest all move when playback ends, so the
  *  Series poster needs the same lightweight refresh. Rebuilds the shelf list from
  *  cachedSeriesCategoryRows - never re-runs the expensive buildCategoryRows() pass. */
-internal fun MainActivity.refreshSeriesShelvesIfShowing() {
-    if (showingHome || activeTab != 1) return
-    if (binding.seriesContent.visibility != View.VISIBLE) return
+internal fun MainActivity.refreshSeriesShelvesIfShowing(force: Boolean = false) {
+    if (!force && (showingHome || activeTab != 1)) return
+    if (!force && binding.seriesContent.visibility != View.VISIBLE) return
     val favoriteSeries = seriesList.filter { it.id in FavoritesStore.getFavoriteSeriesIds(this) }
     val newestSeries = newestByDate(seriesList)
     val shelves = shelvesFromCategoryRows(cachedSeriesCategoryRows, seriesList)
@@ -332,9 +332,9 @@ internal fun MainActivity.refreshSeriesShelvesIfShowing() {
  *  lead shelf moves when playback ends, so the Films poster needs the same lightweight
  *  refresh. Rebuilds the shelf list from cachedFilmCategoryRows - never re-runs the
  *  expensive buildCategoryRows() pass. */
-internal fun MainActivity.refreshFilmShelvesIfShowing() {
-    if (showingHome || activeTab != 2) return
-    if (binding.filmsContent.visibility != View.VISIBLE) return
+internal fun MainActivity.refreshFilmShelvesIfShowing(force: Boolean = false) {
+    if (!force && (showingHome || activeTab != 2)) return
+    if (!force && binding.filmsContent.visibility != View.VISIBLE) return
     val newestFilms = newestByDate(filmList)
     val shelves = shelvesFromCategoryRows(cachedFilmCategoryRows, filmList)
         .let { s -> if (newestFilms.isEmpty()) s else listOf(ContentShelf(getString(R.string.category_newest), newestFilms, categoryId = NEWEST_CATEGORY_ID)) + s }
