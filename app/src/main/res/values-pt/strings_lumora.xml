@@ -35,6 +35,11 @@
     <string name="subs_font_sans">Sem serifa</string>
     <string name="subs_font_serif">Com serifa</string>
     <string name="subs_font_mono">Monoespaçada</string>
+    <!-- Full-width browse shelves (issues #16-#18). -->
+    <string name="shelf_all_channels">Todos os canais</string>
+    <string name="shelf_all_films">Todos os filmes</string>
+    <string name="shelf_all_series">Todas as séries</string>
+    <string name="live_choose_source">Fontes (%1$d)</string>
 </resources>
 
 

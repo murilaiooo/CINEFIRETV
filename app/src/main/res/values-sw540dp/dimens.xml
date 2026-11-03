@@ -143,6 +143,10 @@
          artwork ratio against the 114dp of card left inside the 8dp padding. -->
     <dimen name="shelf_poster_width">102dp</dimen>
     <dimen name="shelf_poster_image_height">153dp</dimen>
+    <dimen name="live_card_width">200dp</dimen>
+    <dimen name="live_card_image_height">112dp</dimen>
+    <!-- content_rail_offset (16dp) + this = the 32dp TV safe margin. -->
+    <dimen name="browse_shelf_inset">16dp</dimen>
     <!-- Cast row / person page at TV scale - see values/dimens.xml for the role of each.
          Half dimensions (quarter area) like the base tier: a compact face strip. -->
     <dimen name="cast_photo_size">72dp</dimen>

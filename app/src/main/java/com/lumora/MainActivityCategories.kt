@@ -245,7 +245,11 @@ internal fun MainActivity.toggleFavoriteChannel(channel: Channel) {
         if (nowFavorite) getString(R.string.plug_added_to_favourites) else getString(R.string.plug_removed_from_favourites),
         Toast.LENGTH_SHORT
     ).show()
-    if (activeTab == 0) scope.launch { rebuildCategoriesForActiveTab() }
+    if (activeTab == 0) scope.launch {
+        rebuildCategoriesForActiveTab()
+        // The Favourite Channels shelf and every card's star follow the store.
+        if (isShelfBrowse()) submitLiveShelves(focusFirst = false)
+    }
     refreshHomeShelvesIfShowing()
     // The guide's per-row star reads the favourite store at bind time - repaint the
     // list so the toggle lands immediately (submitList diff on the same list is a no-op).
@@ -316,6 +320,7 @@ internal fun MainActivity.refreshSeriesShelvesIfShowing() {
             if (lead.isEmpty()) s
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
+        .let { s -> assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_series), seriesList) }
     seriesShelves = shelves
     seriesShelfAdapter.submitList(shelves)
 }
@@ -335,6 +340,7 @@ internal fun MainActivity.refreshFilmShelvesIfShowing() {
             if (lead.isEmpty()) s
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + s
         }
+        .let { s -> assembleBrowseShelves(emptyList(), s, getString(R.string.shelf_all_films), filmList) }
     filmShelves = shelves
     filmsShelfAdapter.submitList(shelves)
 }
@@ -381,7 +387,8 @@ internal fun MainActivity.submitCategories(categories: List<CategoryFilter>) {
     val onCategorizedTab = !showingHome && !showingDiscover && !showingDownloads && !showingSports && !showingCatchup
     // Collapse composes on top of the tab-context decision here - this is the
     // single canonical re-show point for the rail, so the collapsed pref applies
-    // everywhere a tab is (re)built (tab switch, category rebuild, catalog refresh).
+    if (activeTab == 0) liveCategoryRowsSnapshot = categories
+    applySidebarVisibility(onCategorizedTab && categories.size > 1)
     applySidebarVisibility(onCategorizedTab && categories.size > 1)
     categoryAdapter.topRowFocusUpTargetId = when (activeTab) {
         0 -> R.id.tabLive
@@ -436,6 +443,13 @@ internal fun MainActivity.clearContentBasePaddingCache() = contentBasePaddingTop
  *  ruler, so padding it left the ruler itself, and the pill riding above it, untouched. */
 internal fun MainActivity.applySidebarVisibility(tabWantsSidebar: Boolean) {
     lastTabWantsSidebar = tabWantsSidebar
+    // Full-width shelves (issues #16-#18): categories are the shelves themselves, so the
+    // rail never shows. The rows are still built - they are what the shelves are made of.
+    if (isShelfBrowse()) {
+        binding.categorySidebar.visibility = View.GONE
+        binding.sidebarExpandButton.visibility = View.GONE
+        return
+    }
     val collapsed = isSidebarCollapsed()
     binding.categorySidebar.visibility = if (tabWantsSidebar && !collapsed) View.VISIBLE else View.GONE
     binding.sidebarExpandButton.visibility = if (tabWantsSidebar && collapsed) View.VISIBLE else View.GONE
@@ -1280,12 +1294,19 @@ internal fun MainActivity.setGridSpan(recyclerView: RecyclerView, adapter: Poste
 /** "See All" on a shelf header - same vertical grid a sidebar category pick opens,
  *  just seeded directly from that shelf's own items instead of matching category ids. */
 internal fun MainActivity.showSeeAll(shelf: ContentShelf) {
+    val list = if (activeTab == 1) binding.seriesContent else binding.filmsContent
+    rememberSeeAllOrigin(list, shelf)
     selectedShelfItems = shelf.items
     selectedCategoryLabel = shelf.title
     selectedRowId = null
     selectedCategoryIds = null
     selectedBrandChannelIds = null
-    scope.launch { applyCategoryFilter() }
+    scope.launch {
+        applyCategoryFilter()
+        // The See All button that had focus went with the shelf list - hand focus to the
+        // grid's first poster, or the D-pad has nothing to move.
+        focusFirstItemWhenReady(list)
+    }
 }
 
 // Series/Films normally use category-based shelves; picking one
@@ -1300,6 +1321,12 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
     val tab = activeTab
     when (tab) {
         0 -> {
+            // Channel shelves replace the selected-category guide (issue #16): every category
+            // is on screen at once, so there is no selection to filter by.
+            if (isShelfBrowse()) {
+                submitLiveShelves(focusFirst = focusFirstLiveChannel)
+                return
+            }
             val source = liveChannels
             val isFavourites = selectedRowId == FAVOURITES_CATEGORY_ID
             val favoriteIds = if (isFavourites) FavoritesStore.getFavoriteChannelIds(this) else emptySet()

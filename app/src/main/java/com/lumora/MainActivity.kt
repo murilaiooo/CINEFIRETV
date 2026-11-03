@@ -1250,18 +1250,41 @@ class MainActivity : AppCompatActivity() {
         isReminderSet = { key -> ReminderStore.get(this, key) != null },
         fetchPrograms = { channelId -> resolveEpgPrograms(channelId) }
     )
+    /** Live TV as category shelves of channel cards (issue #16) - the TV replacement for the
+     *  category rail + EPG guide. OK plays (no preview step), hold opens the channel's actions. */
+    internal val liveShelfAdapter = ShelfAdapter(
+        onItemClick = { channel -> rememberBrowseFocus(); onChannelOkPress(channel) },
+        onItemLongClick = { channel, _ -> showLiveChannelActions(channel) },
+        showPinButton = false,
+        cardStyle = ShelfAdapter.CardStyle.CHANNEL,
+        isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) }
+    ).apply {
+        topRowFocusUpTargetId = R.id.tabLive
+        categoryActionsEnabled = false
+    }
+    /** The Live category rows last handed to the rail renderer - the live shelves are built
+     *  from these (the rail adapter's own list commits asynchronously). */
+    internal var liveCategoryRowsSnapshot: List<com.lumora.model.CategoryFilter> = emptyList()
+    /** The exact card that opened the player or a title page, so BACK lands on that card in
+     *  that shelf - a title can sit on several shelves (Newest + its genre + All), and a
+     *  search by id alone could pick the wrong copy. */
+    internal var browseReturnFocus: java.lang.ref.WeakReference<View>? = null
+    /** Which shelf a See All grid was opened from, and the shelf list's scroll state then, so
+     *  BACK out of the grid lands on that shelf's See All rather than the top of the tab. */
+    internal var seeAllReturnTitle: String? = null
+    internal var seeAllReturnState: android.os.Parcelable? = null
     internal val seriesShelfAdapter = ShelfAdapter(
         // onHomeItemClick, not playItem: the Continue Watching shelf row holds EPISODES,
         // and playItem's SERIES branch would open the episode itself as a dead detail page.
         // onHomeItemClick resolves an episode to its series (with direct-play fallback).
-        onItemClick = { item -> onHomeItemClick(item) },
+        onItemClick = { item -> rememberBrowseFocus(); onHomeItemClick(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(1, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(1, shelf) },
         onSeeAllClick = { shelf -> showSeeAll(shelf) }
     ).apply { topRowFocusUpTargetId = R.id.tabSeries }
     internal val filmsShelfAdapter = ShelfAdapter(
-        onItemClick = { item -> playItem(item) },
+        onItemClick = { item -> rememberBrowseFocus(); playItem(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(2, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(2, shelf) },
@@ -2225,6 +2248,7 @@ class MainActivity : AppCompatActivity() {
         showingSports -> binding.sportsContent
         activeTab == 1 -> binding.seriesContent
         activeTab == 2 -> binding.filmsContent
+        isShelfBrowse() -> binding.liveShelves
         else -> binding.liveContent
     }
 
@@ -2268,7 +2292,8 @@ class MainActivity : AppCompatActivity() {
         // No rail to focus when the sidebar is hidden (collapsed / Downloads-style) - focus
         // the content instead, same as the non-categorized panes below.
         if (showingCatchup || showingDiscover || showingDownloads || showingSports || binding.categorySidebar.visibility != View.VISIBLE) {
-            focusFirstItemWhenReady(content)
+            // A shelf row is not itself focusable - land on its first card, not its header.
+            if (content.adapter is ShelfAdapter) focusFirstShelfCard(content) else focusFirstItemWhenReady(content)
             return
         }
         binding.categorySidebar.scrollToPosition(0)
@@ -2297,7 +2322,10 @@ class MainActivity : AppCompatActivity() {
             // The grid holding focus has just been swapped for the shelf list, and a focused
             // view disappearing leaves nothing focused at all - the D-pad would stop
             // responding until something else claimed focus.
-            focusFirstItemWhenReady(if (activeTab == 1) binding.seriesContent else binding.filmsContent)
+            val list = if (activeTab == 1) binding.seriesContent else binding.filmsContent
+            // Back out of a See All grid onto the shelf it was opened from, not the top.
+            if (returnToSeeAllOrigin(list, if (activeTab == 1) seriesShelfAdapter else filmsShelfAdapter)) return@launch
+            focusFirstShelfCard(list)
         }
     }
 

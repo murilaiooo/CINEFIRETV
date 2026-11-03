@@ -2176,7 +2176,8 @@ internal fun MainActivity.showProviderSettings() {
     // requestPreviewLoad() here would start playback behind the open dialog - audio playing
     // under Settings with nothing on screen to explain it.
     var previewRearmPending = false
-    filtersPane.addView(dubCheckBoxRow(
+    // Channel shelves have no preview at all (issue #16), so the switch would do nothing there.
+    if (!isShelfBrowse()) filtersPane.addView(dubCheckBoxRow(
         getString(R.string.sett_live_preview_title),
         getString(R.string.sett_live_preview_caption),
         PREF_LIVE_PREVIEW,

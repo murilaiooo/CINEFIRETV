@@ -314,6 +314,7 @@ internal fun MainActivity.selectTab(index: Int) {
     binding.downloadsEmptyText.visibility = View.GONE
     mainHandler.removeCallbacks(downloadsProgressRunnable)
     if (index == 0) {
+        applyLiveBrowseMode()
         // releaseLivePreview() (called when leaving Live TV for any other tab) stops
         // and releases the preview player entirely - just re-showing the pane here
         // left it empty/stopped forever until something else happened to trigger a
@@ -378,7 +379,7 @@ internal fun MainActivity.selectTab(index: Int) {
             setStatus("", visible = false)
             return@launch
         }
-        if (index == 0) {
+        if (index == 0 && !isShelfBrowse()) {
             // Land on the topmost row the user actually curated: the Favourites channel
             // row, else their highest pinned category, and only then fall back to a
             // dynamic bucket (Sports etc). Pinned rows used to be skipped entirely
@@ -537,6 +538,7 @@ internal fun MainActivity.setupChannelList() {
     binding.homeContent.layoutManager = LinearLayoutManager(this)
     binding.downloadsContent.layoutManager = LinearLayoutManager(this)
     binding.downloadsContent.adapter = downloadAdapter
+    setupBrowseShelves()
 }
 
 /**
@@ -1795,8 +1797,12 @@ internal fun MainActivity.hideContentDetail(restoreMain: Boolean = true) {
     // rebuilt, so the view is still there to focus - restoreTabFocus() (which lands on the
     // Series/Films tab at the top of the screen) is the fallback for when it genuinely isn't,
     // e.g. a detail opened from search or Discover over a list that never held it.
-    val target = detailReturnItemId?.let { id -> binding.mainContent.findItemViewByChannelId(id) }
+    // The exact card that was pressed comes first: the same title can sit on several shelves
+    // (Newest, its genre, All), and a lookup by id alone lands on whichever copy is first.
+    val returnId = detailReturnItemId
     detailReturnItemId = null
+    if (returnId != null && restoreBrowseFocus(returnId)) return
+    val target = returnId?.let { id -> binding.mainContent.findItemViewByChannelId(id) }
     if (target != null) target.post { target.requestFocus() } else restoreTabFocus()
 }
 

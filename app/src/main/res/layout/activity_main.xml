@@ -811,6 +811,22 @@
                         </FrameLayout>
                     </LinearLayout>
 
+                    <!-- Live TV as full-width channel shelves (issue #16): one horizontal row of
+                         16:9 channel cards per category, no category rail, no EPG grid and no
+                         preview. Shown instead of liveGuideColumn wherever isShelfBrowse() holds;
+                         the guide views stay in the tree for the portrait-phone layout. -->
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/liveShelves"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:defaultFocusHighlightEnabled="true"
+                        android:paddingHorizontal="@dimen/browse_shelf_inset"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:visibility="gone" />
+
                     <!-- Live preview. On TV it is docked in its own column right of the guide
                          (R.bool.live_preview_docked, spec 6.2 / 20.7): the guide column gives up
                          exactly that width while the preview shows, so the pane can never sit
@@ -965,7 +981,7 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="@dimen/browse_shelf_inset"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
@@ -978,7 +994,7 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="@dimen/browse_shelf_inset"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />

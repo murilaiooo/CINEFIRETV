@@ -313,8 +313,13 @@ internal fun MainActivity.enterMultiviewAddMode() {
     // why focusItemWhenReady's flat row-root lookup fell through to the rail here and left
     // the user able to select categories but never a channel.
     val target = lastFocusedLiveChannel
-    val index = target?.let { ch -> liveAdapter.currentList.indexOfFirst { it.id == ch.id } } ?: -1
-    focusLiveChannelRow(if (index >= 0) index else 0)
+    if (isShelfBrowse()) {
+        // Channel shelves: land on that channel's card (OK adds it - see onChannelOkPress).
+        focusLiveShelfCard(target)
+    } else {
+        val index = target?.let { ch -> liveAdapter.currentList.indexOfFirst { it.id == ch.id } } ?: -1
+        focusLiveChannelRow(if (index >= 0) index else 0)
+    }
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_add_mode_hint), Toast.LENGTH_LONG).show()
 }
 

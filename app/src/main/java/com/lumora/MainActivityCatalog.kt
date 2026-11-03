@@ -304,6 +304,13 @@ internal fun MainActivity.renderLivePartial() {
         if (liveRenderJob?.isActive == true) return
         liveRenderJob = scope.launch {
             withContext(Dispatchers.Default) { deriveLiveHalf(allChannels) }
+            // Channel shelves: rebuild the rows the shelves come from and resubmit; each
+            // shelf keeps its own offset across the diff.
+            if (isShelfBrowse()) {
+                rebuildCategoriesForActiveTab()
+                submitLiveShelves(focusFirst = false)
+                return@launch
+            }
             // Mirror applyCategoryFilter()'s live branch (source filter) minus the
             // scroll-to-top - keep the user's position, just re-submit fresh data.
             val source = liveChannels
@@ -487,6 +494,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
             if (lead.isEmpty()) shelves
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + shelves
         }
+        // Closing "All" shelf: every film reachable from the shelves, categorized or not.
+        .let { shelves -> assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_films), films) }
 
     val series: List<Channel>
     val seriesVers: Map<String, List<Channel>>
@@ -545,6 +554,7 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
             if (lead.isEmpty()) shelves
             else listOf(ContentShelf(getString(R.string.category_continue_watching), lead)) + shelves
         }
+        .let { shelves -> assembleBrowseShelves(emptyList(), shelves, getString(R.string.shelf_all_series), series) }
 
     perf("deriveFilmsSeriesHalf", startedAt, "${films.size} films / ${series.size} series")
     return MainActivity.FilmsSeriesContent(
@@ -568,7 +578,13 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
  *  channelIds set (Jellyfin, anime, genre buckets, brand rows) filters by channel id;
  *  everything else (leaves, group: parents, clustered service categories) filters by
  *  filterKey() against matchIds. */
-internal fun MainActivity.shelvesFromCategoryRows(rows: List<CategoryFilter>, list: List<Channel>): List<ContentShelf> {
+internal fun MainActivity.shelvesFromCategoryRows(
+    rows: List<CategoryFilter>,
+    list: List<Channel>,
+    // Live TV has no Newest/genre shelves to interleave library channels into, so there the
+    // Jellyfin/Silo/Plex rows are real shelves of their own.
+    includeLibraryRows: Boolean = false
+): List<ContentShelf> {
     // key: categoryId ?: title, merge same-name rows
     val merged = LinkedHashMap<String, ContentShelf>()
     // One pass to index the catalogue, instead of one pass per category row below.
@@ -587,7 +603,7 @@ internal fun MainActivity.shelvesFromCategoryRows(rows: List<CategoryFilter>, li
         // The dedicated Jellyfin/Silo/Plex rows stay in the sidebar for browsing but don't
         // get a poster shelf - their titles are already interleaved into Newest and the genre
         // shelves, and a whole shelf of one provider read as clutter in the poster view.
-        if (row.id == JELLYFIN_CATEGORY_ID || row.id == SILO_CATEGORY_ID || row.id == PLEX_CATEGORY_ID) continue
+        if (!includeLibraryRows && (row.id == JELLYFIN_CATEGORY_ID || row.id == SILO_CATEGORY_ID || row.id == PLEX_CATEGORY_ID)) continue
         // Indexed lookup, not a scan per row: with ~500 rows over a 20k-title catalogue
         // the old `list.filter` per row was ~10M predicate evaluations (seconds on a TV
         // stick). Both branches re-sort by the item's position in `list` so the shelf

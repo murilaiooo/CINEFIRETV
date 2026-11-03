@@ -44,8 +44,30 @@ class ShelfAdapter(
     // Pinning only means something for real provider categories (Series/Films) - the
     // synthetic Home shelves (Continue Watching/Recently Played/Favorites) already have
     // a fixed, meaningful order, so the star has nothing to do there.
-    private val showPinButton: Boolean = true
+    private val showPinButton: Boolean = true,
+    /** Card shape for every row of this adapter: 2:3 posters (Home, Movies, Series) or 16:9
+     *  channel tiles (Live TV, issue #16). */
+    private val cardStyle: CardStyle = CardStyle.POSTER,
+    /** Favourite-star lookup for channel tiles; posters show no star. */
+    private val isFavourite: ((Channel) -> Boolean)? = null
 ) : ListAdapter<ContentShelf, ShelfAdapter.ShelfViewHolder>(DiffCallback()) {
+
+    enum class CardStyle { POSTER, CHANNEL }
+
+    /** False in the full-width TV browse (issues #16-18): with no category rail there is no
+     *  place left to unhide a shelf, and a pin only reorders that rail, so per-category pin
+     *  and hide stay out of the header rather than showing as one-way or dead controls.
+     *  Shelves [isClearableShelf] accepts (Continue Watching, whose ✕ empties it) keep ✕. */
+    var categoryActionsEnabled: Boolean = true
+    var isClearableShelf: (ContentShelf) -> Boolean = { false }
+
+    /** True where nothing sits beside the shelves (the TV top bar): LEFT on a row's first
+     *  card and RIGHT on its last are consumed, so a row stops at its real edges instead of
+     *  focus search jumping diagonally into a neighbouring shelf. */
+    var trapHorizontalEdges: Boolean = false
+
+    /** Adapter position of the shelf titled [title], or -1. */
+    fun positionOfShelf(title: String): Int = currentList.indexOfFirst { it.title == title }
 
     /** Where D-pad UP from posters in the top shelf should land - the active tab button
      *  or the Home search bar, which lives outside this RecyclerView and so is unreachable
@@ -70,6 +92,24 @@ class ShelfAdapter(
         holder.bind(getItem(position))
     }
 
+    override fun onViewRecycled(holder: ShelfViewHolder) {
+        holder.saveScroll()
+        super.onViewRecycled(holder)
+    }
+
+    /** Each shelf's own horizontal position, by title. A shelf row recycled off screen and
+     *  rebound to another category used to keep the previous category's offset; now a row
+     *  comes back where the user left *that* shelf, and an unseen shelf starts at its head. */
+    private val scrollStates = HashMap<String, android.os.Parcelable?>()
+
+    private val boundHolders = java.util.Collections.newSetFromMap(java.util.WeakHashMap<ShelfViewHolder, Boolean>())
+
+    /** Rebinds the cards on screen in place (favourite stars), keeping every scroll offset -
+     *  a resubmit of equal lists would diff to nothing and leave the old star painted. */
+    fun refreshVisibleCards() {
+        boundHolders.forEach { it.refreshCards() }
+    }
+
     inner class ShelfViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val titleText: TextView = itemView.findViewById(R.id.shelfTitle)
         private val seeAllButton: TextView = itemView.findViewById(R.id.shelfSeeAllButton)
@@ -78,7 +118,7 @@ class ShelfAdapter(
         val itemsList: RecyclerView = itemView.findViewById(R.id.shelfItems)
         // The shelf is captured per bind (current) so the poster's long-press can tell
         // which row it was pressed on - the same adapter serves every Home shelf.
-        private val posterAdapter = ShelfPosterAdapter(onItemClick) { item ->
+        private val posterAdapter = ShelfPosterAdapter(onItemClick, cardStyle, isFavourite) { item ->
             onItemLongClick?.invoke(item, current)
         }
         private var current: ContentShelf? = null
@@ -93,6 +133,7 @@ class ShelfAdapter(
             posterAdapter.isTopShelfProvider = { bindingAdapterPosition == 0 }
             posterAdapter.topShelfHeaderActionProvider = { firstVisibleHeaderAction() }
             posterAdapter.onItemFocused = { item -> onItemFocused?.invoke(item, current) }
+            posterAdapter.trapHorizontalEdgesProvider = { trapHorizontalEdges }
             seeAllButton.setOnClickListener { current?.let { onSeeAllClick?.invoke(it) } }
             pinButton.setOnClickListener { current?.let(onPinClick) }
             hideButton.setOnClickListener { current?.let(onHideClick) }
@@ -111,13 +152,26 @@ class ShelfAdapter(
             hideButton.contentDescription = hideButton.context.getString(R.string.hide_shelf)
         }
 
+        fun saveScroll() {
+            current?.let { scrollStates[it.title] = itemsList.layoutManager?.onSaveInstanceState() }
+        }
+
+        fun refreshCards() {
+            posterAdapter.notifyItemRangeChanged(0, posterAdapter.itemCount)
+        }
+
         fun bind(shelf: ContentShelf) {
+            boundHolders.add(this)
+            val previous = current
+            if (previous != null && previous.title != shelf.title) saveScroll()
             current = shelf
             titleText.text = "${shelf.title} (${shelf.items.size})"
             seeAllButton.visibility = if (onSeeAllClick != null) View.VISIBLE else View.GONE
+            hideButton.visibility =
+                if (categoryActionsEnabled || isClearableShelf(shelf)) View.VISIBLE else View.GONE
             // Pin star hidden for shelves whose category is inert (Newest / Jellyfin / Plex /
             // classic toggle) - pinning them does nothing, so a star would read as broken.
-            if (showPinButton && shelf.categoryId !in NON_PINNABLE_CATEGORY_IDS) {
+            if (showPinButton && categoryActionsEnabled && shelf.categoryId !in NON_PINNABLE_CATEGORY_IDS) {
                 pinButton.visibility = View.VISIBLE
                 pinButton.text = if (shelf.pinned) "★" else "☆"
                 pinButton.setTextColor(pinButton.context.getColor(if (shelf.pinned) R.color.primary else R.color.text_secondary))
@@ -131,7 +185,16 @@ class ShelfAdapter(
             }
             posterAdapter.topRowFocusUpTargetId = topRowFocusUpTargetId
             posterAdapter.submitList(shelf.items)
+            if (previous?.title != shelf.title) {
+                val saved = scrollStates[shelf.title]
+                if (saved != null) itemsList.layoutManager?.onRestoreInstanceState(saved)
+                else itemsList.scrollToPosition(0)
+            }
         }
+
+        /** The shelf's See All button when it is on screen - where BACK from that shelf's
+         *  grid returns to. */
+        fun seeAllButtonIfShown(): View? = seeAllButton.takeIf { it.isShown }
 
         private fun firstVisibleHeaderAction(): View? =
             listOf(seeAllButton, pinButton, hideButton)
@@ -160,6 +223,15 @@ class ShelfAdapter(
     }
 }
 
+/** True when [keyCode] would leave a shelf sideways from card [position] of [count]: LEFT on
+ *  the first card or RIGHT on the last. A shelf row ends there - it neither wraps nor lets
+ *  focus search slide into the neighbouring shelf. */
+internal fun isShelfEdgeKey(keyCode: Int, position: Int, count: Int): Boolean = when (keyCode) {
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> position == 0
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> count > 0 && position == count - 1
+    else -> false
+}
+
 /** What UP from Home's top shelf lands on: the hero's first visible action (spec 8.3), else
  *  Home's search pill. Null on every other screen, where neither is shown. */
 private fun homeHeroUpTarget(root: View): View? =
@@ -168,6 +240,8 @@ private fun homeHeroUpTarget(root: View): View? =
 
 private class ShelfPosterAdapter(
     private val onItemClick: (Channel) -> Unit,
+    private val cardStyle: ShelfAdapter.CardStyle,
+    private val isFavourite: ((Channel) -> Boolean)?,
     private val onItemLongClick: ((Channel) -> Unit)?
 ) : ListAdapter<Channel, ShelfPosterAdapter.ViewHolder>(DiffCallback()) {
 
@@ -179,6 +253,7 @@ private class ShelfPosterAdapter(
      *  captured at bind time goes stale and swallows UP. */
     var isTopShelfProvider: () -> Boolean = { false }
     var onItemFocused: ((Channel) -> Unit)? = null
+    var trapHorizontalEdgesProvider: () -> Boolean = { false }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -198,7 +273,8 @@ private class ShelfPosterAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_shelf_poster, parent, false)
+        val layout = if (cardStyle == ShelfAdapter.CardStyle.CHANNEL) R.layout.item_shelf_channel else R.layout.item_shelf_poster
+        val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
         return ViewHolder(view)
     }
 
@@ -214,6 +290,7 @@ private class ShelfPosterAdapter(
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val posterImage: ImageView = itemView.findViewById(R.id.itemPoster)
         private val titleText: TextView = itemView.findViewById(R.id.itemTitle)
+        private val favouriteMark: TextView? = itemView.findViewById(R.id.itemFavourite)
         private var current: Channel? = null
         private var imageJob: Job? = null
 
@@ -226,6 +303,9 @@ private class ShelfPosterAdapter(
                 if (hasFocus) current?.let { onItemFocused?.invoke(it) }
             }
             itemView.setOnKeyListener { v, keyCode, event ->
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && trapHorizontalEdgesProvider() &&
+                    isShelfEdgeKey(keyCode, bindingAdapterPosition, itemCount)
+                ) return@setOnKeyListener true
                 if (event.action == android.view.KeyEvent.ACTION_DOWN &&
                     keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP &&
                     isTopShelfProvider()
@@ -261,6 +341,15 @@ private class ShelfPosterAdapter(
                 cleanVodTitle(channel.name)
             } else channel.name
 
+            if (cardStyle == ShelfAdapter.CardStyle.CHANNEL) {
+                favouriteMark?.visibility = if (isFavourite?.invoke(channel) == true) View.VISIBLE else View.GONE
+                itemView.contentDescription = channel.name
+                // A logo on a dark plate, always fitted whole: channel art is a wordmark, and
+                // cropping it to fill the tile cut names in half.
+                bindChannelLogo(channel)
+                return
+            }
+
             posterImage.fitArtwork(channel)
             val url = channel.posterUrl ?: channel.logoUrl
             // Placeholder before the async fetch: a loading tile isn't blank, and a failed
@@ -273,6 +362,23 @@ private class ShelfPosterAdapter(
                 delay(PosterLoader.LOAD_DEBOUNCE_MS)
                 val bitmap = PosterLoader.fetch(url)
                 if (bitmap != null && current === channel) posterImage.showArtwork(bitmap)
+            }
+        }
+
+        private fun bindChannelLogo(channel: Channel) {
+            val inset = (itemView.resources.displayMetrics.density * 14).toInt()
+            posterImage.scaleType = ImageView.ScaleType.FIT_CENTER
+            posterImage.setPadding(inset, inset, inset, inset)
+            posterImage.setImageResource(R.drawable.ic_live_tv)
+            val url = channel.logoUrl ?: channel.posterUrl
+            if (url.isNullOrBlank()) return
+            PosterLoader.getCached(url)?.let { posterImage.setImageBitmap(it); return }
+            // Same debounce as the posters: a fast LEFT/RIGHT sweep across a 1,600-channel row
+            // only fetches the logos the user actually stops on.
+            imageJob = scope.launch {
+                delay(PosterLoader.LOAD_DEBOUNCE_MS)
+                val bitmap = PosterLoader.fetch(url)
+                if (bitmap != null && current === channel) posterImage.setImageBitmap(bitmap)
             }
         }
 

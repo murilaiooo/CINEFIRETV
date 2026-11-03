@@ -359,7 +359,10 @@ internal fun MainActivity.stopGuideClock() {
 // ── Live TV inline preview ──────────────────────
 
 /** Issue #9: browse the channel list without auto-playing every focused channel. */
-internal fun MainActivity.isLivePreviewEnabled(): Boolean = prefs.getBoolean(PREF_LIVE_PREVIEW, true)
+// Full-width channel shelves have no preview pane (issue #16: no background decoder while
+// browsing on a two-decoder Fire TV) - the stored pref is kept for the portrait-phone guide.
+internal fun MainActivity.isLivePreviewEnabled(): Boolean =
+    !isShelfBrowse() && prefs.getBoolean(PREF_LIVE_PREVIEW, true)
 
 internal fun MainActivity.ensurePreviewPlayer(): PlayerManager {
     previewPlayerManager?.let { return it }

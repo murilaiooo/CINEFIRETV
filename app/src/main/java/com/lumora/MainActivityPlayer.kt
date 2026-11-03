@@ -2592,7 +2592,7 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     // The multiview entry path passes restorePreview = false: the grid is taking the screen
     // next, so restoring the guide's inline preview (and scrolling the guide to its channel)
     // would build a player one line before the grid releases it again.
-    if (restorePreview && activeTab == 0 && !showingSports) {
+    if (restorePreview && activeTab == 0 && !showingSports && !isShelfBrowse()) {
         showLivePreviewPane()
         val previewTarget = lastFocusedLiveChannel ?: wasPlaying
         previewTarget?.let { requestPreviewLoad(it) }
@@ -2656,6 +2656,15 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     if (returnTo != null) {
         showContentDetail(returnTo, returnGroup)
         return
+    }
+    // Full-width shelves: back on the card that was pressed (same shelf, same offsets - the
+    // lists were only covered, never rebuilt), else on the channel that was playing.
+    if (isShelfBrowse() && restorePreview && !showingHome && !showingSports && !showingCatchup) {
+        if (restoreBrowseFocus(null)) return
+        if (activeTab == 0 && !showingDiscover && !showingDownloads) {
+            focusLiveShelfCard(wasPlaying ?: lastFocusedLiveChannel)
+            return
+        }
     }
     restoreTabFocus()
 }
