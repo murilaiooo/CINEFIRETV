@@ -60,4 +60,10 @@
     <dimen name="hero_fade_height">140dp</dimen>
     <dimen name="hero_text_start">@dimen/page_gutter</dimen>
     <dimen name="hero_text_bottom">12dp</dimen>
+
+    <!-- Live TV: right edge of the guide/preview, and where the preview's top lines up with
+         the first channel row (ruler 22dp + list margin 4dp). -->
+    <dimen name="live_end_inset">16dp</dimen>
+    <dimen name="live_preview_top">26dp</dimen>
+    <dimen name="live_preview_dock_gap">12dp</dimen>
 </resources>

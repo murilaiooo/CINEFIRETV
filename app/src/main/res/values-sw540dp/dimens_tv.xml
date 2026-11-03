@@ -48,4 +48,8 @@
     <dimen name="hero_fade_height">150dp</dimen>
     <dimen name="hero_text_start">42dp</dimen>
     <dimen name="hero_text_bottom">10dp</dimen>
+
+    <dimen name="live_end_inset">32dp</dimen>
+    <dimen name="live_preview_top">26dp</dimen>
+    <dimen name="live_preview_dock_gap">12dp</dimen>
 </resources>

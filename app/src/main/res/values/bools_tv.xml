@@ -3,4 +3,7 @@
 <resources>
     <!-- Phone keeps the left navigation rail; TV (values-sw540dp) gets the floating top bar. -->
     <bool name="nav_top_bar">false</bool>
+    <!-- Live TV preview: phone floats it in the guide's corner (rows wrap around it); TV docks
+         it in a reserved column so it never covers EPG cells (spec 6.2 / 20.7). -->
+    <bool name="live_preview_docked">false</bool>
 </resources>

@@ -6,11 +6,11 @@
          ~700dp gutter beside a TV guide empty; wider here to actually use that space, and
          taller so the pane's bottom edge clears into the next channel row rather than
          cutting off partway through the row it's floating over. 16:9 to match source video. -->
-    <dimen name="live_preview_width">300dp</dimen>
+    <dimen name="live_preview_width">256dp</dimen>
     <!-- 4 guide rows tall - 160dp (the 40dp min-height x4 math) rendered as 5 rows on
          device, so actual rendered row height runs closer to 32dp than the 40dp floor;
          scaled down to match. -->
-    <dimen name="live_preview_height">169dp</dimen>
+    <dimen name="live_preview_height">144dp</dimen>
     <!-- Large-screen scale: everything with a smallest-width of 540dp or more - TVs, TV
          boxes, and tablets. The whole app was laid out at phone reading distance (8-13sp
          labels), which is legible in the hand and not from a sofa, so every scale steps up
@@ -106,12 +106,12 @@
     <!-- The channel column is wide enough for typical channel names at the larger 13sp type,
          without spending more of the timeline than necessary. The guide header's spacer in
          activity_main.xml uses this same dimen, keeping the ruler aligned with the blocks. -->
-    <dimen name="guide_channel_column_width">250dp</dimen>
+    <dimen name="guide_channel_column_width">@dimen/live_channel_width</dimen>
     <!-- Narrower than the old 240dp: the rows are short labels with a count, and the width
          they were given came straight off the guide grid and the poster columns next to
          them. Long names wrap to a second line rather than taking more width - see
          item_category.xml. -->
-    <dimen name="category_sidebar_width">200dp</dimen>
+    <dimen name="category_sidebar_width">@dimen/live_category_width</dimen>
 
     <!-- Toolbar / tab bar / poster grid, all +~30% over the phone scale. Tab padding drops
          from 36dp to 22dp to keep the five-tab row inside the panel at the larger type.

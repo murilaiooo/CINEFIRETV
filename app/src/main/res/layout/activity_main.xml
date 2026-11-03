@@ -757,7 +757,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="@dimen/live_end_inset">
 
                         <!-- Guide time ruler: spacer matches the channel-info column width so
                              time labels line up with the program blocks, not the channel names. -->
@@ -807,59 +808,66 @@
                                 android:defaultFocusHighlightEnabled="true"
                                 android:paddingBottom="4dp" />
 
-                            <FrameLayout
-                                android:id="@+id/livePreviewGutter"
-                                android:layout_width="@dimen/live_preview_width"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="top|end"
-                                android:layout_marginTop="4dp"
-                                android:visibility="gone">
-
-                                <LinearLayout
-                                    android:id="@+id/livePreviewPane"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_gravity="top"
-                                    android:background="@drawable/bg_live_preview_frame"
-                                    android:clipToOutline="true"
-                                    android:elevation="8dp"
-                                    android:orientation="vertical">
-
-                                <FrameLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="@dimen/live_preview_height">
-
-                                    <TextureView
-                                        android:id="@+id/previewSurface"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent" />
-
-                                    <ProgressBar
-                                        android:id="@+id/previewBuffering"
-                                        android:layout_width="28dp"
-                                        android:layout_height="28dp"
-                                        android:layout_gravity="center"
-                                        android:indeterminate="true"
-                                        android:indeterminateTint="@color/primary"
-                                        android:visibility="gone" />
-                                </FrameLayout>
-
-                                <TextView
-                                    android:id="@+id/previewChannelName"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:fontFamily="@font/inter_semibold"
-                                    android:gravity="start|center_vertical"
-                                    android:maxLines="1"
-                                    android:paddingHorizontal="14dp"
-                                    android:paddingVertical="10dp"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="@dimen/text_body" />
-                            </LinearLayout>
-                        </FrameLayout>
                         </FrameLayout>
                     </LinearLayout>
+
+                    <!-- Live preview. On TV it is docked in its own column right of the guide
+                         (R.bool.live_preview_docked, spec 6.2 / 20.7): the guide column gives up
+                         exactly that width while the preview shows, so the pane can never sit
+                         over a focusable programme cell. Phones keep the floating corner pane
+                         that the guide rows wrap around (updateGuideRowWrap). -->
+                    <FrameLayout
+                        android:id="@+id/livePreviewGutter"
+                        android:layout_width="@dimen/live_preview_width"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="@dimen/live_preview_top"
+                        android:layout_marginEnd="@dimen/live_end_inset"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:id="@+id/livePreviewPane"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top"
+                            android:background="@drawable/bg_live_preview_frame"
+                            android:clipToOutline="true"
+                            android:elevation="8dp"
+                            android:orientation="vertical">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="@dimen/live_preview_height">
+
+                            <TextureView
+                                android:id="@+id/previewSurface"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
+
+                            <ProgressBar
+                                android:id="@+id/previewBuffering"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_gravity="center"
+                                android:indeterminate="true"
+                                android:indeterminateTint="@color/primary"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/previewChannelName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/inter_semibold"
+                            android:gravity="start|center_vertical"
+                            android:maxLines="1"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_body" />
+                        </LinearLayout>
+                    </FrameLayout>
                 </FrameLayout>
 
                 <!-- Movies / Series: a spotlight band over the shelves or grid showing the
