@@ -21,6 +21,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # The legacy 'tools' package (the action's default) no longer exists in sdkmanager.
+          packages: 'platform-tools'
       - name: Compile and package debug (no credentials)
         run: ./gradlew :app:assembleDebug --no-daemon --console=plain
 
@@ -33,5 +36,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # The legacy 'tools' package (the action's default) no longer exists in sdkmanager.
+          packages: 'platform-tools'
       - name: Run all JVM unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain

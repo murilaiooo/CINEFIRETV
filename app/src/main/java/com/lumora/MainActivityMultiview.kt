@@ -177,12 +177,42 @@ internal fun MainActivity.multiviewProviderCapacity(): Int {
  * actually sustained (a decoder-exhaustion failure shrinks Auto's answer permanently).
  */
 internal fun MainActivity.multiviewPaneLimit(): Int {
+    // Two panes is the proven baseline on the target Fire TV; 3 and 4 are a capability only
+    // where the hardware reports room for them (spec 7.8 / DEC-13), whatever was chosen.
+    val hardware = multiviewHardwareCeiling()
     val pref = prefs.getInt(PREF_MULTIVIEW_PANES, 0)
-    if (pref in 2..MULTIVIEW_MAX_PANES) return pref
+    if (pref in 2..MULTIVIEW_MAX_PANES) return pref.coerceAtMost(hardware)
     var auto = multiviewProviderCapacity().coerceIn(2, MULTIVIEW_MAX_PANES)
     val learned = prefs.getInt(PREF_MULTIVIEW_WORKING_PANES, 0)
     if (learned in 2 until auto) auto = learned
-    return auto
+    return auto.coerceAtMost(hardware)
+}
+
+/** Cached: the codec list and memory class do not change while the process lives. */
+private var cachedMultiviewHardwareCeiling = 0
+
+/**
+ * The most panes this device's own reports allow, never below 2: a low-RAM device stays at
+ * two, and otherwise the hardware H.264 decoder's advertised concurrent-instance limit caps
+ * the grid (each pane holds one decoder). A device that reports nothing useful is left at
+ * [MULTIVIEW_MAX_PANES] - the learned working-pane count still trims it after a real failure.
+ */
+internal fun MainActivity.multiviewHardwareCeiling(): Int {
+    if (cachedMultiviewHardwareCeiling > 0) return cachedMultiviewHardwareCeiling
+    val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+    val ceiling = if (am?.isLowRamDevice == true) {
+        2
+    } else {
+        val instances = runCatching {
+            android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { !it.isEncoder && it.supportedTypes.any { t -> t.equals("video/avc", ignoreCase = true) } }
+                .filterNot { it.name.startsWith("OMX.google.", ignoreCase = true) || it.name.startsWith("c2.android.", ignoreCase = true) }
+                .maxOfOrNull { it.getCapabilitiesForType("video/avc").maxSupportedInstances } ?: 0
+        }.getOrDefault(0)
+        if (instances > 0) instances.coerceIn(2, MULTIVIEW_MAX_PANES) else MULTIVIEW_MAX_PANES
+    }
+    cachedMultiviewHardwareCeiling = ceiling
+    return ceiling
 }
 
 /** Settings-pane label for the current limit, e.g. "Auto (recommended) - 2 screens". */
@@ -283,8 +313,13 @@ internal fun MainActivity.enterMultiviewAddMode() {
     // why focusItemWhenReady's flat row-root lookup fell through to the rail here and left
     // the user able to select categories but never a channel.
     val target = lastFocusedLiveChannel
-    val index = target?.let { ch -> liveAdapter.currentList.indexOfFirst { it.id == ch.id } } ?: -1
-    focusLiveChannelRow(if (index >= 0) index else 0)
+    if (isShelfBrowse()) {
+        // Channel shelves: land on that channel's card (OK adds it - see onChannelOkPress).
+        focusLiveShelfCard(target)
+    } else {
+        val index = target?.let { ch -> liveAdapter.currentList.indexOfFirst { it.id == ch.id } } ?: -1
+        focusLiveChannelRow(if (index >= 0) index else 0)
+    }
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_add_mode_hint), Toast.LENGTH_LONG).show()
 }
 

@@ -14,6 +14,8 @@
     <dimen name="poster_image_height">236dp</dimen>
     <dimen name="shelf_poster_width">124dp</dimen>
     <dimen name="shelf_poster_image_height">186dp</dimen>
+    <dimen name="live_card_width">240dp</dimen>
+    <dimen name="live_card_image_height">135dp</dimen>
     <dimen name="search_poster_image_height">77dp</dimen>
 
     <!-- Settings text: the sw540dp bucket (720p/1080p sets) already steps these up from the

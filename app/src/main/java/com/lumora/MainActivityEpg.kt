@@ -359,7 +359,10 @@ internal fun MainActivity.stopGuideClock() {
 // ── Live TV inline preview ──────────────────────
 
 /** Issue #9: browse the channel list without auto-playing every focused channel. */
-internal fun MainActivity.isLivePreviewEnabled(): Boolean = prefs.getBoolean(PREF_LIVE_PREVIEW, true)
+// Full-width channel shelves have no preview pane (issue #16: no background decoder while
+// browsing on a two-decoder Fire TV) - the stored pref is kept for the portrait-phone guide.
+internal fun MainActivity.isLivePreviewEnabled(): Boolean =
+    !isShelfBrowse() && prefs.getBoolean(PREF_LIVE_PREVIEW, true)
 
 internal fun MainActivity.ensurePreviewPlayer(): PlayerManager {
     previewPlayerManager?.let { return it }
@@ -391,7 +394,28 @@ internal fun MainActivity.showLivePreviewPane() {
     // the pane is being shown, rather than at the tail of release().
     binding.previewSurface.visibility = View.VISIBLE
     ensurePreviewPlayer().setTextureView(binding.previewSurface)
+    applyLivePreviewDock(true)
     binding.liveContent.post { updateGuideRowWrap() }
+}
+
+/** TV docks the preview in its own column (R.bool.live_preview_docked): the guide column
+ *  gives up exactly the pane's width plus a gap while it shows, and gets it back when the
+ *  preview goes, so no programme cell - focusable or not - is ever drawn under the video. */
+internal fun MainActivity.isLivePreviewDocked(): Boolean = resources.getBoolean(R.bool.live_preview_docked)
+
+private fun MainActivity.applyLivePreviewDock(showing: Boolean) {
+    if (!isLivePreviewDocked()) return
+    val lp = binding.liveGuideColumn.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+    val end = if (showing) {
+        resources.getDimensionPixelSize(R.dimen.live_preview_width) +
+            resources.getDimensionPixelSize(R.dimen.live_end_inset) +
+            resources.getDimensionPixelSize(R.dimen.live_preview_dock_gap) -
+            binding.liveGuideColumn.paddingEnd
+    } else 0
+    if (lp.marginEnd != end) {
+        lp.marginEnd = end
+        binding.liveGuideColumn.layoutParams = lp
+    }
 }
 
 /** The preview pane floats over the top-right corner of the guide instead of reserving
@@ -401,7 +425,9 @@ internal fun MainActivity.showLivePreviewPane() {
  *  which channel occupies "behind the preview" changes as the guide scrolls. */
 
 internal fun MainActivity.updateGuideRowWrap() {
-    val showingPreview = binding.livePreviewGutter.visibility == View.VISIBLE
+    // Docked (TV): the preview owns its own column, nothing in the guide is behind it, so
+    // every row runs the full guide width - the pass below then just clears reservations.
+    val showingPreview = binding.livePreviewGutter.visibility == View.VISIBLE && !isLivePreviewDocked()
     val reservedPx = if (showingPreview) {
         // The pane's real on-screen width, exactly - no added buffer. An extra margin
         // here was tried twice (first 16dp, then 32dp) to guard against focus-scale
@@ -454,6 +480,7 @@ internal fun MainActivity.releaseLivePreview() {
     mainHandler.removeCallbacks(previewBlackFrameCheckRunnable)
     binding.livePreviewGutter.visibility = View.GONE
     binding.livePreviewPane.visibility = View.GONE
+    applyLivePreviewDock(false)
     updateGuideRowWrap()
     // A hardware-overlay SurfaceView can keep compositing its last frame even
     // after the Java view tree is hidden; explicitly stop playback and hide the

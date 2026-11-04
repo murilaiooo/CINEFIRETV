@@ -292,6 +292,9 @@ internal fun MainActivity.selectTab(index: Int) {
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     activeTab = index
+    if (index != 0) refreshStremioCatalogsIfNeeded()
+    // The previous section's empty note must not linger while this one builds.
+    binding.browseEmptyText.visibility = View.GONE
     showingDownloads = false
     showingDiscover = false
     hideSports()
@@ -314,6 +317,7 @@ internal fun MainActivity.selectTab(index: Int) {
     binding.downloadsEmptyText.visibility = View.GONE
     mainHandler.removeCallbacks(downloadsProgressRunnable)
     if (index == 0) {
+        applyLiveBrowseMode()
         // releaseLivePreview() (called when leaving Live TV for any other tab) stops
         // and releases the preview player entirely - just re-showing the pane here
         // left it empty/stopped forever until something else happened to trigger a
@@ -334,7 +338,8 @@ internal fun MainActivity.selectTab(index: Int) {
     // Series/Films with no IPTV/Jellyfin provider: the catalog these tabs normally browse
     // is empty, but a plugin can still resolve a stream for a TMDB title, so fall back to
     // Discover's own catalog instead of an empty category sidebar.
-    if (index != 0 && !hasProviderEnabled() && hasProviderlessSource()) {
+    if (index != 0 && !hasProviderEnabled() && hasProviderlessSource() &&
+        stremioAddonManager.getDiscoveredAddons().none { it.enabled && "catalog" in it.resources }) {
         showDiscoverBackedCatalogTab(index)
         return
     }
@@ -378,7 +383,7 @@ internal fun MainActivity.selectTab(index: Int) {
             setStatus("", visible = false)
             return@launch
         }
-        if (index == 0) {
+        if (index == 0 && !isShelfBrowse()) {
             // Land on the topmost row the user actually curated: the Favourites channel
             // row, else their highest pinned category, and only then fall back to a
             // dynamic bucket (Sports etc). Pinned rows used to be skipped entirely
@@ -537,6 +542,7 @@ internal fun MainActivity.setupChannelList() {
     binding.homeContent.layoutManager = LinearLayoutManager(this)
     binding.downloadsContent.layoutManager = LinearLayoutManager(this)
     binding.downloadsContent.adapter = downloadAdapter
+    setupBrowseShelves()
 }
 
 /**
@@ -590,7 +596,8 @@ internal suspend fun MainActivity.loadSeriesContent(
 ): Pair<XtreamClient.ContentDetails?, List<Pair<String, List<Channel>>>> {
     val itemDetails = XtreamClient.ContentDetails(
         plot = item.description,
-        genre = item.categoryName,
+        genre = item.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: item.categoryName?.takeUnless { item.isStremioCatalogCard() },
         rating = item.rating,
         backdropUrl = item.backdropUrl,
         releaseDate = item.releaseDate
@@ -617,6 +624,8 @@ internal suspend fun MainActivity.loadSeriesContent(
             }
             itemDetails to listOf("Season 1" to episodes)
         }
+        item.isStremioCatalogCard() && item.mediaType == MediaType.SERIES ->
+            itemDetails to stremioSeriesSeasons(item)
         item.isJellyfin -> {
             val cfg = jellyfinConfigFor(item)
             val jellyfin = jellyfinClientOrConnect(cfg)
@@ -1452,7 +1461,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         val mustFind = target.url.isBlank() && target.stalkerCmd.isNullOrBlank() &&
             !item.id.startsWith(AnimeCatalogClient.ID_PREFIX)
         val verb = when {
-            mustFind -> R.string.list_find_and_play
+            mustFind -> R.string.play
             selection.isResume -> R.string.list_resume
             else -> R.string.play
         }
@@ -1608,7 +1617,8 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 val details = if (isJellyfin || item.isPlex || itemXtream == null) {
                     XtreamClient.ContentDetails(
                         plot = item.description,
-                        genre = item.categoryName,
+                        genre = item.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                            ?: item.categoryName?.takeUnless { item.isStremioCatalogCard() },
                         rating = item.rating,
                         backdropUrl = item.backdropUrl,
                         releaseDate = item.releaseDate
@@ -1650,14 +1660,13 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     versions.any { it.url.isNotBlank() || !it.stalkerCmd.isNullOrBlank() }
                 val mustFind = !playable && canFindStream(item)
                 playButtonLabel.text = when {
-                    mustFind -> getString(R.string.list_find_and_play)
+                    mustFind -> getString(R.string.play)
                     filmProgress != null -> getString(R.string.list_resume)
                     else -> getString(R.string.play)
                 }
                 playButton.visibility = if (playable || mustFind) View.VISIBLE else View.GONE
-                // mustFind means Play is saying "Find & Play" - the toolbar Find button would
-                // repeat the same label on the same screen, so it hides for as long as that
-                // holds (and returns if a later open leaves Play playable again).
+                // Play auto-resolves a source; Search Sources lets the viewer choose first.
+                // Keep both actions independent for catalog-only titles.
                 syncFindStreamButton(item, playButtonOwnsFind = mustFind)
                 // Same person-page guard as wirePlayButton: a slow film-metadata load must
                 // not pull focus off the cast face the user just pressed.
@@ -1795,8 +1804,12 @@ internal fun MainActivity.hideContentDetail(restoreMain: Boolean = true) {
     // rebuilt, so the view is still there to focus - restoreTabFocus() (which lands on the
     // Series/Films tab at the top of the screen) is the fallback for when it genuinely isn't,
     // e.g. a detail opened from search or Discover over a list that never held it.
-    val target = detailReturnItemId?.let { id -> binding.mainContent.findItemViewByChannelId(id) }
+    // The exact card that was pressed comes first: the same title can sit on several shelves
+    // (Newest, its genre, All), and a lookup by id alone lands on whichever copy is first.
+    val returnId = detailReturnItemId
     detailReturnItemId = null
+    if (returnId != null && restoreBrowseFocus(returnId)) return
+    val target = returnId?.let { id -> binding.mainContent.findItemViewByChannelId(id) }
     if (target != null) target.post { target.requestFocus() } else restoreTabFocus()
 }
 

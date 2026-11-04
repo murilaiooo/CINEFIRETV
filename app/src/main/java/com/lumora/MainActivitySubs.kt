@@ -58,10 +58,31 @@ internal fun DownloadedSubtitle.toExternalSubtitle(): PlayerManager.ExternalSubt
         isDefault = true
     )
 
-/** Applies the persisted subtitle text-size pref to the player's SubtitleView. Called when
- *  the player is set up and whenever the size picker changes it. */
+/** Subtitle appearance option tables (spec 19.2 Appearance). Index 0 is the classic Lumora
+ *  look wherever a default applies, so absent prefs keep yellow text with a black outline.
+ *  Every option is one the single Media3 SubtitleView can actually render. */
+private val SUBTITLE_COLORS = intArrayOf(Color.YELLOW, Color.WHITE, Color.CYAN, Color.GREEN)
+private val SUBTITLE_EDGES = intArrayOf(
+    CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+    CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+    CaptionStyleCompat.EDGE_TYPE_NONE
+)
+private val SUBTITLE_BACKGROUNDS = intArrayOf(Color.TRANSPARENT, 0x99000000.toInt(), Color.BLACK)
+/** Bottom padding as a fraction of the video height; 0.08 is Media3's own default. */
+private val SUBTITLE_POSITIONS = floatArrayOf(0.08f, 0.15f, 0.25f)
+private val SUBTITLE_FONTS = arrayOf<android.graphics.Typeface?>(
+    null, android.graphics.Typeface.SERIF, android.graphics.Typeface.MONOSPACE
+)
+
+private fun MainActivity.subtitlePref(key: String, size: Int): Int =
+    prefs.getInt(key, 0).coerceIn(0, size - 1)
+
+/** Applies the persisted subtitle size and appearance prefs to the player's one SubtitleView.
+ *  Called when the player is set up and whenever a picker changes them, so every change is
+ *  previewed live on the video behind the menu. Embedded styles stay off: one caption layer,
+ *  one look, never a styled embedded copy drawn alongside ours. */
 internal fun MainActivity.applySubtitleStyle() {
-    // TV-sized yellow lettering with a black outline stays readable over any scene.
+    // TV-sized lettering stays readable over any scene.
     // The previous Large value (22sp) was too small on a 58-inch 4K screen.
     val sizes = floatArrayOf(13f, 18f, 28f)
     val index = prefs.getInt(PREF_SUBTITLE_SIZE, 2).coerceIn(0, sizes.size - 1)
@@ -69,15 +90,79 @@ internal fun MainActivity.applySubtitleStyle() {
         setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, sizes[index])
         setApplyEmbeddedStyles(false)
         setApplyEmbeddedFontSizes(false)
+        setBottomPaddingFraction(SUBTITLE_POSITIONS[subtitlePref(PREF_SUBTITLE_POSITION, SUBTITLE_POSITIONS.size)])
         setStyle(CaptionStyleCompat(
-            Color.YELLOW,
+            SUBTITLE_COLORS[subtitlePref(PREF_SUBTITLE_COLOR, SUBTITLE_COLORS.size)],
+            SUBTITLE_BACKGROUNDS[subtitlePref(PREF_SUBTITLE_BACKGROUND, SUBTITLE_BACKGROUNDS.size)],
             Color.TRANSPARENT,
-            Color.TRANSPARENT,
-            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            SUBTITLE_EDGES[subtitlePref(PREF_SUBTITLE_EDGE, SUBTITLE_EDGES.size)],
             Color.BLACK,
-            null
+            SUBTITLE_FONTS[subtitlePref(PREF_SUBTITLE_FONT, SUBTITLE_FONTS.size)]
         ))
     }
+}
+
+/** One Appearance row: its label, the option labels, and the pref it writes. */
+private class SubtitleAppearanceRow(val title: Int, val key: String, val options: List<Int>, val default: Int = 0)
+
+private fun subtitleAppearanceRows() = listOf(
+    SubtitleAppearanceRow(R.string.subs_text_size, PREF_SUBTITLE_SIZE,
+        listOf(R.string.subs_size_small, R.string.subs_size_medium, R.string.subs_size_large), default = 2),
+    SubtitleAppearanceRow(R.string.subs_text_color, PREF_SUBTITLE_COLOR,
+        listOf(R.string.subs_color_yellow, R.string.subs_color_white, R.string.subs_color_cyan, R.string.subs_color_green)),
+    SubtitleAppearanceRow(R.string.subs_edge, PREF_SUBTITLE_EDGE,
+        listOf(R.string.subs_edge_outline, R.string.subs_edge_shadow, R.string.subs_edge_none)),
+    SubtitleAppearanceRow(R.string.subs_background, PREF_SUBTITLE_BACKGROUND,
+        listOf(R.string.subs_background_off, R.string.subs_background_dim, R.string.subs_background_black)),
+    SubtitleAppearanceRow(R.string.subs_position, PREF_SUBTITLE_POSITION,
+        listOf(R.string.subs_position_bottom, R.string.subs_position_raised, R.string.subs_position_high)),
+    SubtitleAppearanceRow(R.string.subs_font, PREF_SUBTITLE_FONT,
+        listOf(R.string.subs_font_sans, R.string.subs_font_serif, R.string.subs_font_mono)),
+)
+
+/**
+ * Appearance (spec 19.2 / 22.3): every row shows its current value; picking one opens that
+ * row's choices, applies the pick to the live subtitle layer at once and comes back here, so
+ * the video behind the menu is the preview. Reset restores the classic yellow text with black
+ * outline at Large size. Text tracks (embedded or downloaded) follow it; image-based tracks
+ * (PGS/DVB) are bitmaps the renderer cannot restyle.
+ */
+internal fun MainActivity.showSubtitleAppearanceDialog() {
+    val rows = subtitleAppearanceRows()
+    val labels = rows.map { row ->
+        val current = prefs.getInt(row.key, row.default).coerceIn(0, row.options.size - 1)
+        "${getString(row.title)}: ${getString(row.options[current])}"
+    } + getString(R.string.subs_appearance_reset)
+    AlertDialog.Builder(this)
+        .setTitle(getString(R.string.subs_appearance))
+        .setItems(labels.toTypedArray()) { dialog, which ->
+            dialog.dismiss()
+            if (which == rows.size) {
+                val edit = prefs.edit()
+                rows.forEach { edit.remove(it.key) }
+                edit.apply()
+                applySubtitleStyle()
+                showSubtitleAppearanceDialog()
+            } else {
+                showSubtitleAppearanceOption(rows[which])
+            }
+        }
+        .setNegativeButton(getString(R.string.cancel), null)
+        .let(::showControlsDialog)
+}
+
+private fun MainActivity.showSubtitleAppearanceOption(row: SubtitleAppearanceRow) {
+    val current = prefs.getInt(row.key, row.default).coerceIn(0, row.options.size - 1)
+    AlertDialog.Builder(this)
+        .setTitle(getString(row.title))
+        .setSingleChoiceItems(row.options.map { getString(it) }.toTypedArray(), current) { dialog, which ->
+            prefs.edit().putInt(row.key, which).apply()
+            applySubtitleStyle()
+            dialog.dismiss()
+            showSubtitleAppearanceDialog()
+        }
+        .setNegativeButton(getString(R.string.cancel)) { _, _ -> showSubtitleAppearanceDialog() }
+        .let(::showControlsDialog)
 }
 
 /** When the stream has no PT-BR/PT track, try one matching external subtitle without
@@ -85,31 +170,70 @@ internal fun MainActivity.applySubtitleStyle() {
  * A per-session guard ensures network searches never repeat on buffering or track changes. */
 internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
     val channel = nowPlayingChannel ?: return
-    if (!isPlayerVisible || channel.mediaType == MediaType.LIVE) return
-    if (!prefs.getBoolean(PREF_SUBTITLES_ENABLED, false)) return
-    val preferred = prefs.getString(PREF_SUBTITLE_LANGUAGE, "pt").orEmpty()
-    if (!preferred.startsWith("pt", ignoreCase = true) && preferred != "por") return
+    if (!isPlayerVisible || channel.mediaType !in setOf(MediaType.MOVIE, MediaType.SERIES)) return
     val player = playerManager.getExoPlayer()
     if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
     val session = autoSubtitleSession
-    if (autoSubtitleAttempted == session || autoSubtitleJob != null || downloadedSubtitle != null) return
+    if (autoSubtitleAttempted == session || autoSubtitleJob != null) return
+
+    val tracks = player.currentTracks
+    val audio = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
+            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
+    val embeddedPortuguese = tracks.groups.any { group ->
+        group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
+            (0 until group.length).any { i ->
+                val f = group.getTrackFormat(i)
+                com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
+            }
+    }
+    val action = com.lumora.player.PortugueseSubtitleLanguage.playbackAction(audio, embeddedPortuguese)
+    android.util.Log.i("LumoraSubtitle", "auto Portuguese action=$action selectedAudio=$audio")
+    when (action) {
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES -> {
+            autoSubtitleAttempted = session
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                .build()
+            return
+        }
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.USE_EMBEDDED -> {
+            autoSubtitleAttempted = session
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                .build()
+            return
+        }
+        com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.SEARCH_ONLINE -> {
+            if (downloadedSubtitle != null) return
+            // Never leave an unrelated English/Spanish default caption selected while searching.
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
+    }
     autoSubtitleAttempted = session
     val playKey = channel.id.ifBlank { channel.url }
     autoSubtitleJob = scope.launch {
-        // HLS/DASH can publish caption groups well after the first READY.
-        // Check repeatedly for an available Portuguese track to avoid an unnecessary
-        // external subtitle and avoid a second line appearing mid-movie.
-        repeat(9) {
-            kotlinx.coroutines.delay(700L)
+        // Late HLS/DASH text groups may arrive shortly after the audio becomes ready.
+        // A short grace period prevents duplicate sidecars without delaying search for seconds.
+        repeat(3) {
+            kotlinx.coroutines.delay(450L)
             if (autoSubtitleSession != session) return@launch
-            val embeddedPortuguese = player.currentTracks.groups.any { group ->
+            val latePortugueseSubtitle = player.currentTracks.groups.any { group ->
                 group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
                     (0 until group.length).any { i ->
                         val f = group.getTrackFormat(i)
                         com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
                     }
             }
-            if (embeddedPortuguese) return@launch
+            if (latePortugueseSubtitle) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                return@launch
+            }
         }
         fun stillPlaying(): Boolean {
             val active = nowPlayingChannel
@@ -125,7 +249,11 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                     com.lumora.player.PortugueseSubtitleLanguage.rank(format.language, format.label) < Int.MAX_VALUE
                 }
         }
-        if (anyPortuguese) return@launch
+        if (anyPortuguese) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+            return@launch
+        }
         val identity = runCatching { resolveSubtitleIdentity(channel) }.getOrNull() ?: return@launch
         if (channel.mediaType == MediaType.SERIES &&
             (identity.season == null || identity.episode == null)) return@launch
@@ -136,8 +264,8 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                 isSeries = channel.mediaType == MediaType.SERIES,
                 season = identity.season, episode = identity.episode,
                 imdbId = identity.imdbId,
-                subdlKey = prefs.getString(PREF_SUBDL_KEY, null),
-                wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
+                subdlKey = subdlKeyOrBuildDefault(),
+                wyzieKey = wyzieKeyOrBuildDefault()
             )
         }.getOrDefault(emptyList())
         val hit = hits.asSequence().map { result ->
@@ -160,7 +288,11 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                         val f = group.getTrackFormat(i)
                         com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
                     }
-            }) return@launch
+            }) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+            return@launch
+        }
         val sessionSubtitle = DownloadedSubtitle(
             original = file, current = file, offsetMs = 0,
             label = hit.label, languageCode = hit.languageCode
@@ -259,8 +391,8 @@ internal fun MainActivity.showSubtitleSearchDialog() {
                 season = identity.season,
                 episode = identity.episode,
                 imdbId = identity.imdbId,
-                subdlKey = prefs.getString(PREF_SUBDL_KEY, null),
-                wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
+                subdlKey = subdlKeyOrBuildDefault(),
+                wyzieKey = wyzieKeyOrBuildDefault()
             )
         }.getOrDefault(emptyList())
         // The player moved on (or closed) while the search ran - the picker would apply a
@@ -423,24 +555,6 @@ private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
     }
 }
 
-/** Text-size control: three steps, applied to the SubtitleView immediately. */
-internal fun MainActivity.showSubtitleSizeDialog() {
-    val labels = arrayOf(
-        getString(R.string.subs_size_small),
-        getString(R.string.subs_size_medium),
-        getString(R.string.subs_size_large)
-    )
-    val current = prefs.getInt(PREF_SUBTITLE_SIZE, 2).coerceIn(0, 2)
-    AlertDialog.Builder(this)
-        .setTitle(getString(R.string.subs_text_size))
-        .setSingleChoiceItems(labels, current) { dialog, which ->
-            prefs.edit().putInt(PREF_SUBTITLE_SIZE, which).apply()
-            applySubtitleStyle()
-            dialog.dismiss()
-        }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
-}
 
 /**
  * Provider keys. OpenSubtitles (through Stremio's addon) needs none and is always searched;
@@ -493,13 +607,25 @@ internal fun MainActivity.showSubtitleProviderSettingsDialog() {
 internal fun MainActivity.subtitlePickerExtras(): Pair<List<String>, List<() -> Unit>> {
     val labels = mutableListOf<String>()
     val actions = mutableListOf<() -> Unit>()
+    // Spec 19.2 order after the tracks themselves: Find, Appearance, Sync. Sync only while a
+    // downloaded subtitle exists - embedded tracks cannot be re-timed (see the file header).
     labels.add(getString(R.string.subs_search_online))
     actions.add { showSubtitleSearchDialog() }
+    labels.add(getString(R.string.subs_appearance_entry))
+    actions.add { showSubtitleAppearanceDialog() }
     if (downloadedSubtitle != null) {
         labels.add(getString(R.string.subs_sync))
         actions.add { showSubtitleOffsetDialog() }
     }
-    labels.add(getString(R.string.subs_text_size))
-    actions.add { showSubtitleSizeDialog() }
     return labels to actions
 }
+
+/** The in-app Subdl key wins; a local build may supply a default via subdlApiKey in local.properties. */
+internal fun MainActivity.subdlKeyOrBuildDefault(): String? =
+    prefs.getString(PREF_SUBDL_KEY, null)?.takeIf { it.isNotBlank() }
+        ?: BuildConfig.SUBDL_API_KEY.takeIf { it.isNotBlank() }
+
+/** The in-app Wyzie key wins; a local build may supply a default via wyzieApiKey in local.properties. */
+internal fun MainActivity.wyzieKeyOrBuildDefault(): String? =
+    prefs.getString(PREF_WYZIE_KEY, null)?.takeIf { it.isNotBlank() }
+        ?: BuildConfig.WYZIE_API_KEY.takeIf { it.isNotBlank() }

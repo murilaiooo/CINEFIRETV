@@ -82,6 +82,9 @@ class M3uLocalFileTest {
             "#EXTM3U\n#EXTINF:-1,A Film\nmovies/film.mp4\n",
             baseDir = File("/storage/emulated/0/Download")
         ).channels
-        assertEquals(File(File("/storage/emulated/0/Download"), "movies/film.mp4").absolutePath, channels.single().url)
+        assertEquals(
+            File("/storage/emulated/0/Download", "movies/film.mp4").absolutePath,
+            channels.single().url
+        )
     }
 }

@@ -45,7 +45,7 @@ class PluginStoreManager(
         get() = explicitHttpClient ?: com.lumora.BaseApplication.instance.okHttpClient
     fun storeUrls(): List<PluginStore> {
         val custom = customStoreUrls()
-        val stores = mutableListOf(PluginStore(url = DEFAULT_STORE_URL, name = "Lumora Plugins", removable = false))
+        val stores = mutableListOf(PluginStore(url = DEFAULT_STORE_URL, name = "CINEFIRETV Plugins", removable = false))
         custom.filterNot { it == DEFAULT_STORE_URL }.forEach { stores.add(PluginStore(url = it, name = null, removable = true)) }
         return stores
     }

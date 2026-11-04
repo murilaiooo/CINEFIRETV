@@ -366,6 +366,7 @@ internal fun MainActivity.switchPlexAudioStream(streamId: Long) {
             // The track was chosen by hand; re-applying the language preference on top of it
             // would only fight the pick.
             preferAudioLanguage = false,
+            autoPortugueseSubtitles = true,
             maintainTokenQuery = resolved.tokenQuery
         )
         plexPlaySession = resolved

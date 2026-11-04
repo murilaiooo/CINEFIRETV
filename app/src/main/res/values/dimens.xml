@@ -29,6 +29,7 @@
     <!-- Overrides the content pane's uniform 24dp padding on the end edge only, so it must
          restate that 24dp as the non-TV baseline rather than being a 0dp "no inset". -->
     <dimen name="settings_content_inset">24dp</dimen>
+    <dimen name="settings_provider_content_inset">24dp</dimen>
 
     <!-- Settings card rows are wrap_content in height with this above and below the label,
          so a row is exactly as tall as its text needs rather than a fixed 44/48dp box that
@@ -119,6 +120,12 @@
          is 2:3, so the image height is (width - 16dp of card padding) x 1.5. -->
     <dimen name="shelf_poster_width">86dp</dimen>
     <dimen name="shelf_poster_image_height">110dp</dimen>
+    <!-- Live TV channel card (issue #16): 16:9 logo tile. -->
+    <dimen name="live_card_width">150dp</dimen>
+    <dimen name="live_card_image_height">84dp</dimen>
+    <!-- Horizontal inset of the full-width browse shelves inside the content column. -->
+    <dimen name="browse_shelf_inset">10dp</dimen>
+    <dimen name="browse_shelf_inset_end">10dp</dimen>
     <!-- Cast row on the detail screen and the person page behind it. The photo is a square
          face shot; the cell width just has to hold it plus its padding, and the photo stops
          a comfortable margin short of the card's edge - the focused cell draws its white

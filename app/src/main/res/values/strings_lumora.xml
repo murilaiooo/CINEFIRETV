@@ -4,8 +4,49 @@
 <resources>
     <string name="refresh">Refresh</string>
     <string name="spotlight_episode">S%1$d · E%2$d</string>
-    <string name="home_empty_title">Your home is ready</string>
-    <string name="home_empty_body">What you watch, favourite or start will gather here. Open Live TV, Movies or Series from the menu on the left to begin.</string>
+    <string name="home_empty_title">Your next watch starts here</string>
+    <string name="home_empty_body">Your recent plays and favourites will appear here. Explore Live TV, Movies or Series to get started.</string>
+    <!-- V2 Home hero actions (spec 7.1). -->
+    <string name="hero_resume">Resume</string>
+    <string name="hero_details">Details</string>
+    <string name="hero_my_list_add">+ My List</string>
+    <string name="hero_my_list_saved">✓ My List</string>
+    <!-- V2 Search landing (spec 26.3). Only real searchable types are promised. -->
+    <string name="search_prompt">What would you like to watch?</string>
+    <string name="search_landing_hint">Start typing to search your channels, movies and series.</string>
+    <!-- V2 subtitle appearance (spec 19.2). -->
+    <string name="subs_appearance">Subtitle appearance</string>
+    <string name="subs_appearance_entry">Subtitle appearance\u2026</string>
+    <string name="subs_appearance_reset">Reset appearance</string>
+    <string name="subs_text_color">Text color</string>
+    <string name="subs_color_yellow">Yellow</string>
+    <string name="subs_color_white">White</string>
+    <string name="subs_color_cyan">Cyan</string>
+    <string name="subs_color_green">Green</string>
+    <string name="subs_edge">Edge</string>
+    <string name="subs_edge_outline">Black outline</string>
+    <string name="subs_edge_shadow">Drop shadow</string>
+    <string name="subs_edge_none">None</string>
+    <string name="subs_background">Background</string>
+    <string name="subs_background_off">Off</string>
+    <string name="subs_background_dim">Semi-transparent</string>
+    <string name="subs_background_black">Black</string>
+    <string name="subs_position">Position</string>
+    <string name="subs_position_bottom">Bottom</string>
+    <string name="subs_position_raised">Raised</string>
+    <string name="subs_position_high">Higher</string>
+    <string name="subs_font">Font</string>
+    <string name="subs_font_sans">Sans</string>
+    <string name="subs_font_serif">Serif</string>
+    <string name="subs_font_mono">Monospace</string>
+    <!-- Full-width browse shelves (issues #16-#18). -->
+    <string name="shelf_all_channels">All channels</string>
+    <string name="shelf_all_films">All movies</string>
+    <string name="shelf_all_series">All series</string>
+    <string name="live_choose_source">Sources (%1$d)</string>
+    <string name="browse_empty_live">No live channels in your enabled sources yet.</string>
+    <string name="browse_empty_movies">No on-demand movies in your enabled sources. Channels that show films stay in Live TV.</string>
+    <string name="browse_empty_series">No on-demand series in your enabled sources. Channels that show series stay in Live TV.</string>
 </resources>
 
 

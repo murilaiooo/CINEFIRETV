@@ -718,25 +718,31 @@ internal fun MainActivity.onHomeItemClick(channel: Channel) {
                     showContentDetail(series)
                     return
                 }
-                showPlayerFor(channel)
-                // A lone episode has no queue behind it - nothing would auto-advance when
-                // it ends. An up-next tile already had its cross-season chain built during
-                // the fetch that resolved it; anything else back-fills the same chain the
-                // detail page plays from.
-                val upNextQueue = upNextQueues[channel.id.ifBlank { channel.url }]
-                if (upNextQueue != null) {
-                    val index = upNextQueue.indexOfFirst {
-                        it.id.ifBlank { it.url } == channel.id.ifBlank { channel.url }
-                    }
-                    currentEpisodeQueue = upNextQueue
-                    currentEpisodeQueueIndex = if (index >= 0) index else 0
-                } else {
-                    populateHomeTileEpisodeQueue(channel)
-                }
+                playHomeEpisodeTile(channel)
             } else {
                 showContentDetail(channel)
             }
         }
+    }
+}
+
+/** Plays an episode tile (Continue Watching / Next Up) straight away, with the episode queue
+ *  behind it - the direct-play path [onHomeItemClick] falls back to, and what the Home hero's
+ *  Play/Resume does for an episode it is showing. */
+internal fun MainActivity.playHomeEpisodeTile(channel: Channel) {
+    showPlayerFor(channel)
+    // A lone episode has no queue behind it - nothing would auto-advance when it ends. An
+    // up-next tile already had its cross-season chain built during the fetch that resolved
+    // it; anything else back-fills the same chain the detail page plays from.
+    val upNextQueue = upNextQueues[channel.id.ifBlank { channel.url }]
+    if (upNextQueue != null) {
+        val index = upNextQueue.indexOfFirst {
+            it.id.ifBlank { it.url } == channel.id.ifBlank { channel.url }
+        }
+        currentEpisodeQueue = upNextQueue
+        currentEpisodeQueueIndex = if (index >= 0) index else 0
+    } else {
+        populateHomeTileEpisodeQueue(channel)
     }
 }
 
@@ -1606,7 +1612,12 @@ internal fun MainActivity.continueWatchingTiles(items: List<Channel>): List<Chan
     // ids are provider-scoped, so collisions are only possible across providers. Tiles the id
     // index misses fall back to the name-based resolve below, one scan each - see there.
     val candidates = HashMap<String, MutableList<Channel>>()
+    // Older progress snapshots omitted presentation metadata. Reuse this catalog pass
+    // to restore it by exact identity/source, without changing their playable recipe.
+    val displayIds = live.mapTo(HashSet()) { it.id }
+    val displayCandidates = HashMap<String, MutableList<Channel>>()
     for (ch in allChannels) {
+        if (ch.id in displayIds) displayCandidates.getOrPut(ch.id) { mutableListOf() }.add(ch)
         if (ch.mediaType != MediaType.SERIES) continue
         if (ch.id !in wanted) continue
         candidates.getOrPut(ch.id) { mutableListOf() }.add(ch)
@@ -1633,7 +1644,8 @@ internal fun MainActivity.continueWatchingTiles(items: List<Channel>): List<Chan
         seenEpisodes.addAll(keys)
         return true
     }
-    return live.mapNotNull { item ->
+    return live.mapNotNull { snapshot ->
+        val item = com.lumora.cache.enrichPlaybackDisplayMetadata(snapshot, displayCandidates[snapshot.id].orEmpty())
         val episode = item.episodeNum ?: return@mapNotNull item
         val seriesId = item.categoryId?.takeIf { it.isNotBlank() }
         val series = seriesId?.let { id ->

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stronger detail-only veil. Title, metadata and synopsis stay legible over bright posters. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="#F0080D18"
+        android:centerColor="#D9080D18"
+        android:endColor="#60080D18" />
+</shape>

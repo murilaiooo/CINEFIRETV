@@ -25,11 +25,11 @@
         android:id="@+id/contentColumn"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginStart="@dimen/rail_width_collapsed"
+        android:layout_marginStart="@dimen/content_rail_offset"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:orientation="vertical"
-        android:paddingTop="@dimen/page_header_top">
+        android:paddingTop="@dimen/content_top_offset">
 
         <!-- Update required: one chrome line above the tab bar, not a modal dialog. Filled
              and revealed by showUpdateBanner() when checkAndPromptUpdate() finds a newer
@@ -150,6 +150,8 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="center"
             android:orientation="vertical"
             android:visibility="gone">
@@ -188,6 +190,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -195,6 +199,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:gravity="center"
                     android:orientation="horizontal">
 
@@ -291,10 +297,14 @@
             android:id="@+id/homeSpotlight"
             android:layout_width="match_parent"
             android:layout_height="@dimen/home_hero_height"
-            android:layout_marginTop="-24dp"
+            android:layout_marginStart="@dimen/home_hero_bleed_start"
+            android:layout_marginTop="@dimen/home_hero_bleed_top"
             android:clipChildren="true"
             android:visibility="gone">
 
+            <!-- Full-bleed cinematic hero (spec 6.1 / 17.1 / 20.2): artwork across the whole
+                 width under the floating nav, then the compositing stack - left scrim for
+                 the copy, bottom fade into the #04120B canvas with no hard edge. -->
             <ImageView
                 android:id="@+id/homeSpotlightArt"
                 android:layout_width="match_parent"
@@ -310,16 +320,21 @@
 
             <View
                 android:layout_width="match_parent"
-                android:layout_height="140dp"
+                android:layout_height="@dimen/hero_fade_height"
                 android:layout_gravity="bottom"
                 android:background="@drawable/bg_hero_scrim_bottom" />
 
             <LinearLayout
-                android:layout_width="@dimen/spotlight_text_width"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|start"
-                android:layout_marginStart="@dimen/page_gutter"
-                android:layout_marginBottom="12dp"
+                android:layout_marginStart="@dimen/hero_copy_start"
+                android:layout_marginEnd="@dimen/tv_safe_x"
+                android:layout_marginBottom="@dimen/hero_copy_bottom"
+                android:paddingStart="12dp"
+                android:paddingBottom="8dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:orientation="vertical">
 
                 <TextView
@@ -335,10 +350,10 @@
 
                 <TextView
                     android:id="@+id/homeSpotlightTitle"
-                    android:layout_width="match_parent"
+                    android:layout_width="@dimen/spotlight_text_width"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="2"
+                    android:maxLines="@integer/hero_title_max_lines"
                     android:shadowColor="#99000000"
                     android:shadowDy="2"
                     android:shadowRadius="8"
@@ -347,23 +362,108 @@
 
                 <TextView
                     android:id="@+id/homeSpotlightMeta"
-                    android:layout_width="match_parent"
+                    android:layout_width="@dimen/spotlight_text_width"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:ellipsize="end"
                     android:fontFamily="@font/inter_semibold"
                     android:maxLines="1"
-                    android:textColor="@color/primary_light"
-                    android:textSize="@dimen/text_body" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/hero_meta_text" />
 
                 <TextView
                     android:id="@+id/homeSpotlightPlot"
-                    android:layout_width="match_parent"
+                    android:layout_width="@dimen/spotlight_text_width"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:ellipsize="end"
-                    android:maxLines="3"
-                    android:textAppearance="@style/TextAppearance.Lumora.Body" />
+                    android:maxLines="@integer/hero_summary_max_lines"
+                    android:textAppearance="@style/TextAppearance.Lumora.Body"
+                    android:textSize="@dimen/hero_body_text" />
+
+                <!-- Hero actions, in the spec's stable order: Play/Resume (first focus, the
+                     clearest), Details, My List. They act on the title the hero is showing -
+                     the one the D-pad last rested on - so what you see is what you play.
+                     Hidden until a real title is spotlit; never a dead button. -->
+                <com.lumora.ui.FlowRow
+                    android:id="@+id/homeHeroActions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/homeHeroPlay"
+                        android:nextFocusUp="@id/tabHome"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:background="@drawable/bg_play_button"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:minWidth="@dimen/hero_primary_min_width"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="22dp"
+                        android:stateListAnimator="@animator/focus_scale_flat">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginEnd="8dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_play"
+                            android:tint="@color/text_on_primary" />
+
+                        <TextView
+                            android:id="@+id/homeHeroPlayLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/inter_semibold"
+                            android:maxLines="1"
+                            android:text="@string/play"
+                            android:textColor="@color/text_on_primary"
+                            android:textSize="@dimen/text_body" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/homeHeroDetails"
+                        android:nextFocusUp="@id/tabHome"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:layout_marginStart="@dimen/hero_action_gap"
+                        android:background="@drawable/bg_focus_item"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_semibold"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="20dp"
+                        android:stateListAnimator="@animator/focus_scale_flat"
+                        android:text="@string/hero_details"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_body" />
+
+                    <TextView
+                        android:id="@+id/homeHeroMyList"
+                        android:nextFocusUp="@id/tabHome"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/hero_action_height"
+                        android:layout_marginStart="@dimen/hero_action_gap"
+                        android:background="@drawable/bg_focus_item"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_semibold"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="20dp"
+                        android:stateListAnimator="@animator/focus_scale_flat"
+                        android:text="@string/hero_my_list_add"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_body" />
+                </com.lumora.ui.FlowRow>
             </LinearLayout>
 
             <!-- Home's own search entry point, kept as a pill in the spotlight's corner:
@@ -467,6 +567,7 @@
                     android:clipToPadding="false"
                     android:focusable="true"
                     android:nextFocusUp="@id/tabDiscover"
+                    android:nextFocusDown="@id/discoverFilterAll"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp"
@@ -663,7 +764,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:orientation="vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="@dimen/live_end_inset">
 
                         <!-- Guide time ruler: spacer matches the channel-info column width so
                              time labels line up with the program blocks, not the channel names. -->
@@ -713,59 +815,83 @@
                                 android:defaultFocusHighlightEnabled="true"
                                 android:paddingBottom="4dp" />
 
-                            <FrameLayout
-                                android:id="@+id/livePreviewGutter"
-                                android:layout_width="@dimen/live_preview_width"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="top|end"
-                                android:layout_marginTop="4dp"
-                                android:visibility="gone">
-
-                                <LinearLayout
-                                    android:id="@+id/livePreviewPane"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_gravity="top"
-                                    android:background="@drawable/bg_live_preview_frame"
-                                    android:clipToOutline="true"
-                                    android:elevation="8dp"
-                                    android:orientation="vertical">
-
-                                <FrameLayout
-                                    android:layout_width="match_parent"
-                                    android:layout_height="@dimen/live_preview_height">
-
-                                    <TextureView
-                                        android:id="@+id/previewSurface"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent" />
-
-                                    <ProgressBar
-                                        android:id="@+id/previewBuffering"
-                                        android:layout_width="28dp"
-                                        android:layout_height="28dp"
-                                        android:layout_gravity="center"
-                                        android:indeterminate="true"
-                                        android:indeterminateTint="@color/primary"
-                                        android:visibility="gone" />
-                                </FrameLayout>
-
-                                <TextView
-                                    android:id="@+id/previewChannelName"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:fontFamily="@font/inter_semibold"
-                                    android:gravity="start|center_vertical"
-                                    android:maxLines="1"
-                                    android:paddingHorizontal="14dp"
-                                    android:paddingVertical="10dp"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="@dimen/text_body" />
-                            </LinearLayout>
-                        </FrameLayout>
                         </FrameLayout>
                     </LinearLayout>
+
+                    <!-- Live TV as full-width channel shelves (issue #16): one horizontal row of
+                         16:9 channel cards per category, no category rail, no EPG grid and no
+                         preview. Shown instead of liveGuideColumn wherever isShelfBrowse() holds;
+                         the guide views stay in the tree for the portrait-phone layout. -->
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/liveShelves"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:defaultFocusHighlightEnabled="true"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:visibility="gone" />
+
+                    <!-- Live preview. On TV it is docked in its own column right of the guide
+                         (R.bool.live_preview_docked, spec 6.2 / 20.7): the guide column gives up
+                         exactly that width while the preview shows, so the pane can never sit
+                         over a focusable programme cell. Phones keep the floating corner pane
+                         that the guide rows wrap around (updateGuideRowWrap). -->
+                    <FrameLayout
+                        android:id="@+id/livePreviewGutter"
+                        android:layout_width="@dimen/live_preview_width"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="@dimen/live_preview_top"
+                        android:layout_marginEnd="@dimen/live_end_inset"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:id="@+id/livePreviewPane"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top"
+                            android:background="@drawable/bg_live_preview_frame"
+                            android:clipToOutline="true"
+                            android:elevation="8dp"
+                            android:orientation="vertical">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="@dimen/live_preview_height">
+
+                            <TextureView
+                                android:id="@+id/previewSurface"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
+
+                            <ProgressBar
+                                android:id="@+id/previewBuffering"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_gravity="center"
+                                android:indeterminate="true"
+                                android:indeterminateTint="@color/primary"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/previewChannelName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/inter_semibold"
+                            android:gravity="start|center_vertical"
+                            android:maxLines="1"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/text_body" />
+                        </LinearLayout>
+                    </FrameLayout>
                 </FrameLayout>
 
                 <!-- Movies / Series: a spotlight band over the shelves or grid showing the
@@ -818,7 +944,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:shadowColor="#99000000"
                                 android:shadowDy="2"
                                 android:shadowRadius="8"
@@ -852,7 +978,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:clipChildren="false"
+                        android:clipChildren="true"
                         android:clipToPadding="false">
 
                     <!-- Content area: Series grid -->
@@ -863,7 +989,8 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="10dp"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
@@ -876,12 +1003,27 @@
                         android:clipChildren="false"
                         android:clipToPadding="false"
                         android:defaultFocusHighlightEnabled="true"
-                        android:paddingHorizontal="10dp"
+                        android:paddingStart="@dimen/browse_shelf_inset"
+                        android:paddingEnd="@dimen/browse_shelf_inset_end"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:visibility="gone" />
                     </FrameLayout>
                 </LinearLayout>
+
+                <!-- Honest empty state for the full-width shelves (issues #16-#18): says why a
+                     section has nothing instead of leaving a blank pane. Not focusable - the
+                     top bar keeps focus, so nothing dead can be selected. -->
+                <TextView
+                    android:id="@+id/browseEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:paddingHorizontal="64dp"
+                    android:textAppearance="@style/TextAppearance.Lumora.Body"
+                    android:textColor="@color/text_secondary"
+                    android:visibility="gone" />
 
                 <!-- Content area: Sports board. A header band above the list (what day it is,
                      how many games, how many are live, and the one explanation for fixtures
@@ -1790,7 +1932,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="@dimen/detail_hero_height"
-            android:background="@drawable/bg_hero_scrim_left" />
+            android:background="@drawable/bg_detail_scrim_left" />
 
         <View
             android:layout_width="match_parent"
@@ -2032,7 +2174,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/inter_semibold"
-                                    android:text="@string/find_stream"
+                                    android:text="@string/search_sources"
                                     android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_body" />
                             </LinearLayout>

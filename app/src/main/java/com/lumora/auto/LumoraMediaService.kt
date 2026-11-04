@@ -124,7 +124,7 @@ class LumoraMediaService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> {
             return asyncIo {
                 if (catalog.channels.isEmpty()) catalog.loadCatalog()
-                LibraryResult.ofItem(browsableItem(ROOT, "Lumora"), params)
+                LibraryResult.ofItem(browsableItem(ROOT, "CINEFIRETV"), params)
             }
         }
 

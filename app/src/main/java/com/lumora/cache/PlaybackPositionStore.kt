@@ -281,7 +281,7 @@ object PlaybackPositionStore {
                                 },
                                 drmPostData = c.optString("drmPostData", null),
                                 drmLicenseResponse = c.optString("drmLicenseResponse", null)
-                            )
+                            ).let { restorePlaybackDisplayMetadata(it, c) }
                         }.getOrNull()
                     }
                     map[key] = PlaybackPosition(
@@ -316,6 +316,7 @@ object PlaybackPositionStore {
                             put("url", ch.url)
                             ch.logoUrl?.let { put("logoUrl", it) }
                             ch.posterUrl?.let { put("posterUrl", it) }
+                            writePlaybackDisplayMetadata(this, ch)
                             put("mediaType", ch.mediaType.name)
                             ch.group?.let { put("group", it) }
                             ch.categoryName?.let { put("categoryName", it) }

@@ -15,10 +15,10 @@
     android:orientation="vertical"
     android:stateListAnimator="@animator/focus_scale">
 
-    <FrameLayout
+    <com.lumora.ui.PosterFrameLayout
         android:id="@+id/itemPosterFrame"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/poster_image_height"
+        android:layout_height="wrap_content"
         android:background="@drawable/bg_rounded_poster_large"
         android:clipToOutline="true"
         android:duplicateParentState="true"
@@ -43,10 +43,10 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:textAllCaps="true"
-            android:textColor="@android:color/white"
+            android:textColor="@color/text_on_primary"
             android:textSize="@dimen/poster_badge_text"
             android:visibility="gone" />
-    </FrameLayout>
+    </com.lumora.ui.PosterFrameLayout>
 
     <TextView
         android:id="@+id/itemTitle"

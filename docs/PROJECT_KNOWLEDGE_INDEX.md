@@ -1,4 +1,6 @@
-# Lumora V2 engineering knowledge index
+# CINEFIRETV engineering knowledge index
+
+Updated 2026-11-04: CINEFIRETV is the new visible product identity. The internal package `com.lumora` stays unchanged for backup and installed-data compatibility. See `docs/CINEFIRETV_DESIGN_AUDIT.md` for current emulator evidence, visual changes and pending verification.
 
 Compiled 2026-10-24. This is curated technical history and design decisions, not a dump of personal data. Consult the code and actual installed Fire TV state before declaring an old observation current.
 
@@ -14,7 +16,12 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 
 | File | Why to read |
 | --- | --- |
-| README.md (repository root) | Scope, license, getting started |
+| README.md (repository root) | Current CINEFIRETV identity, scope, compatibility and getting started |
+| CINEFIRETV_DESIGN_AUDIT.md | Current batch-by-batch emulator audit and verified limitations |
+| CINEFIRETV_NAVIGATION_STRESS.md | D-pad route evidence, regressions, fixes and pending repeat tests |
+| GITHUB_WORKBOARD_2026-11-04.md | Current issue/PR decisions, integrated source status, release blockers and execution order |
+| LIVE_EDIT_FEASIBILITY_AUDIT.md | Measured debug iteration and Android Studio Apply Changes feasibility |
+| ../tools/EMULATOR_LAB.md | Emulator-only QA commands and safe evidence routing |
 | CURRENT_TV_BASELINE.md | Imported source baseline, remaining TV parity checks |
 | PROJECT_DECISIONS.md | Important nonnegotiable requirements |
 | HISTORICAL_RELEASES.md | 5.8 personal version chronology and migration history |
@@ -36,24 +43,24 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 ## High-value historical facts
 
 - Primary target: Hisense 58U6HF, Fire OS 7, Android 9 API 28, AFTHA001.
-- Native Android Kotlin and Media3 player; application ID com.lumora, original Lumora brand and PolyForm Noncommercial 1.0.0 license retained.
+- Native Android Kotlin/Views and Media3 player; Android application ID remains `com.lumora` while the visible product name is CINEFIRETV. The current `LICENSE` file is empty and provenance/distribution must be reconciled before release. See the GitHub Workboard.
 - Existing Nightfall-based personal.9 UI and personal.10 Fire OS 4K buffering work were imported before the proposed full new visual design.
-- Local source calls itself personal.11; no fresh proof that personal.11 is actually installed on the TV.
-- The complete CineJoy-inspired new design is NOT IMPLEMENTED merely because it is documented.
+- The November 4 emulator audit observed CINEFIRETV `5.8-cinefire.1` (5812) installed in place on the emulator. This does not establish the physical Fire TV package/version.
+- The current development branch implements key horizontal browsing, branding, subtitles and D-pad changes; the complete catalog, stress, caption and device-level acceptance gates are still open.
 - Personal source user data, API keys, private playlists, backups, signed production APKs and TV network/router configuration were intentionally excluded.
 - Earlier backups counted eight IPTV providers and fifteen EPG sources in an October 22 snapshot, but changes afterward mean these counts are not current facts.
 - The user's IPTV/provider sources and subtitles are configured on the TV, not checked into Git.
 - The third-party dumbtv launcher supplies HOME and HDMI behavior outside the Lumora application. Never alter system navigation as a consequence of UI redesign.
-- Debug build passed on October 24; 16 of 378 JVM tests failed, requiring independent repair.
+- The October 24 baseline had 16 failures in 378 JVM tests. On the November 4 integration branch, the debug build succeeded and **443 JVM tests ran with 14 QuickJS/JNI native-loader failures**. The two Windows path assertions are fixed; this is not a fully green suite.
 
 ## How to continue work
 
-Start with git status, read this index, roadmap and design spec. Check exact app package/version/cert on the TV using read-only ADB before making installed-state claims. Reproduce target screen on the physical remote, implement one screen per branch, keep API/codec/provider handling intact, avoid uploading private captures, run tests, and provide visual/performance evidence. No all-at-once replacement.
+Start with the [GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md), then `PROJECT_DECISIONS.md`, the quality runbook and the current design/navigation audits. Check exact device/package/signature before installed-state claims. Test on the explicitly targeted emulator first, preserve the separate physical TV, and run one screen or test contract at a time. Keep provider credentials and private captures outside Git.
 
-## November 3, 2026 research and execution overlay
+## November 3 research and November 4 integration overlay
 
-The research atlas, quality activation runbook, and task-by-task implementation plan are saved for a future session; **their tasks have not been executed or verified**. They do not change the application, dependencies, emulator, APK, or physical Fire TV. Read them and the umbrella [issue #20](https://github.com/murilaiooo/lumorav2/issues/20) before starting a new quality/release batch.
+The Engineering Reference Atlas, Final Quality Activation Runbook and test-first plan are **research and acceptance references**. Execution began in the November 4 emulator design/navigation audit. Specific fixes and screenshots are documented in `CINEFIRETV_DESIGN_AUDIT.md` and `CINEFIRETV_NAVIGATION_STRESS.md`; they do **not** prove all 45–60-minute stress, 4K, subtitle, catalog or physical-TV release gates.
 
-The earlier documentation map and historical facts remain useful for provenance, but **the latest user direction and issues [#15](https://github.com/murilaiooo/lumorav2/issues/15), [#16](https://github.com/murilaiooo/lumorav2/issues/16), [#17](https://github.com/murilaiooo/lumorav2/issues/17), and [#18](https://github.com/murilaiooo/lumorav2/issues/18) supersede older proposed layout choices**. In particular, Live TV must use full-width horizontal shelves rather than an exposed sidebar/EPG grid; Movies and Series must show complete VOD catalogs via horizontal genre shelves without artificial item caps. The old 16/378 JVM failure observation is historical and needs retesting. CINEFIRETV is the current intended product name; verify the exact branding/package of the local checkout and APK rather than relying on the old Lumora IDs or this dated index.
+The newer requirements in [#15](https://github.com/murilaiooo/lumorav2/issues/15), [#16](https://github.com/murilaiooo/lumorav2/issues/16), [#17](https://github.com/murilaiooo/lumorav2/issues/17) and [#18](https://github.com/murilaiooo/lumorav2/issues/18) supersede sidebar/EPG-grid VOD layouts. Live, Movies and Series now use full-width category shelves in development source. The complete reachable catalogs and strict LIVE/VOD classification need continued validation.
 
-For tomorrow: verify the Windows dirty worktree, current device/build and backups first; audit and stress D-pad focus; then implement and verify screen-by-screen. Never upload real provider secrets, personal playlist data or unsanitized screen recordings.
+The current task tracker is [issue #20](https://github.com/murilaiooo/lumorav2/issues/20); see [the November 4 GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md) for issue triage, PR dispositions, launch blockers and sequential next steps. No private provider captures, credentials, signed APKs or emulator data should enter Git.

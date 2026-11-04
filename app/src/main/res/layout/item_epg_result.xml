@@ -56,7 +56,7 @@
         android:paddingVertical="2dp"
         android:text="@string/epg_badge"
         android:textAllCaps="true"
-        android:textColor="@android:color/white"
+        android:textColor="@color/text_on_primary"
         android:textSize="@dimen/poster_badge_text" />
 
     <LinearLayout

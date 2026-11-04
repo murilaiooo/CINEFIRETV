@@ -1,7 +1,7 @@
 # Lumora TV: CineJoy-Inspired Full UI/UX Redesign
 ## Master implementation specification | 2026-10-24 | Version 3.0
 
-**Latest revision (read first):** Sections 25–29 specify the newly supplied Settings and Search references, with measured source pixel bounds and a strict existing-Lumora-feature mapping. Sections 16–24 specify the earlier visual and subtitle references. When instructions conflict, apply the most recent relevant section. Do not add CineJoy-only services, controls or account functionality.
+**Latest revision (read first):** Section 30 (2026-11-03, issues #15–#18) supersedes every earlier rule about the Live TV category column, the EPG grid/preview in normal Live TV browsing, and sidebar category browsing in Movies/Series. Sections 25–29 specify the newly supplied Settings and Search references, with measured source pixel bounds and a strict existing-Lumora-feature mapping. Sections 16–24 specify the earlier visual and subtitle references. When instructions conflict, apply the most recent relevant section. Do not add CineJoy-only services, controls or account functionality.
 
 **Status:** Design and implementation plan only. No application code, app data, player configuration, repository branches, backups, or installed TV software is changed by creating this file.
 
@@ -101,6 +101,8 @@ Never show empty, duplicate, or misleading sections. Continue Watching should ap
 
 ## 4.3 Specific layout rule for Live TV
 
+> **SUPERSEDED 2026-11-03 by Section 30 (issue #16).** The permanent category column, channel/program list and program grid below no longer apply to the TV layout; they remain only as the portrait-phone layout.
+
 **Always display channel categories.** Persistent left category column (roughly 180–220dp on TV), persistent channel/program list, and a visible now/next area or program grid. The category panel MUST NOT auto-collapse, disappear, toggle off, or require a hidden remote shortcut.
 
 Open Live TV with focus on the last watched channel, or the first sensible channel/category. Press LEFT from a channel row to return directly to its category list, not through a gratuitous favorite-star stop. Category selection does not have to start playing anything; OK on channel starts playback.
@@ -197,6 +199,8 @@ The physical TV displays only the number of rows that fit. Home scroll is vertic
 
 ## 6.2 Live TV / Guide
 
+> **SUPERSEDED 2026-11-03 by Section 30 (issue #16)** for TV and landscape layouts.
+
 ~~~text
 [main browse bar, same as Home]
 [Search channels] [All sources] [Favorites] [Guide] [Catch Up] [Recordings] [Multiview]
@@ -249,6 +253,8 @@ The filter bar remains focusable from the top poster row. Long-press on a title 
 - Home focus return from Details/Player restores original card position and shelf scroll offset.
 
 ## 7.2 Live TV
+
+> **Partly SUPERSEDED 2026-11-03 by Section 30 (issue #16):** no EPG grid, time ruler, "No programme info" cells or docked preview in normal Live TV browsing. Playback, favourites, alternative sources, failover, channel up/down, Catch Up and Multiview rules below still apply.
 
 - Default visible tabs or quick filters: All, Favorites, Sports, News, Cinema, Music, Kids, provider-specific user categories; categories derive from actual playlists and EPG mapping. No phantom empty categories.
 - Pin Favorites first, followed by useful auto-organized categories. Remember selected category, channel, scroll position, and last channel across visits.
@@ -1719,3 +1725,50 @@ Your mission is a visually faithful, television-native Lumora redesign. Read all
 
 **Definition of completion for these two references:** Pixel-coordinate/proportion audit, working native focus navigation, zero inaccessible old features, verified signed update without data loss, actual TV screenshots and user sign-off. New reference files should be retained privately during implementation if available; do not ship or redistribute CineJoy screenshots/assets in the APK.
 
+
+# 30. REVISION 4 (2026-11-03): full-width category shelves, no EPG in Live TV, VOD-only Movies/Series
+
+User directive of 2026-11-03 (GitHub issues #15–#18). It **supersedes** Section 4.3, Section 6.2, the EPG/preview parts of Section 7.2, DEC-03 and the EPG portion of DEC-07, and any earlier requirement for sidebar category browsing in Movies/Series. Where this section and an older one disagree, this section wins.
+
+## 30.1 Media-type classification (issue #15)
+
+- **Live TV = linear channels. Movies = on-demand films. Series = on-demand shows and episodes.** A linear channel never appears in Movies/Series, whatever its category is called.
+- Xtream, Stalker, Jellyfin/Silo and Plex items are typed by the API endpoint / item kind they came from (unchanged).
+- M3U entries, in order of precedence (`M3uParser.classifyMediaType`):
+  1. explicit `tvg-type` (`movie`/`vod`/`film` → MOVIE, `series`/`tv`/`show` → SERIES, `live`/`channel` → LIVE);
+  2. Xtream URL layout `/movie/`, `/series/`, `/live/`;
+  3. a round-the-clock marker (`24/7`, `24x7`, `24h`, `24 horas`) on the name or group → LIVE;
+  4. a finite media file (`.mp4 .mkv .avi .mov .m4v .webm .wmv .mpg .mpeg .flv .3gp .ogv .divx`): a series word in the group or an `SxxEyy` tag → SERIES, a movie/VOD word → MOVIE, a channel identity (`tvg-id`, `tvg-chno`, `catchup`) with no VOD word → LIVE, otherwise MOVIE;
+  5. everything else (HLS, MPEG-TS, DASH, extensionless) → LIVE. **`group-title` alone is never evidence of VOD.**
+- No stream probing is used to classify. Deterministic consequence: an HLS-only M3U VOD list without `tvg-type` stays in Live TV; the provider's per-type switches (TV/Movies/Series) still filter after classification. A per-provider type override is a possible follow-up, not implemented.
+- A classifier version stamp makes a catalog cached by the old classifier stale once; the next launch refetches (no data is cleared).
+
+## 30.2 Shared browse pattern (issues #16, #17, #18)
+
+Applies to TV and landscape layouts (`isShelfBrowse()`); the portrait phone keeps its rail.
+
+- **No left category sidebar.** Every category is one full-width horizontal shelf: title + item count, optional See All, then a virtualized horizontal RecyclerView. UP/DOWN move between shelves, LEFT/RIGHT inside a shelf; a row stops at its first and last card (no wrap, no diagonal jump into the next shelf).
+- Shelves use the real provider/category rows already built for the old rail (same normalization, pin and hide preferences honoured). Empty shelves never render. Same-titled categories merge without duplicating items.
+- A closing **All** shelf ("All channels" / "All movies" / "All series") holds the whole catalog, so every item is reachable even when uncategorized or in a hidden category. "Newest" remains a 30-item highlight, never the only route to a title.
+- Each shelf remembers its own horizontal offset when it scrolls off screen and back.
+- Per-category pin/hide buttons are not shown in shelf mode (with no rail they would be one-way or dead); Continue Watching keeps its ✕ (clear).
+- Focus return: Details → BACK, Player → BACK and See All grid → BACK return to the exact card (or the shelf's See All) with both scroll offsets. The top bar's DOWN returns to the last content focus.
+- Safe area: 32dp horizontal (16dp content column offset + 16dp shelf inset) at 960×540dp.
+
+## 30.3 Live TV (issue #16)
+
+- Large landscape (16:9) channel cards: logo fitted on a dark plate, readable name, LIVE marker, favourite star. Shelves: Favourite Channels first (when any), then categories, then All channels.
+- **No EPG grid, time ruler, "No programme info" cells or docked preview** in Live TV browsing; no video decoder runs while browsing. The live-preview setting row is hidden in shelf mode; its stored value is kept.
+- OK plays the channel immediately (or adds it in Multiview add mode). Hold OK: Favourite/Unfavourite; **Sources (n)** when the channel has merged alternative sources; **Catch Up** when the provider keeps an archive for it.
+- Preserved: playback, failover between versions, channel up/down, favourites, provider aggregation, Catch Up (Live tab menu and card action), 2-pane Multiview.
+- EPG data, EPG sources and existing reminders/recordings are **not deleted**. Search's programme results and the player's now-playing line still use EPG. Setting a *new* programme reminder from the Live grid is unavailable in shelf mode (it needed a programme cell) — pending a separate decision.
+
+## 30.4 Movies and Series (issues #17, #18)
+
+- Posters (2:3) under the existing VOD spotlight band; shelves: Continue Watching (/Next Up/Favourites lead for Series), Newest, one shelf per category, All movies/All series. See All opens a full-width paginated poster grid; BACK returns to that shelf.
+- Only MOVIE/SERIES items (Section 30.1). M3U episode entries group under one show (season/episode from `SxxEyy`), Xtream/Jellyfin/Plex keep their own series/episode model. Season selector, episode list, resume, watched state, versions and auto-next are unchanged.
+- **Complete catalogs:** providers are already fetched to their real end (Xtream VOD/series lists are single complete responses; Jellyfin and Plex page in 500-item pages until the server's total). The UI holds item references only and virtualizes every row and grid; artwork is fetched only for bound cards, debounced and downsampled into a bounded LRU cache.
+
+## 30.5 Verification still owed (do not mark done without it)
+
+Physical Fire TV D-pad pass on BR/US public lists (Live shelves, no EPG, playback/BACK focus, Multiview max 2), a real Xtream/M3U VOD source for Movies/Series, long-list scroll/memory measurement, and screenshots kept outside Git.

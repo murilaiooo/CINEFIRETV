@@ -23,7 +23,7 @@
       android:layout_width="match_parent"
       android:layout_height="0dp"
       android:layout_weight="1"
-      android:clipChildren="false"
+      android:clipChildren="true"
       android:clipToPadding="false"
       android:orientation="horizontal">
 
@@ -34,7 +34,7 @@
         android:layout_height="match_parent"
         android:layout_marginBottom="@dimen/settings_gap"
         android:background="@drawable/bg_category_panel"
-        android:clipChildren="false"
+        android:clipChildren="true"
         android:clipToPadding="false"
         android:orientation="vertical">
 
@@ -220,6 +220,7 @@
         android:fillViewport="true">
 
         <FrameLayout
+            android:id="@+id/settingsPaneContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
@@ -2116,7 +2117,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/settings_gap_s"
                     android:layout_marginBottom="@dimen/settings_gap_l"
-                    android:text="@string/debrid_pane_caption"
+                    android:text="@string/debrid_unavailable_caption"
                     style="@style/TextAppearance.Lumora.SettingsSubtitle" />
 
                 <TextView

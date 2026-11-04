@@ -73,6 +73,8 @@ internal class StreamResolver(
      * resolved url and headers; nothing is started, so no watchdog is armed.
      */
     private val onResolved: ((Channel) -> Unit)?,
+    /** Search and show the available direct providers without starting playback. */
+    private val chooseSource: Boolean = false,
     /**
      * When set, no search runs at all: the queue holds this one source and it is opened directly.
      * That is what the Versions picker's site entries use (see [playFoundSource]) - the user
@@ -88,7 +90,7 @@ internal class StreamResolver(
      * the only sane default when the caller does not know.
      */
     fun start() {
-        val plugin = if (onlySource == null) activity.enabledStreamSearchPlugin(item) else null
+        val plugin = if (onlySource == null) activity.enabledStreamSearchPlugin(item)?.takeUnless { it.resolvesNatively } else null
         val siteProviders = if (onlySource == null) ScraperSiteStore.activeProviders(activity) else emptyList()
         // Stremio addons are the third kind of source, and there can be several enabled at once
         // - one per indexer is the normal setup - so they get a list where the other two get a
@@ -140,6 +142,7 @@ internal class StreamResolver(
         var watching: androidx.media3.common.Player.Listener? = null
         var trying = false
         var searchesDone = 0
+        var pickerShown = false
         var attempts = 0
         var playbackStarted = false
         // A manual pick has nothing to search, so nothing to wait for either - the single queued
@@ -178,10 +181,8 @@ internal class StreamResolver(
                 }
             }
             .create()
-        // No "pick a source" button. An embed host or release name is not a decision anyone can make
-        // usefully - the names are interchangeable and nothing on screen predicts which will work -
-        // so the dialog only ever reports progress while the ranked queue is walked. Cancel is the
-        // one control, and it stops the search.
+        // Automatic Play walks the ranked queue and reports progress. Search Sources waits for
+        // all enabled providers and then offers their direct-stream choices without auto-playing.
 
         /**
          * This attempt is producing something. The search can stop and the queue can be let go.
@@ -426,7 +427,36 @@ internal class StreamResolver(
 
         advance = ::tryNext
 
+        fun maybeShowSourcePicker() {
+            if (!chooseSource || pickerShown || searchesDone < expectedSearches) return
+            pickerShown = true
+            val choices = directSourceChoices(found, lastGood, preferDub)
+            if (choices.isEmpty()) {
+                status.text = activity.getString(R.string.scraper_no_sources)
+                return
+            }
+            // Preserve all found sources for the in-player Versions menu after a manual pick.
+            activity.lastFindSources = found.toList()
+            activity.lastFindSourcesFor = item.id + epTag
+            activity.lastFindItem = item
+            activity.lastFindSeason = season
+            activity.lastFindEpisode = episode
+            dialog.dismiss()
+            val labels = choices.map { source ->
+                listOf(source.title, source.detail).filter { it.isNotBlank() }.joinToString("  ·  ")
+            }.toTypedArray()
+            AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
+                .setItems(labels) { _, which ->
+                    activity.playFoundSource(item, choices[which], season, episode)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
         fun onFound(source: FoundSource) {
+            // Direct streaming only; a configured addon must never start a torrent implicitly.
+            if (source.isTorrent) return
             activity.runOnUiThread {
                 found += source
                 // Publish even after playback started: the Versions picker lists what the search
@@ -437,7 +467,7 @@ internal class StreamResolver(
                 status.text = activity.resources.getQuantityString(
                     R.plurals.scraper_sources_found, found.size, found.size
                 )
-                tryNext()
+                if (!chooseSource) tryNext()
             }
         }
 
@@ -477,7 +507,7 @@ internal class StreamResolver(
                         // Swallowed exactly as the old runCatching did; the queue is advanced by
                         // tryNext() below regardless of a single search's failure.
                     }
-                    activity.runOnUiThread { searchesDone++; tryNext() }
+                    activity.runOnUiThread { searchesDone++; if (chooseSource) maybeShowSourcePicker() else tryNext() }
                 }
             }
             if (siteProviders.isNotEmpty()) {
@@ -512,7 +542,7 @@ internal class StreamResolver(
                         // Swallowed exactly as the old runCatching did; the queue is advanced by
                         // tryNext() below regardless of a single search's failure.
                     }
-                    activity.runOnUiThread { searchesDone++; tryNext() }
+                    activity.runOnUiThread { searchesDone++; if (chooseSource) maybeShowSourcePicker() else tryNext() }
                 }
             }
             if (stremioAddons.isNotEmpty()) {
@@ -551,7 +581,7 @@ internal class StreamResolver(
                         // Swallowed exactly as the old runCatching did; the queue is advanced by
                         // tryNext() below regardless of a single search's failure.
                     }
-                    activity.runOnUiThread { searchesDone++; tryNext() }
+                    activity.runOnUiThread { searchesDone++; if (chooseSource) maybeShowSourcePicker() else tryNext() }
                 }
             }
         }
@@ -670,12 +700,22 @@ internal val FoundSource.isTorrent: Boolean
  *
  * Empty when what's playing did not come from a find, or came from one run for something else.
  */
+internal fun directSourceChoices(
+    sources: List<FoundSource>, lastGood: String?, preferDub: Boolean
+): List<FoundSource> {
+    val seen = mutableSetOf<String>()
+    return sources.asSequence()
+        .filterNot { it.isTorrent }
+        .sortedWith(ranking(lastGood, preferDub))
+        .filter { seen.add(it.familyKey()) }
+        .toList()
+}
+
 internal fun MainActivity.findSourceChoices(playing: Channel): List<FoundSource> {
     if (lastFindSourcesFor != playing.id || lastFindSources.isEmpty()) return emptyList()
-    val seen = mutableSetOf<String>()
-    return rankedFindSources()
-        .filter { !it.isTorrent }
-        .filter { seen.add(it.familyKey()) }
+    val prefs = getSharedPreferences(FIND_STREAM_PREFS, Context.MODE_PRIVATE)
+    return directSourceChoices(lastFindSources, prefs.getString(KEY_LAST_GOOD, null),
+        this.prefs.getBoolean(PREF_PREFER_DUB_AUDIO, false))
 }
 
 /**

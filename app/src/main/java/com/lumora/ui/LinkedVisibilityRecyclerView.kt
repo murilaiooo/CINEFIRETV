@@ -2,6 +2,7 @@
 package com.lumora.ui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.util.AttributeSet
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
@@ -28,6 +29,33 @@ class LinkedVisibilityRecyclerView @JvmOverloads constructor(
         }
 
     var onVisibilityChanged: ((Int) -> Unit)? = null
+
+    /**
+     * Clip drawing at this list's own top edge while still letting focused cards scale past
+     * the sides and bottom. The lists keep clipChildren=false so a scaled card can overlap its
+     * neighbours, but without this a scrolled row (its title, its cards) painted straight
+     * over the spotlight band above the list - the band's buttons and a shelf heading
+     * ended up drawn on top of each other.
+     */
+    var clipTopEdge: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    override fun draw(canvas: Canvas) {
+        if (!clipTopEdge) {
+            super.draw(canvas)
+            return
+        }
+        val save = canvas.save()
+        val reach = maxOf(width, height)
+        canvas.clipRect(-reach, 0, width + reach, height + reach)
+        super.draw(canvas)
+        canvas.restoreToCount(save)
+    }
 
     override fun setVisibility(visibility: Int) {
         super.setVisibility(visibility)

@@ -1,0 +1,63 @@
+# CINEFIRETV: Android TV Visual Audit and Progress
+
+**Audit session:** 2026-11-04 (emulator only)
+**Branch:** `codex/cinefiretv-design-20261104`
+**Device:** Android TV 9/API 28, 1920 × 1080 at 320 dpi, ADB `emulator-5554`. The physical Fire TV is a separate ADB target and was not touched.
+**Installation:** In-place release upgrade, `com.lumora` retained, signed with the installed certificate; version `5.8-cinefire.1` / code `5812`.
+
+## Data and evidence
+
+The emulator retained its imported providers and catalog after the in-place installation. Live TV still showed the populated Sports (785) and News (186) shelves. Movies and Series contained titles. Private PNG captures and the original installed APK reside at `I:\codex\cinefiretv-audit-private\2026-11-04\` outside Git. They may contain user's provider details and must not be committed.
+
+## Screen inventory and applied fixes
+
+| Screen / state | Original evidence | Finding and change | Updated evidence / status |
+| --- | --- | --- | --- |
+| Home | `home_original.png` | P1: clipped empty-state copy and oversized hero title. Shortened PT/EN copy, two-line TV hero, adjusted width and typography. | `home_after.png`, populated recent-watch state verified; empty-state after image not available without clearing data |
+| Live TV | `live_original.png` | P2: accent and badges too saturated. Adopted restrained slate/navy surfaces, periwinkle focus and independent live-red status. | `live_after.png`; imported channels remained visible |
+| Movies | `movies_original.png` | P1: reserved spotlight blank on tab entry; first shelf pushed down. Prime first available film and reduce reserved height. | `movies_after.png`; film headline, metadata and shelf visible |
+| Series | `series_original.png` | P1: blank spotlight and one-line clipping. Prime first series and allow two-line headings. | `series_after.png`; two-line title and populated shelves verified |
+| Player / controls | `player_original.png`, `player_controls_original.png` | Initial source stayed black/loading; later tested an imported News source and observed decoded frames after ~12 seconds. Shared palette and Back behavior reviewed; subtitle behavior remains unverified. | `live_player_probe.png`, `live_controls_usable.png`, `live_back_from_player.png` |
+| Sports | `sports_original.png` | P1: raw API-Sports JSON, including account failure message, displayed on TV. Replace JSON/overlong account errors with localized concise recovery guidance. | `sports_after.png` and `sports_final.png`; patch compiled and installed, account-error state not reproduced |
+| Discover | `nav_after_back.png` | Common navigation and component palette reviewed. | New capture not conclusive, follow-up required |
+| Search | `search_original.png`, `search_before_back_resume.png` | Hybrid AVD incorrectly advertised touchscreen input alongside TV/Leanback. The system IME covered the TV screen. Prefer the native on-screen D-pad keyboard on TV, restore its initial focus even after pointer input, and keep Back predictable. | `search_focus_final.png` shows focused G, `search_typed_final.png` shows G entered by remote OK; `search_back_final.png` returns to Live TV in one Back. System IME remains hidden. |
+| Settings: Providers | `home_before.png` (legacy misnomer) | Long provider URLs truncated inside cards; selections/focus and red destructive buttons remain differentiated. | `settings_verified.png`; imported provider list still present |
+| Film details | `detail_original.png` was not valid | P1: text contrast weak over bright hero art. Added detail-only stronger scrim, leaving poster artwork exposed. Playback/search buttons remained separate. | `detail_verified.png` before, `detail_final2.png` after; increased contrast visually verified |
+| Back from film details | n/a | Navigation correctness check. | `back_verified.png`: returned to Movies shelf |
+
+## Branding and design system
+
+Three directions considered: Midnight Sapphire, Graphite/Bronze and Blackberry/Coral. **Midnight Sapphire** selected: canvas `#080D18`, raised surfaces `#161E2E`, accent `#98AFFF`, focus `#D4E0FF`, live `#F06472`. Design rationale and component rules live in `DESIGN.md`.
+
+Original C/play vector logo, adaptive icon foreground/background, raster icons for five densities, Leanback banners, splash drawable, app name and localized visible strings updated. Existing Android `applicationId`, namespaces, backup format and installed signing certificate preserved. Source history and upstream attribution retained.
+
+## Build and regression results
+
+- Debug APK built successfully with offline Gradle.
+- Final release APK built and installed in place successfully, including Sports/detail changes (matching original certificate SHA-256; original APK saved privately). Version 5812 verified on emulator; no user-data reset.
+- `testDebugUnitTest`: **434 tests, 14 failures** after the last visual fix. All failures were in QuickJS/JS plugin native-loader test classes (`UnsatisfiedLinkError` / dependent `NoClassDefFoundError`). No UI assertions failed in this run. This is a test-environment blocker, not evidence that the native plugin runtime works.
+- Film detail navigation and Back exercised; broad D-pad focus traversal, subtitles, loading/error state matrix and hardware performance have **not** yet passed full regression.
+
+## Resumed quality batch: Settings, sports failures, and verified playback
+
+The following additional screens were inspected at 1920 × 1080 with the imported emulator profile: General, Playback, Filters, Privacy, Backup/Restore, EPG sources, Sports settings, Plugins and its installed-plugin list, Trakt, Debrid, Simkl, Diagnostics, Streaming Sites, and About. Private baselines include `settings_general.png`, `settings_playback.png`, `settings_filters.png`, `settings_privacy.png`, `settings_backup.png`, `settings_epg.png`, `settings_sports.png`, `settings_plugins.png`, `panel_trakt.png`, `panel_debrid.png`, `panel_simkl.png`, `panel_diagnostics.png`, `panel_streaming.png`, `settings_about.png`, and `playback_settings_dialog.png`. The last two are additional captures from the resumed session. The Settings sidebar is vertically scrollable and visibly selects the current category; provider rows retain their individual controls. The backup panel was only viewed, not invoked. No imported provider or plugin was edited.
+
+**Accessibility and responsive checks:** Emulator font scale was temporarily set to 1.3x, capturing `settings_font130.png` (the Live TV page was foregrounded); the top navigation compacted Movies/Series labels into recognisable icons without cutting the tabs. A later direct Sports capture at 1.3x (`sports_actual_font130.png`) exposed clipped end times on two of four cards, despite the earlier short-label fix. A first follow-up screenshot (`sports_font130_after_nextday.png`) proved the clipping remained. The dumped accessibility tree showed complete same-day values `até 06:39` and `até 06:00`; the actual cause was the wider text glyphs in a width-constrained four-column pill. The compact visible label has therefore been further shortened to a directional arrow plus the clock (`→ 06:39`), while Android accessibility speaks the complete weekday and end time. Next-day listings additionally have a separate concise `+1d` format with red/green tests. The final after-image `sports_font130_arrow_final.png` verifies all four visible clocks fully rendered (`04:28`, `06:39`, `06:00`, `11:00`) with no time-pill truncation; font scale was restored to 1.0. Font scale was returned to 1.0 after each probe. D-pad hierarchy traces `sports_dpad_pass_1.xml` through `sports_dpad_pass_7.xml` and `sports_dpad_right.xml` confirm focus entering the Sports top tab, the sport filter chips, the first clickable guide card (`[53,687][507,1032]`) and its right neighbor (`[533,687][987,1032]`). This establishes one keyboard-only path across the Sports board, not the full card-to-player accessibility matrix.
+
+**Sports guide card refinement (P1):** Four-column TV cards had cropped end times (`sports_after.png` showed `termina às 0…`). The compact cards now use a directional arrow and end clock (`→ 04:28`) while full-width rows retain their descriptive localized phrase. The full spoken end date remains available to accessibility services. Red/green targeted tests `SportsUntilLabelTest` passed. The visible before/after is `sports_actual_font130.png` versus `sports_font130_arrow_final.png` (1.3x), plus `sports_after_notices_reorder.png` (content-priority fix). All four currently visible American-football guide cards show complete end clocks even with larger text.
+
+**Sports failure-state hardening (P1):** On a live API rejection, several full-width account-error notices occupied the initial viewport before six playable EPG listings (`sports_compact_label_after.png`). The list now prioritizes playable fixtures and channel-guide cards, places optional-feed issues after them, excludes unrelated sport issues when a sport filter is selected, deduplicates repeated provider/sport notices and summarizes multiple issues in one localized notice. A reviewed follow-up preserves partial-coverage warnings when a provider returned some dates before its daily quota was exhausted; partial results are not mislabeled as a complete outage. The `SportsFeedIssueFilterTest` suite passed; `sports_after_notices_reorder.png` verifies the unobstructed first viewport. Provider-request failure counts can vary between captures; this is not proof that the external service recovered.
+
+**Real playback check:** Selected the populated News channel **AgroMais** from Live TV. At approximately 12 seconds, actual decoded video was visible in `live_player_probe.png`; another frame was captured in `live_controls_usable.png`. Android Back returned to the same Live TV shelves (`live_back_from_player.png`), preserving Sports (785) and News (186). No claim is made about every IPTV source, long-session rebuffering, subtitle auto-discovery, or TV hardware performance. The initial black/spinner capture was not sufficient to prove a general player defect.
+
+**Performance limitation:** A single `dumpsys gfxinfo` reading on the software emulator reported 141 rendered frames, 139 janky (98.58%), with a 90th-percentile frame duration of 61 ms. This poor result is recorded rather than dismissed, but emulator graphics and cold-load work can heavily distort physical-TV performance. Obtain a warmed, reset frame-stat sample before interpreting the player or rendering implementation as the cause. The physical Fire TV was never used for testing.
+
+## Open items: not approved as finished
+
+1. Reproduce the final grouped/partial Sports notice under a controlled provider failure. The source-priority fix and per-sport filtering were unit-tested, and the playable-list-first result was visually verified, but dynamic provider outcomes varied between captures.
+2. Establish a working native QuickJS library path and rerun 14 failing tests.
+3. Live TV successfully decoded one authorized sample; test a longer session, source-specific failures, Portuguese subtitle discovery/activation and dubbed-audio exceptions using controlled titles.
+4. Inspect unvisited provider editors, add-on detail dialogs, backup file pickers, Multiview, empty/disabled/error states and responsive layouts at additional font sizes. The main Settings and plugin panes were inspected without editing credentials.
+5. Run device-level frame timing, memory and D-pad focus traversal on the physical class of Fire TV hardware **only when separately authorized**. This audit modified the emulator only.
+
+Do not present this work as a completed full-screen redesign. Preserve private data, use explicit `adb -s emulator-5554`, keep screenshots outside Git, and maintain accurate verification evidence.

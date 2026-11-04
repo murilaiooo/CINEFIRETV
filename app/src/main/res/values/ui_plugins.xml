@@ -3,7 +3,7 @@
 <resources>
     <!-- Plugins pane & stream search (MainActivityPlugins) -->
     <string name="plug_public_streaming_content_title">Public Streaming Content</string>
-    <string name="plug_public_streaming_content_message">These plugins search public torrent and streaming sites for content. Lumora does not host, control, or verify anything they find - what they return is entirely outside this app\'s control.\n\nFor educational and personal use only. You are responsible for complying with the laws that apply to you.</string>
+    <string name="plug_public_streaming_content_message">These plugins search public torrent and streaming sites for content. CINEFIRETV does not host, control, or verify anything they find - what they return is entirely outside this app\'s control.\n\nFor educational and personal use only. You are responsible for complying with the laws that apply to you.</string>
     <string name="plug_i_agree">I Agree</string>
     <string name="plug_no_trailer_found">No trailer found.</string>
     <string name="plug_could_not_resolve_stream">Could not resolve stream</string>
@@ -17,10 +17,10 @@
     <string name="plug_added_label">Added %1$s</string>
     <string name="plug_added_label_enable">Added %1$s - enable it to use it</string>
     <string name="plug_add_plugin_script_from_url">Add plugin script from URL</string>
-    <string name="plug_enter_plugin_script_message">Enter the link to a Lumora plugin script (.js).</string>
+    <string name="plug_enter_plugin_script_message">Enter the link to a CINEFIRETV plugin script (.js).</string>
     <string name="plug_added">Added</string>
     <string name="plug_add_candidate_title">Add %1$s?</string>
-    <string name="plug_add_candidate_message">%1$s found this %2$s provider:\n\n%3$s\n\nAdding it saves those details as a provider in Lumora.</string>
+    <string name="plug_add_candidate_message">%1$s found this %2$s provider:\n\n%3$s\n\nAdding it saves those details as a provider in CINEFIRETV.</string>
     <!-- Launch-time removal of a provider the Reddit scanner proposed that stopped answering
          (see MainActivity.checkRedditDiscoveredProviders). -->
     <string name="plug_reddit_provider_removed">Removed non-working provider(s) found by the Reddit scanner: %1$s</string>
@@ -139,11 +139,11 @@
 
     <!-- Update & backup toasts (MainActivity) -->
     <string name="plug_update_available">Update available</string>
-    <string name="plug_update_available_message">Lumora v%1$s is available.\nCurrent: v%2$s\n\n%3$s</string>
-    <string name="plug_update_required_message">This app is out of date and requires updating. Lumora v%1$s is available (you have v%2$s).</string>
+    <string name="plug_update_available_message">CINEFIRETV v%1$s is available.\nCurrent: v%2$s\n\n%3$s</string>
+    <string name="plug_update_required_message">This app is out of date and requires updating. CINEFIRETV v%1$s is available (you have v%2$s).</string>
     <string name="plug_force_update_title">Update required</string>
-    <string name="plug_force_update_message">Lumora v%1$s is %3$d versions behind the latest release (v%2$s). The app can\'t be used until it\'s updated - tap Update now to install it.</string>
-    <string name="plug_force_update_unrecognised_message">This build (v%1$s) isn\'t a published Lumora release. Install the official release (v%2$s) to keep using the app.</string>
+    <string name="plug_force_update_message">CINEFIRETV v%1$s is %3$d versions behind the latest release (v%2$s). The app can\'t be used until it\'s updated - tap Update now to install it.</string>
+    <string name="plug_force_update_unrecognised_message">This build (v%1$s) isn\'t a published CINEFIRETV release. Install the official release (v%2$s) to keep using the app.</string>
     <string name="plug_update_now">Update now</string>
     <string name="plug_update_dismiss">Dismiss</string>
     <string name="plug_later">Later</string>

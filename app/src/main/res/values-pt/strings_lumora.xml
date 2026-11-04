@@ -3,8 +3,46 @@
 <resources>
     <string name="refresh">Atualizar</string>
     <string name="spotlight_episode">T%1$d · E%2$d</string>
-    <string name="home_empty_title">Sua tela inicial está pronta</string>
-    <string name="home_empty_body">O que você assistir, favoritar ou começar vai aparecer aqui. Abra TV ao vivo, Filmes ou Séries no menu à esquerda para começar.</string>
+    <string name="home_empty_title">Sua próxima sessão começa aqui</string>
+    <string name="home_empty_body">Assista ou favorite um título para vê-lo aqui. Explore TV ao vivo, Filmes ou Séries.</string>
+    <string name="hero_resume">Continuar</string>
+    <string name="hero_details">Detalhes</string>
+    <string name="hero_my_list_add">+ Minha lista</string>
+    <string name="hero_my_list_saved">✓ Minha lista</string>
+    <string name="search_prompt">O que você quer assistir?</string>
+    <string name="search_landing_hint">Comece a digitar para buscar seus canais, filmes e séries.</string>
+    <string name="subs_appearance">Aparência da legenda</string>
+    <string name="subs_appearance_entry">Aparência da legenda\u2026</string>
+    <string name="subs_appearance_reset">Restaurar aparência</string>
+    <string name="subs_text_color">Cor do texto</string>
+    <string name="subs_color_yellow">Amarelo</string>
+    <string name="subs_color_white">Branco</string>
+    <string name="subs_color_cyan">Ciano</string>
+    <string name="subs_color_green">Verde</string>
+    <string name="subs_edge">Borda</string>
+    <string name="subs_edge_outline">Contorno preto</string>
+    <string name="subs_edge_shadow">Sombra</string>
+    <string name="subs_edge_none">Nenhuma</string>
+    <string name="subs_background">Fundo</string>
+    <string name="subs_background_off">Desligado</string>
+    <string name="subs_background_dim">Semitransparente</string>
+    <string name="subs_background_black">Preto</string>
+    <string name="subs_position">Posição</string>
+    <string name="subs_position_bottom">Embaixo</string>
+    <string name="subs_position_raised">Um pouco acima</string>
+    <string name="subs_position_high">Mais alto</string>
+    <string name="subs_font">Fonte</string>
+    <string name="subs_font_sans">Sem serifa</string>
+    <string name="subs_font_serif">Com serifa</string>
+    <string name="subs_font_mono">Monoespaçada</string>
+    <!-- Full-width browse shelves (issues #16-#18). -->
+    <string name="shelf_all_channels">Todos os canais</string>
+    <string name="shelf_all_films">Todos os filmes</string>
+    <string name="shelf_all_series">Todas as séries</string>
+    <string name="live_choose_source">Fontes (%1$d)</string>
+    <string name="browse_empty_live">Ainda não há canais ao vivo nas fontes ativadas.</string>
+    <string name="browse_empty_movies">Nenhum filme sob demanda nas fontes ativadas. Canais que exibem filmes ficam em TV ao Vivo.</string>
+    <string name="browse_empty_series">Nenhuma série sob demanda nas fontes ativadas. Canais que exibem séries ficam em TV ao Vivo.</string>
 </resources>
 
 

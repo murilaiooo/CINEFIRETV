@@ -115,8 +115,8 @@ class StremioAddonManager(
     /**
      * The store: Stremio's two keyless catalogues - the official starter set and the
      * community list Stremio's own addon browser reads - flattened into installable
-     * entries. Only addons that publish streams are offered, matching [installFromUrl]'s
-     * gate; a row that could never install is worse than no row.
+     * entries. Only addons that publish streams or browsable catalogs are offered,
+     * matching [installFromUrl]'s gate.
      *
      * Null when neither catalogue could be fetched at all - the caller shows an error rather
      * than the same empty state as a catalogue that genuinely offered nothing. A successful
@@ -168,7 +168,11 @@ class StremioAddonManager(
                 (r.isJsonPrimitive && r.asJsonPrimitive.isString && r.asString == StremioProtocol.RESOURCE_STREAM) ||
                     (r.isJsonObject && r.asJsonObject.stringField("name") == StremioProtocol.RESOURCE_STREAM)
             } ?: false
-            if (!streams) return@runCatching null
+            val catalogs = resources?.any { r ->
+                (r.isJsonPrimitive && r.asString == StremioProtocol.RESOURCE_CATALOG) ||
+                    (r.isJsonObject && r.asJsonObject.stringField("name") == StremioProtocol.RESOURCE_CATALOG)
+            } ?: false
+            if (!streams && !catalogs) return@runCatching null
             StoreAddon(
                 id = id,
                 name = manifest.stringField("name") ?: id,
@@ -205,10 +209,9 @@ class StremioAddonManager(
             ?: return@withContext InstallResult.Rejected(context.getString(R.string.plug_stremio_couldnt_fetch))
         val addon = StremioProtocol.parseManifest(body, manifestUrl)
             ?: return@withContext InstallResult.Rejected(context.getString(R.string.plug_stremio_invalid_manifest))
-        // An addon Lumora can't use is not worth installing: catalog/meta-only addons are a
-        // different feature, and silently listing a plugin that can never do anything is worse
-        // than saying so now.
-        if (!addon.supportsStreams) {
+        // A meta-only addon has no browsing or playback route. Catalog-only addons are
+        // usable in Movies/Series even if they provide no streams.
+        if (!addon.supportsStreams && StremioProtocol.RESOURCE_CATALOG !in addon.resources) {
             return@withContext InstallResult.Rejected(context.getString(R.string.plug_stremio_no_streams, addon.name))
         }
 

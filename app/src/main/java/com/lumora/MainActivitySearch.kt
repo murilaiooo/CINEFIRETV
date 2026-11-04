@@ -22,12 +22,16 @@ import kotlinx.coroutines.*
 //
 // Extracted from MainActivity.kt; see that file's header.
 
-/** Whether this device is a phone or tablet: a touchscreen means the device carries a soft
- *  keyboard of its own, so the search overlays leave the field to the platform IME instead
- *  of the app's on-screen keyboard. TVs and sticks have no touchscreen and keep the app's
- *  keyboard - there the platform IME opens full-screen over the app and hides the results. */
-internal fun MainActivity.isTouchDevice(): Boolean =
-    packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+/** Prefer D-pad search on any Leanback/television device, even if an emulator or hybrid TV
+ *  also advertises touchscreen. Only ordinary phones/tablets use the platform IME. */
+internal fun MainActivity.isTouchDevice(): Boolean {
+    val pm = packageManager
+    return TvInputMode.shouldUseSystemIme(
+        hasTouchscreen = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN),
+        hasLeanback = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK),
+        isTelevision = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEVISION)
+    )
+}
 
 internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // Re-entry guard: a second press while the overlay is up would stack a second
@@ -53,6 +57,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     val recentsBlock = searchView.findViewById<View>(R.id.searchRecentsBlock)
     val recentsRow = searchView.findViewById<LinearLayout>(R.id.searchRecentsRow)
     val filtersRow = searchView.findViewById<View>(R.id.searchFiltersRow)
+    // Landing question over the field (TV/landscape layout only - the portrait layout has none).
+    val prompt: View? = searchView.findViewById(R.id.searchPrompt)
 
     val keyboard = searchView.findViewById<com.lumora.ui.OnScreenKeyboard>(R.id.searchKeyboard)
     applyPanelWidth(searchView.findViewById(R.id.searchPanel), R.dimen.search_panel_width)
@@ -298,8 +304,9 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
             if (query.length < 2) {
                 // Invalidate any in-flight async search so it can't publish for the old query.
                 searchRunId++
-                statusText.text = getString(R.string.type_to_search)
+                statusText.text = getString(if (prompt != null) R.string.search_landing_hint else R.string.type_to_search)
                 statusText.visibility = View.VISIBLE
+                prompt?.visibility = View.VISIBLE
                 resultsList.visibility = View.GONE
                 filtersRow.visibility = View.GONE
                 updateSearchFocusTargets(filtersVisible = false)
@@ -309,6 +316,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 return
             }
             filtersRow.visibility = View.VISIBLE
+            // Results take the space the landing question held.
+            prompt?.visibility = View.GONE
             updateSearchFocusTargets(filtersVisible = true)
             // Recents are the idle-state surface - once results take over, get them off
             // the panel (on portrait they'd squeeze the grid with the filters and keyboard).

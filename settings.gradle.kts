@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Lumora"
+rootProject.name = "CINEFIRETV"
 include(":app")

@@ -59,5 +59,8 @@
     <dimen name="vod_spotlight_height">0dp</dimen>
     <dimen name="vod_spotlight_art_inset">0dp</dimen>
     <dimen name="vod_spotlight_title_text">18sp</dimen>
+    <!-- Home live-logo safe region, fully below the floating navigation. -->
+    <dimen name="home_hero_contained_art_height">110dp</dimen>
+    <dimen name="home_hero_contained_art_bottom_margin">10dp</dimen>
 </resources>
 

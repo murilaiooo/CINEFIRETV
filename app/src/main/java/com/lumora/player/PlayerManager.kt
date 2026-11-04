@@ -349,6 +349,8 @@ class PlayerManager(
         headers: Map<String, String>? = null,
         audio: String? = null,
         preferAudioLanguage: Boolean = false,
+        /** VOD captions stay automatic even when a viewer manually chooses an audio track. */
+        autoPortugueseSubtitles: Boolean = preferAudioLanguage,
         /**
          * Set for hosts that sign the playlist URL with a token their segment URLs omit - the
          * query string is then re-applied to every otherwise-unqueried request. See
@@ -401,6 +403,7 @@ class PlayerManager(
                 headers = headers,
                 audio = audio,
                 preferAudioLanguage = preferAudioLanguage,
+                autoPortugueseSubtitles = autoPortugueseSubtitles,
                 maintainTokenQuery = maintainTokenQuery,
                 mimeType = mimeType,
                 dataSourceOverride = dataSourceOverride,
@@ -444,10 +447,9 @@ class PlayerManager(
                     .build()
             )
 
-        // Sidecar subtitles are opt-in: subs are OFF by default, and only the DEFAULT-flagged
-        // track is stamped SELECTION_FLAG_DEFAULT when the user has turned them on. Media3
-        // leaves non-default text tracks unselected, so off means nothing auto-selects.
-        val subtitlesEnabled = context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+        // VOD automatically prefers Portuguese captions; Live TV keeps its explicit toggle.
+        // Only Portuguese default tracks are preselected for VOD.
+        val subtitlesEnabled = autoPortugueseSubtitles || context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
             .getBoolean("subtitles_enabled", false)
         if (effectiveSubtitles.isNotEmpty()) {
             mediaItemBuilder.setSubtitleConfigurations(
@@ -469,7 +471,8 @@ class PlayerManager(
                         .setSelectionFlags(
                             when {
                                 subtitle.isForced -> C.SELECTION_FLAG_FORCED
-                                subtitlesEnabled && subtitle.isDefault -> C.SELECTION_FLAG_DEFAULT
+                                subtitlesEnabled && subtitle.isDefault &&
+                                    (!autoPortugueseSubtitles || PortugueseSubtitleLanguage.rank(subtitle.language, subtitle.label) < Int.MAX_VALUE) -> C.SELECTION_FLAG_DEFAULT
                                 else -> 0
                             }
                         )
@@ -501,7 +504,7 @@ class PlayerManager(
             // when the provider supplies no external SubtitleConfiguration at all.
             .apply {
                 if (subtitlesEnabled) {
-                    setPreferredTextLanguages(*preferredSubtitleLanguages().toTypedArray())
+                    setPreferredTextLanguages(*preferredSubtitleLanguages(autoPortugueseSubtitles).toTypedArray())
                     setSelectUndeterminedTextLanguage(false)
                 } else {
                     setPreferredTextLanguages()
@@ -593,12 +596,12 @@ class PlayerManager(
             // The user's chosen language wins; the sidecar's own tag is the fallback for a
             // source that only ships one subtitle track and doesn't tag it usefully.
             val preferred = effectiveSubtitles.firstOrNull {
-                com.lumora.player.PortugueseSubtitleLanguage.rank(it.language, it.label) < Int.MAX_VALUE
-            } ?: effectiveSubtitles.firstOrNull { it.isDefault } ?: effectiveSubtitles.first()
-            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                PortugueseSubtitleLanguage.rank(it.language, it.label) < Int.MAX_VALUE
+            } ?: if (autoPortugueseSubtitles) null else effectiveSubtitles.firstOrNull { it.isDefault } ?: effectiveSubtitles.first()
+            if (preferred != null) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                .setPreferredTextLanguages(*(preferredSubtitleLanguages() +
+                .setPreferredTextLanguages(*(preferredSubtitleLanguages(autoPortugueseSubtitles) +
                     listOfNotNull(preferred.language)).distinct().toTypedArray())
                 .setSelectUndeterminedTextLanguage(
                     effectiveSubtitles.any { it.language.isNullOrBlank() }
@@ -616,7 +619,7 @@ class PlayerManager(
         // Choose this after tracks arrive; never let a stale listener affect the next title.
         oneShotPortugueseSubtitleListener?.let { player.removeListener(it) }
         oneShotPortugueseSubtitleListener = null
-        if (subtitlesEnabled && preferredSubtitleLanguage().startsWith("pt", true)) {
+        if (autoPortugueseSubtitles || (subtitlesEnabled && preferredSubtitleLanguage().startsWith("pt", true))) {
             attachPortugueseSubtitlePreference()
         }
         if (audio != null) {
@@ -730,9 +733,9 @@ class PlayerManager(
         context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
             .getString("audio_language", "en") ?: "en"
 
-    private fun preferredSubtitleLanguages(): List<String> {
+    private fun preferredSubtitleLanguages(autoPortuguese: Boolean = false): List<String> {
         val desired = preferredSubtitleLanguage()
-        if (desired.startsWith("pt", ignoreCase = true) || desired == "por") {
+        if (autoPortuguese || desired.startsWith("pt", ignoreCase = true) || desired == "por") {
             return listOf("pt-BR", "pt", "por", "pob", "pb", "pt-PT")
         }
         val iso3 = runCatching { java.util.Locale(desired).isO3Language }.getOrNull()

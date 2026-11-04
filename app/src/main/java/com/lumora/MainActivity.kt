@@ -102,6 +102,13 @@ internal const val PREF_SKIP_SEGMENTS = "skip_segments_enabled"
 internal const val PREF_SKIP_AUTO = "skip_segments_auto"
 /** Subtitle text size for the player: 0 small, 1 medium (default), 2 large. */
 internal const val PREF_SUBTITLE_SIZE = "subtitle_text_size"
+// Subtitle appearance (V2, spec 19): indexes into the option tables in MainActivitySubs.kt.
+// Absent = the classic default (yellow, black outline, no background, bottom, sans).
+internal const val PREF_SUBTITLE_COLOR = "subtitle_text_color"
+internal const val PREF_SUBTITLE_EDGE = "subtitle_edge_type"
+internal const val PREF_SUBTITLE_BACKGROUND = "subtitle_background"
+internal const val PREF_SUBTITLE_POSITION = "subtitle_position"
+internal const val PREF_SUBTITLE_FONT = "subtitle_font"
 /** Optional API keys for the name-keyed subtitle providers (see SubtitleSearch). Empty/absent
  *  means that provider is simply not asked; OpenSubtitles needs no key at all. */
 internal const val PREF_SUBDL_KEY = "subtitle_subdl_key"
@@ -231,6 +238,13 @@ internal const val START_SCREEN_FILMS = "films"
 // this is CATALOG_TTL_MS old (a provider change force-refreshes regardless).
 internal const val PREF_CATALOG_REFRESHED_AT = "catalog_refreshed_at"
 internal const val CATALOG_TTL_MS = 24 * 60 * 60 * 1000L
+// Which media-type classifier wrote the cached catalog. The cache stores each item's
+// LIVE/MOVIE/SERIES verdict, so a stricter classifier (v2: issue #15, linear channels never
+// VOD; v3: a guide identity outranks category words, HTTP-FLV is live) would otherwise keep
+// serving the old verdicts until the 24h TTL ran out. A lower stored value makes the cache
+// stale once; the data itself is refetched, never wiped.
+internal const val PREF_CATALOG_CLASSIFIER = "catalog_classifier_version"
+internal const val CATALOG_CLASSIFIER_VERSION = 3
 /** How long the projected-display driving warning stays up before accepting itself. The
  *  warning must never be a dead end on a head unit whose only input this dialog cannot see,
  *  and the app behind it is unreachable until the warning is gone. */
@@ -674,6 +688,16 @@ class MainActivity : AppCompatActivity() {
      *  discovered at startup (the Find Stream gate reads the cache) and refreshed whenever
      *  Settings > Plugins is opened. */
     internal val stremioAddonManager by lazy { com.lumora.plugin.stremio.StremioAddonManager(this) }
+    internal val stremioCatalogClient by lazy {
+        com.lumora.plugin.stremio.StremioCatalogClient(this, BaseApplication.instance.okHttpClient)
+    }
+    internal var stremioFilmShelves: List<ContentShelf> = emptyList()
+    internal var stremioSeriesShelves: List<ContentShelf> = emptyList()
+    internal var stremioCatalogJob: Job? = null
+    internal var stremioCatalogMoreJob: Job? = null
+    internal var stremioCatalogLastLoadMoreAt = 0L
+    internal var stremioCatalogSignature: String? = null
+    internal var stremioCatalogFetchedAt = 0L
     internal val jsPluginEngine by lazy { JsPluginEngine() }
     /** IntroDB client for skip segments (intro/recap/credits) - see MainActivitySkip.kt. */
     internal val introDbClient by lazy { com.lumora.skip.IntroDbClient(BaseApplication.instance.okHttpClient) }
@@ -1237,18 +1261,41 @@ class MainActivity : AppCompatActivity() {
         isReminderSet = { key -> ReminderStore.get(this, key) != null },
         fetchPrograms = { channelId -> resolveEpgPrograms(channelId) }
     )
+    /** Live TV as category shelves of channel cards (issue #16) - the TV replacement for the
+     *  category rail + EPG guide. OK plays (no preview step), hold opens the channel's actions. */
+    internal val liveShelfAdapter = ShelfAdapter(
+        onItemClick = { channel -> rememberBrowseFocus(); onChannelOkPress(channel) },
+        onItemLongClick = { channel, _ -> showLiveChannelActions(channel) },
+        showPinButton = false,
+        cardStyle = ShelfAdapter.CardStyle.CHANNEL,
+        isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) }
+    ).apply {
+        topRowFocusUpTargetId = R.id.tabLive
+        categoryActionsEnabled = false
+    }
+    /** The Live category rows last handed to the rail renderer - the live shelves are built
+     *  from these (the rail adapter's own list commits asynchronously). */
+    internal var liveCategoryRowsSnapshot: List<com.lumora.model.CategoryFilter> = emptyList()
+    /** The exact card that opened the player or a title page, so BACK lands on that card in
+     *  that shelf - a title can sit on several shelves (Newest + its genre + All), and a
+     *  search by id alone could pick the wrong copy. */
+    internal var browseReturnFocus: java.lang.ref.WeakReference<View>? = null
+    /** Which shelf a See All grid was opened from, and the shelf list's scroll state then, so
+     *  BACK out of the grid lands on that shelf's See All rather than the top of the tab. */
+    internal var seeAllReturnTitle: String? = null
+    internal var seeAllReturnState: android.os.Parcelable? = null
     internal val seriesShelfAdapter = ShelfAdapter(
         // onHomeItemClick, not playItem: the Continue Watching shelf row holds EPISODES,
         // and playItem's SERIES branch would open the episode itself as a dead detail page.
         // onHomeItemClick resolves an episode to its series (with direct-play fallback).
-        onItemClick = { item -> onHomeItemClick(item) },
+        onItemClick = { item -> rememberBrowseFocus(); if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else onHomeItemClick(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(1, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(1, shelf) },
         onSeeAllClick = { shelf -> showSeeAll(shelf) }
     ).apply { topRowFocusUpTargetId = R.id.tabSeries }
     internal val filmsShelfAdapter = ShelfAdapter(
-        onItemClick = { item -> playItem(item) },
+        onItemClick = { item -> rememberBrowseFocus(); if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) },
         onItemLongClick = { item, _ -> toggleFavoriteVodItem(item) },
         onPinClick = { shelf -> togglePinShelfCategory(2, shelf) },
         onHideClick = { shelf -> if (shelf.title == getString(R.string.category_continue_watching)) clearContinueWatching() else toggleHiddenShelfCategory(2, shelf) },
@@ -1269,18 +1316,24 @@ class MainActivity : AppCompatActivity() {
     /** Home spotlight state: the title on show and its in-flight artwork load. */
     internal var spotlightItemId: String? = null
     internal var spotlightJob: kotlinx.coroutines.Job? = null
+    /** The title the Home hero's actions act on, and the shelf it came from. */
+    internal var spotlightItem: Channel? = null
+    internal var spotlightShelf: ContentShelf? = null
+    /** Home hero takes first focus once per launch (spec 7.1), never again behind the user. */
+    internal var heroInitialFocusDone = false
     /** Movies/Series spotlight state, the same pair for the band over those lists. */
     internal var vodSpotlightId: String? = null
+    internal var vodSpotlightVisibleTab: Int? = null
     internal var vodSpotlightJob: kotlinx.coroutines.Job? = null
     // Single-category selection swaps to these - a vertical, scrollable grid instead of
     // the shelves' horizontal strip, since one category's whole catalog doesn't fit a
     // single row.
     internal val seriesGridAdapter = com.lumora.adapter.PosterGridAdapter(
         onItemLongClick = { item -> onGridItemLongClick(item) }
-    ) { item -> onHomeItemClick(item) }
+    ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else onHomeItemClick(item) }
     internal val filmsGridAdapter = com.lumora.adapter.PosterGridAdapter(
         onItemLongClick = { item -> onGridItemLongClick(item) }
-    ) { item -> playItem(item) }
+    ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) }
     internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient()
     /** Discover tile id -> short badge naming the sources that already carry the title.
      *  Filled by loadDiscover() off the main thread; empty means "not in your library". */
@@ -1359,6 +1412,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBarInsets()
+        binding.root.post { handleDroppedBackupFiles() }
 
         prefs = getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
         // Which screen the app opens on (Settings → General). Read here, before anything
@@ -1387,12 +1441,19 @@ class MainActivity : AppCompatActivity() {
         // which reads this discovery's cached result - awaited here so a plugin-only setup
         // (no traditional provider) isn't wrongly bounced to "Add a Provider" on cold start
         // because that check ran against the still-empty pre-discovery cache.
-        val pluginDiscoveryOnStart = scope.launch {
-            pluginScriptManager.discoverScripts()
-            // The stream resource is the only part of a Stremio addon Lumora uses, and the
-            // Find Stream gate (canFindStream) reads this cache - so an addon-only setup must
-            // have it loaded before the gate is asked, exactly like the scripts above.
+        // Stremio catalog discovery is independent of the JS engine. Start it first so
+        // a slow script scan cannot prevent the saved Movies/Series shelves from painting.
+        val stremioDiscoveryOnStart = scope.launch {
             stremioAddonManager.discoverAddons()
+            android.util.Log.i("LumoraStartup", "plugin discovery: Stremio ready")
+            refreshStremioCatalogsIfNeeded()
+        }
+        val pluginDiscoveryOnStart = scope.launch {
+            android.util.Log.i("LumoraStartup", "plugin discovery: start")
+            pluginScriptManager.discoverScripts()
+            android.util.Log.i("LumoraStartup", "plugin discovery: scripts ready")
+            // The provider-less Find Stream gate needs both discovery caches populated.
+            stremioDiscoveryOnStart.join()
             // Opt-in only (Settings > Plugins). Ahead of loadScraperSiteManifest() so a
             // scraper_sites update fetched here is the one that gets applied below, not one
             // launch later.
@@ -2207,6 +2268,7 @@ class MainActivity : AppCompatActivity() {
         showingSports -> binding.sportsContent
         activeTab == 1 -> binding.seriesContent
         activeTab == 2 -> binding.filmsContent
+        isShelfBrowse() -> binding.liveShelves
         else -> binding.liveContent
     }
 
@@ -2250,7 +2312,8 @@ class MainActivity : AppCompatActivity() {
         // No rail to focus when the sidebar is hidden (collapsed / Downloads-style) - focus
         // the content instead, same as the non-categorized panes below.
         if (showingCatchup || showingDiscover || showingDownloads || showingSports || binding.categorySidebar.visibility != View.VISIBLE) {
-            focusFirstItemWhenReady(content)
+            // A shelf row is not itself focusable - land on its first card, not its header.
+            if (content.adapter is ShelfAdapter) focusFirstShelfCard(content) else focusFirstItemWhenReady(content)
             return
         }
         binding.categorySidebar.scrollToPosition(0)
@@ -2279,7 +2342,10 @@ class MainActivity : AppCompatActivity() {
             // The grid holding focus has just been swapped for the shelf list, and a focused
             // view disappearing leaves nothing focused at all - the D-pad would stop
             // responding until something else claimed focus.
-            focusFirstItemWhenReady(if (activeTab == 1) binding.seriesContent else binding.filmsContent)
+            val list = if (activeTab == 1) binding.seriesContent else binding.filmsContent
+            // Back out of a See All grid onto the shelf it was opened from, not the top.
+            if (returnToSeeAllOrigin(list, if (activeTab == 1) seriesShelfAdapter else filmsShelfAdapter)) return@launch
+            focusFirstShelfCard(list)
         }
     }
 
@@ -2520,6 +2586,28 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        // Settings is a full-screen View overlay, not an Android Dialog. Intercept
+        // only the unwanted DOWN jump from its right content pane into the left rail.
+        // Focus stays on the last content control; LEFT is the intentional way back.
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+        ) {
+            val settingsRoot = activeSettingsOverlay?.view
+            val focused = currentFocus
+            if (settingsRoot != null && focused != null) {
+                val content = settingsRoot.findViewById<View>(R.id.settingsContentScroll)
+                val rail = settingsRoot.findViewById<View>(R.id.settingsNavRail)
+                if (content != null && rail != null &&
+                    generateSequence(focused) { it.parent as? View }.any { it === content } &&
+                    focused.focusSearch(View.FOCUS_DOWN)?.let { next ->
+                        generateSequence(next) { it.parent as? View }.any { it === rail }
+                    } == true
+                ) return true
+            }
+        }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && focusFirstShelfCardFromTab()
+        ) return true
         // Two-stage OK while fullscreen: first press only reveals the controls, a second one
         // (on the play/pause button they land focus on) is what actually pauses. Glancing at
         // the clock or the now-playing programme is then free - on LIVE especially, where an
@@ -2963,8 +3051,7 @@ class MainActivity : AppCompatActivity() {
             }
             REQUEST_IMPORT_BACKUP -> {
                 scope.launch {
-                    var result = backupManager.importFrom(uri)
-                    // The user explicitly chose Import, so "conflicts" are not a decision
+                    var result = backupManager.importFrom(uri)                    // The user explicitly chose Import, so "conflicts" are not a decision
                     // point - importFrom(confirmed=false) returned without applying anything
                     // over existing data, so re-run with confirmed=true to actually restore.
                     // Without this the toast reported success while 0 rows were imported.
@@ -2982,6 +3069,17 @@ class MainActivity : AppCompatActivity() {
                     // A restore the app never applies looks like a restore that never happened.
                     if (result.errorMessage == null) applyImportedConfiguration()
                     pendingBackupManager = null
+                    // Addon manifests, plugin scripts and whole prefs files are read once at
+                    // startup, so relaunch to bring every restored item up together.
+                    if (result.errorMessage == null) {
+                        kotlinx.coroutines.delay(1500L)
+                        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            startActivity(launch)
+                        }
+                        finishAffinity()
+                        Runtime.getRuntime().exit(0)
+                    }
                 }
             }
         }
@@ -3039,7 +3137,12 @@ class MainActivity : AppCompatActivity() {
             // while nothing had been focused at all.
             fun applyFocus(): Boolean {
                 val target = initialFocus?.invoke() ?: return false
-                return target.isShown && target.requestFocus()
+                if (!target.isShown) return false
+                // ADB taps and hybrid touch/Leanback emulators leave the window in touch
+                // mode. A D-pad key cannot receive the initial request in that mode unless
+                // it explicitly allows touch-mode focus (same safeguard as carEnsureFocus).
+                target.isFocusableInTouchMode = true
+                return target.requestFocus()
             }
             // Retried on the next frame, same as showEmptyState()'s focusFirstAction: setup
             // code can hide or reveal the intended target after this post is queued

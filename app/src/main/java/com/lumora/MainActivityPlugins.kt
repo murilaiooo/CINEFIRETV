@@ -279,18 +279,12 @@ internal fun MainActivity.showTrailerPlayer(youtubeKey: String) {
 }
 
 /**
- * True while the primary Play button is describing the same job this one does - a title with
- * no playable URL relabels Play to "Find & Play" (see wirePlayButton and the film branch in
- * showContentDetail). Both were visible on that screen, same label and same dialog, so the
- * toolbar button steps aside for as long as Play owns the action, and returns the moment Play
- * means play again. One-way only: with Play back to "Play", a title can still have somewhere
- * else to look, which is this button's remaining reason to exist.
- *
- * Only ever sets visibility - wireFindStreamButton owns the click listener.
+ * Keep the manual Search Sources action visible independently of the automatic Play action.
+ * Only sets visibility; wireFindStreamButton owns the click listener.
  */
 internal fun MainActivity.syncFindStreamButton(item: Channel, playButtonOwnsFind: Boolean) {
-    binding.detailFindStreamButton.visibility =
-        if (!playButtonOwnsFind && canFindStream(item)) View.VISIBLE else View.GONE
+    // Search is a separate source picker, even when Play must auto-resolve a stream.
+    binding.detailFindStreamButton.visibility = if (canFindStream(item)) View.VISIBLE else View.GONE
 }
 
 /**
@@ -317,10 +311,10 @@ internal fun MainActivity.wireFindStreamButton(item: Channel) {
             // "No episodes found" case on a Discover series).
             if (item.mediaType == MediaType.SERIES) {
                 showSeriesEpisodePicker(item) { season, episode ->
-                    showFindStreamDialog(item, season, episode)
+                    showFindStreamDialog(item, season, episode, chooseSource = true)
                 }
             } else {
-                showFindStreamDialog(item)
+                showFindStreamDialog(item, chooseSource = true)
             }
         }
     )
@@ -395,6 +389,12 @@ internal fun MainActivity.enabledStremioStreamAddons(item: Channel? = null): Lis
 private fun MainActivity.stremioAddonServes(addon: StremioAddon, item: Channel): Boolean {
     val type = if (item.mediaType == MediaType.SERIES) "series" else "movie"
     if (!StremioProtocol.acceptsType(addon, type)) return false
+    // An addon-catalog card can be asked by its own id: the addon that listed it, or any
+    // addon declaring that id's prefix (Brazuca's "bp_" ids), needs no TMDB lookup at all.
+    com.lumora.plugin.stremio.StremioCatalogClient.parseCardId(item.id)?.let { ref ->
+        val declared = addon.idPrefixes.any { it.isNotBlank() && ref.metaId.startsWith(it) }
+        if (declared || addon.id == ref.addonId) return true
+    }
     if (addon.idPrefixes.isNotEmpty() &&
         addon.idPrefixes.none { it.startsWith("tt") || it.startsWith("imdb") || it.startsWith("tmdb") }
     ) {
@@ -404,7 +404,8 @@ private fun MainActivity.stremioAddonServes(addon: StremioAddon, item: Channel):
     // title search) or something the item itself already carries. Without either, the addon
     // cannot be asked at all - counting it as a source would lead the user to a Find Stream
     // that can only end in "no sources".
-    return tmdbClient.hasKey() || item.tmdbTypeAndId() != null || tmdbTypeAndId(item.id) != null
+    return tmdbClient.hasKey() || item.tmdbTypeAndId() != null || tmdbTypeAndId(item.id) != null ||
+        Regex("tt\\d{7,10}$").containsMatchIn(item.id)
 }
 
 /**
@@ -431,7 +432,12 @@ internal suspend fun MainActivity.stremioBaseIds(item: Channel, isSeries: Boolea
     }
     val tmdbId = fromItem ?: fromId ?: resolved
     val imdb = tmdbId?.let { runCatching { tmdbClient.imdbId(it, isSeries) }.getOrNull() }
-    return StremioProtocol.idCandidates(imdb, tmdbId)
+        ?: Regex("tt\\d{7,10}$").find(item.id)?.value
+    // An addon-catalog card also carries the addon's own id ("bp_...", "tt...", "tmdb:...").
+    // Offered last: the addons that declare that id shape can answer it even when TMDB is
+    // not configured, which is what left catalog titles without any source to search.
+    val native = com.lumora.plugin.stremio.StremioCatalogClient.parseCardId(item.id)?.metaId
+    return (StremioProtocol.idCandidates(imdb, tmdbId) + listOfNotNull(native)).distinct()
 }
 
 /**
