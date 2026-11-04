@@ -265,7 +265,7 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                 season = identity.season, episode = identity.episode,
                 imdbId = identity.imdbId,
                 subdlKey = subdlKeyOrBuildDefault(),
-                wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
+                wyzieKey = wyzieKeyOrBuildDefault()
             )
         }.getOrDefault(emptyList())
         val hit = hits.asSequence().map { result ->
@@ -392,7 +392,7 @@ internal fun MainActivity.showSubtitleSearchDialog() {
                 episode = identity.episode,
                 imdbId = identity.imdbId,
                 subdlKey = subdlKeyOrBuildDefault(),
-                wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
+                wyzieKey = wyzieKeyOrBuildDefault()
             )
         }.getOrDefault(emptyList())
         // The player moved on (or closed) while the search ran - the picker would apply a
@@ -624,3 +624,8 @@ internal fun MainActivity.subtitlePickerExtras(): Pair<List<String>, List<() -> 
 internal fun MainActivity.subdlKeyOrBuildDefault(): String? =
     prefs.getString(PREF_SUBDL_KEY, null)?.takeIf { it.isNotBlank() }
         ?: BuildConfig.SUBDL_API_KEY.takeIf { it.isNotBlank() }
+
+/** The in-app Wyzie key wins; a local build may supply a default via wyzieApiKey in local.properties. */
+internal fun MainActivity.wyzieKeyOrBuildDefault(): String? =
+    prefs.getString(PREF_WYZIE_KEY, null)?.takeIf { it.isNotBlank() }
+        ?: BuildConfig.WYZIE_API_KEY.takeIf { it.isNotBlank() }

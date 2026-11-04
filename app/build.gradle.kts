@@ -108,6 +108,8 @@ android {
         // Default Subdl subtitle key, used only while the in-app Providers field is empty.
         //   subdlApiKey=...   (local.properties or keystore.properties), or SUBDL_API_KEY.
         buildConfigField("String", "SUBDL_API_KEY", credentialField("subdlApiKey", "SUBDL_API_KEY"))
+        // Default Wyzie subtitle key, same rules as Subdl above.
+        buildConfigField("String", "WYZIE_API_KEY", credentialField("wyzieApiKey", "WYZIE_API_KEY"))
     }
 
     signingConfigs {
