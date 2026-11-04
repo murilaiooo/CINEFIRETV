@@ -19,7 +19,7 @@
 
     <!-- Leaves the context label below the floating navigation at the TV type scale. -->
     <dimen name="home_hero_height">282dp</dimen>
-    <dimen name="home_hero_title_text">34sp</dimen>
+    <dimen name="home_hero_title_text">30sp</dimen>
 
     <dimen name="player_chip_height">40dp</dimen>
     <dimen name="player_transport_size">52dp</dimen>
@@ -51,7 +51,7 @@
     <dimen name="toast_text">17sp</dimen>
     <dimen name="toast_bottom_offset">64dp</dimen>
     <dimen name="cast_cell_gap">14dp</dimen>
-    <dimen name="vod_spotlight_height">170dp</dimen>
+    <dimen name="vod_spotlight_height">144dp</dimen>
     <dimen name="vod_spotlight_art_inset">360dp</dimen>
     <dimen name="vod_spotlight_title_text">26sp</dimen>
 </resources>

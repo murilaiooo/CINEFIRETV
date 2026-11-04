@@ -20,7 +20,7 @@
     <dimen name="content_top_offset">84dp</dimen>
     <dimen name="home_hero_bleed_top">-84dp</dimen>
 
-    <dimen name="hero_copy_max">392dp</dimen>
+    <dimen name="hero_copy_max">470dp</dimen>
     <dimen name="hero_primary_min_width">96dp</dimen>
     <dimen name="hero_action_height">48dp</dimen>
     <dimen name="hero_action_gap">12dp</dimen>

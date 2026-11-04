@@ -1,6 +1,6 @@
-# Lumora V2
+# CINEFIRETV
 
-<!-- Copyright (c) 2026 Lumora (LumoraPlayer) - original work, noncommercial licence. -->
+<!-- Upstream-derived noncommercial source. Original LumoraPlayer attribution is retained. -->
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
@@ -9,35 +9,36 @@ android
 
 ## Users
 
-People browsing their configured TV channels, films and series from a sofa using a D-pad remote. Primary validation device: Hisense AFTHA001, Fire OS 7 / Android 9. Phone and parked Android Auto functionality also exists and must remain usable.
+People accessing their own configured live channels, movies, and series from a sofa with a D-pad remote. Primary hardware target: Hisense 58U6HF / Fire OS 7. Android 9/API 28 emulator is the safe visual test target. Phone and Android Auto variants remain in scope for regression testing.
 
 ## Product Purpose
 
-Make real, configured media easy to discover and play, with predictable remote navigation, readable information and reliable return to the previous selection.
+Browse and play content from the user's configured sources, with predictable focus, easy discovery, and reliable return navigation.
 
 ## Operating Context
 
-Native Kotlin, Android Views/XML, RecyclerView and Media3. The observed TV uses a 1920×1080 UI at density 320 over a 3840×2160 panel. Debug package com.lumora.debug is separate from production com.lumora. Private sources and settings live on the device and outside Git.
+Native Kotlin, Android Views/XML, RecyclerView and Media3. TV emulator: `Lumora_FireTV7_API28`, 1920 × 1080, density 320. Internal package `com.lumora` is intentionally unchanged to preserve existing installed app data and imported backups.
 
 ## Capabilities and Constraints
 
-Preserve live channels, VOD, sources, addons, search, sports, catch up, recordings, favorites, subtitles and supported multiview. Never enable torrent/magnet playback. Preserve data, identity, integrations and Fire OS playback tuning. Install only Debug after backup; never uninstall or clear data. No launcher, network or system configuration changes. See docs/PROJECT_DECISIONS.md for the current requirements; section 30 of the master spec supersedes historical sidebar/EPG browsing rules.
+Keep Live TV, Movies, Series, Sports, Catch Up, favorites, multiview, search, plugins, providers, EPG and subtitles. No torrent/magnet playback. Never clear app data or alter the physical Fire TV as a side effect of visual review. A release can replace the existing installed app only when the signing certificate matches.
 
 ## Brand Commitments
 
-Retain Lumora name, original logo, package namespace, notices and noncommercial licence. Preserve the implemented dark green and amber design language. This mission refines the existing native app based on observed defects.
+The visible product name is **CINEFIRETV**, with an original open-C/play icon and Midnight Sapphire color system. Preserve original source authorship, licensing notices, historical references and private/noncommercial context. Do not change Android namespace/applicationId merely to rename the app.
 
 ## Evidence on Hand
 
-Current source, on-device ADB captures and private Debug APK/data backup from 2026-11-03. Audit captures are intentionally outside Git. Historical docs distinguish requirements from implementation and prior observations.
+2026-11-04 emulator observations and private screenshots are recorded in `docs/CINEFIRETV_DESIGN_AUDIT.md`. Source commits and repeatable build/test runs outrank visual assumptions. Do not put personal providers, API keys or backup exports in Git.
 
 ## Product Principles
 
-- Preserve working media and user data while improving navigation.
-- Make current focus and the next action obvious.
-- Use real content and honest empty/error states.
-- Keep artwork loading, decoding and UI work bounded for Fire TV.
+- Content first; interface secondary.
+- Focus separate from selection and visible at all times.
+- Readable at 8–10 feet, efficient on modest Fire TV hardware.
+- Honest empty, loading and error states.
+- A working Back path from every overlay.
 
 ## Accessibility & Inclusion
 
-Remote-first navigation, visible focus independent of selection, readable sofa-distance typography, localized labels and reliable Back behavior. No assumption that the TV's system accessibility settings may be changed by this audit.
+Remote-first focus navigation, readable `sp` typography, localized labels and native accessible actions. Test large text, long titles, and localization without altering system settings on the physical device.

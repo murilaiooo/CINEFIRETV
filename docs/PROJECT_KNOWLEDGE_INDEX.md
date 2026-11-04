@@ -1,4 +1,6 @@
-# Lumora V2 engineering knowledge index
+# CINEFIRETV engineering knowledge index
+
+Updated 2026-11-04: CINEFIRETV is the new visible product identity. The internal package `com.lumora` stays unchanged for backup and installed-data compatibility. See `docs/CINEFIRETV_DESIGN_AUDIT.md` for current emulator evidence, visual changes and pending verification.
 
 Compiled 2026-10-24. This is curated technical history and design decisions, not a dump of personal data. Consult the code and actual installed Fire TV state before declaring an old observation current.
 
@@ -14,7 +16,8 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 
 | File | Why to read |
 | --- | --- |
-| README.md (repository root) | Scope, license, getting started |
+| README.md (repository root) | Current CINEFIRETV identity, scope, compatibility and getting started |
+| CINEFIRETV_DESIGN_AUDIT.md | Current batch-by-batch screenshots, findings, implementation and test evidence |
 | CURRENT_TV_BASELINE.md | Imported source baseline, remaining TV parity checks |
 | PROJECT_DECISIONS.md | Important nonnegotiable requirements |
 | HISTORICAL_RELEASES.md | 5.8 personal version chronology and migration history |

@@ -8,7 +8,7 @@
         <item name="colorControlNormal">@color/text_tertiary</item>
         <item name="colorControlActivated">@color/primary</item>
         <item name="colorControlHighlight">@color/ripple</item>
-        <item name="android:windowBackground">@drawable/bg_app_gradient</item>
+        <item name="android:windowBackground">@drawable/bg_cinefire_splash</item>
         <item name="android:statusBarColor">@color/canvas</item>
         <item name="android:navigationBarColor">@color/canvas</item>
         <item name="android:windowFullscreen">false</item>

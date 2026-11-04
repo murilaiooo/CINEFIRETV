@@ -1,65 +1,72 @@
-# Lumora V2
+# CINEFIRETV
 
-Private, noncommercial TV-first development of Lumora. This repository imports a locally customized version of [Lumora](https://github.com/LumoraPlayer/Lumora), preserves its app identity and original license, and documents a cinematic TV interface redesign.
+A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-**Status (2026-10-24):** Existing Android source and user-specific code improvements are imported. The new CineJoy-inspired UI is fully specified, **not yet implemented**. The exact version installed on the Fire TV was not confirmed by ADB when preparing the import. No personal provider lists, device app data, backups or signing keys are committed.
+> **Development status, 2026-11-04:** The CINEFIRETV rebrand and first visual-quality batch are in progress. The Android 9 emulator is the current test target. This repository is not yet a verified final TV release.
 
-## Documentation
+## What it does
 
-**Start with the [project knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md)**. It distinguishes actual source behavior, dated experiments, user requirements and visual proposals.
+- Live TV with full-width channel/category shelves and EPG-backed information.
+- Movies and series with genre shelves, details, watch progress and favorites.
+- Source/provider configuration, compatible plugins and local/media server integrations.
+- Search, Discover, Sports, Catch Up, supported Multiview and playback controls.
+- Subtitle, audio, quality and player settings through D-pad-accessible interfaces.
+- Import/export of user settings and backups.
 
-| Document | What it contains |
+CINEFIRETV includes **no playlists, accounts, provider credentials or content sources**. Users configure the media they are entitled to access.
+
+## Visual identity
+
+The new **Midnight Sapphire** design uses a near-black navy canvas, soft sapphire actions, bright D-pad focus and distinct live-status red. A custom open-C/play symbol appears in the app icon, TV launcher banner and navigation.
+
+| Role | Color |
 | --- | --- |
-| [Knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md) | All engineering context and evidence hierarchy |
-| [Product decisions](docs/PROJECT_DECISIONS.md) | Nonnegotiable requirements, existing vs proposed features |
-| [Release history](docs/HISTORICAL_RELEASES.md) | Historical personal APK changes and migrations |
-| [Feature and code map](docs/FEATURE_AND_CODE_MAP.md) | Existing modules, implementation owners, torrent restriction |
-| [Playback and device findings](docs/PLAYBACK_AND_DEVICE_FINDINGS.md) | Real 4K, decoder, router, VPN and multiview test findings |
-| [Operations and recovery](docs/OPERATIONS_AND_RECOVERY.md) | Safe upgrades, signing separation and rollback |
-| [Open engineering issues](docs/OPEN_ENGINEERING_ISSUES.md) | P0/P1 focus, native tests, EPG, subtitles and code audits |
-| [Design master specification](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | 29-section TV UI/UX blueprint, geometry, subtitles and D-pad |
-| [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) | Implementation phases, priority and acceptance gates |
-| [Current TV baseline](docs/CURRENT_TV_BASELINE.md) | Verified source features and installed-device caveats |
-| [Validation report](docs/VALIDATION_2026-10-24.md) | Debug APK builds; 16/378 JVM tests failed |
-| [CI and release safety](docs/CI_AND_RELEASE_POLICY.md) | Validation-only actions; upstream auto-release disabled |
-| [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | License, attribution and privacy requirements |
-| [Original project README](docs/UPSTREAM_README.md) | Original Lumora documentation |
-| [Historic design audit](docs/design-review-2026-10.md) | Existing navigation/focus issues |
+| Canvas | `#080D18` |
+| Surface | `#161E2E` |
+| Primary action | `#98AFFF` |
+| Focus | `#D4E0FF` |
+| Main text | `#F5F7FD` |
+| Live status | `#F06472` |
 
-## Imported current baseline
+See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
-- Lumora 5.8 personal native Kotlin/Android source, including Nightfall visual changes, player controls, content catalogs, EPG and provider handling.
-- Fire OS 7 4K buffering tune from local commit a080239, preserved without changing playback mechanics.
-- The current local personal.11 code edits removing the hide-categories feature, keeping categories visible on TV and fixing Unicode glyph corruption in a modified adapter.
-- Film/Series details, subtitles, existing PT-BR default behavior, plugin integrations, Sports, Catch Up, Multiview, multiple providers, Jellyfin/Silo/Plex and supported shares.
-- Existing user playlists and configured credentials remain **on the TV/outside the repository**.
+## Compatibility-first rebrand
 
-The local Android project previously had release version 5.8-personal.10 on a saved signed APK. The pending copied working tree has development version 5.8-personal.11 (versionCode 5811). The installed TV package has not yet been verified as identical to this source.
+The visible name is **CINEFIRETV**. The internal Android package remains `com.lumora` deliberately. This preserves the app's existing data directory, exported backup compatibility, provider authorities and in-place update path. Debug builds use `com.lumora.debug` and are isolated from the release installation.
 
-## Development rules
-
-1. Preserve the original Lumora name, logo/package identity, license and copyright.
-2. The new design must be an original Android-native UI. Do not embed CineJoy code/scripts/site graphics.
-3. Every visible action works with a physical D-pad remote, including focus restoration.
-4. Live TV channel categories must always remain visible. Other browse pages may use full-width cinematic shelves.
-5. Do not add unsupported social features (e.g. Watch Party), account login, ad settings, Febbox or fictitious provider options.
-6. Previously requested subtitle appearance enhancements are separately scoped in the master specification.
-7. Do not commit signing keys, provider credentials, backups, local paths/network configuration or installed app data.
-8. Build, test, benchmark on physical Fire TV and obtain visual approval before final release.
+Never uninstall, clear data or change signing certificates just to apply a visual update. An in-place upgrade requires an APK signed by the same certificate as the installed release.
 
 ## Build
 
-Use Android Studio or, from this repository on Windows, run:
+Open the project in Android Studio, or run from its Windows project directory:
 
-    gradlew.bat :app:assembleDebug
-    gradlew.bat :app:testDebugUnitTest
+```powershell
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:assembleRelease
+```
 
-Release signing is intentionally not provided in Git. A debug-signed APK cannot update the existing personally signed release without an authorized matching signature. Do not uninstall or clear the installed app. The imported upstream automatic release/mirroring workflow has been disabled for this independent repository; GitHub CI validates only and does not publish APKs.
+The release build reads local, Git-ignored signing configuration when available. Signing keys, API credentials and user settings are never committed. Generate launcher images and Leanback banners reproducibly with `tools/generate-cinefire-assets.ps1`.
 
-## Origin and licensing
+The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 × 1080, density 320). Explicitly select `emulator-5554` for every ADB action because a physical Fire TV may also be connected. Never interpret emulator performance as a physical 4K benchmark.
 
-Upstream: https://github.com/LumoraPlayer/Lumora
+## Development and review
 
-License: [PolyForm Noncommercial 1.0.0](LICENSE), noncommercial use only.
+| Start here | Purpose |
+| --- | --- |
+| [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
+| [Product decisions](docs/PROJECT_DECISIONS.md) | Features, compatibility and accepted behavior |
+| [Knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md) | Engineering history and evidence hierarchy |
+| [Feature map](docs/FEATURE_AND_CODE_MAP.md) | Kotlin modules and implementation ownership |
+| [Operations and recovery](docs/OPERATIONS_AND_RECOVERY.md) | Backup, signing and safe upgrade procedure |
+| [Playback/device findings](docs/PLAYBACK_AND_DEVICE_FINDINGS.md) | Known Fire OS and Media3 observations |
+| [Design master spec](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | Historical design brief, superseded where the new design system differs |
+| [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | Source lineage and privacy constraints |
 
-This GitHub repository was independently created by its owner, not through the GitHub Fork button. It is a **source-based derivative** with explicit attribution; GitHub might not label it a native fork. This import intentionally does not transplant all upstream Git history. Preserved prior personal commits remain in the original local development folder.
+Private screenshots, the user's playlists, plugins with credentials, signing material and imported backup files are deliberately excluded from Git.
+
+## Source and attribution
+
+This independent repository is a source-based derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). The original upstream authorship and source copyright notices are retained. The CINEFIRETV name, monogram, palette and derivative visual treatment are developed separately.
+
+The repository's upstream licensing terms and distribution permissions should be reviewed before publishing a public branded release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.

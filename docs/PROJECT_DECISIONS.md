@@ -4,7 +4,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 
 | ID | Status | Decision and engineering consequence |
 | --- | --- | --- |
-| DEC-01 | REQUIREMENT | Preserve Lumora name, original source notices, package com.lumora and noncommercial license. |
+| DEC-01 | SUPERSEDED 2026-11-04 | Formerly required Lumora visible branding; superseded by DEC-25. Original source attribution and the com.lumora Android compatibility identity remain. |
 | DEC-02 | REQUIREMENT | Preserve every user's provider/source, EPG configuration, plugin, favorite, watched state, preference and credentials across signed upgrades. Never wipe installed data. |
 | DEC-03 | SUPERSEDED 2026-11-03 | ~~Live TV categories are PERMANENTLY visible.~~ Replaced by DEC-22: on TV every category is a full-width shelf, no left category column (the portrait phone keeps its rail). |
 | DEC-04 | SOURCE | Local personal.11 changes remove collapse utility row and correct adapter glyph corruption; separately preserve portrait-phone handling. |
@@ -28,5 +28,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-22 | REQUIREMENT 2026-11-03 (#16–#18) | Live TV, Movies and Series on TV: no left category sidebar; one full-width horizontal shelf per category, UP/DOWN between shelves, LEFT/RIGHT within; closing "All" shelf keeps every item reachable; exact focus/scroll restore after Details, Player and See All. See spec 30.2. |
 | DEC-23 | REQUIREMENT 2026-11-03 (#16) | Live TV shows large 16:9 channel cards by category; no EPG grid, time ruler, "No programme info" cells or docked preview, and no decoder while browsing. OK plays; hold OK = Favourite / Sources / Catch Up when available. Multiview (max 2), failover and channel up/down preserved. |
 | DEC-24 | REQUIREMENT 2026-11-03 (#17, #18) | Movies/Series list only real VOD, complete provider catalogs (no first-30 caps), virtualized rows, bounded artwork loading; no duplicate pages or fake controls. |
+| DEC-25 | REQUIREMENT 2026-11-04 | Rename visible product to CINEFIRETV and replace launcher/Leanback/splash/in-app visual branding. Preserve applicationId and namespace com.lumora, data, backups, signing path and upstream attribution. |
+| DEC-26 | REQUIREMENT 2026-11-04 | Apply Midnight Sapphire color tokens, two-line TV hero title, seeded Movies/Series spotlight and batch-by-batch emulator screenshot/focus verification. Never claim physical TV results from emulator tests. |
 
 A historical observation is not continuous verification. If multiple requirements conflict, preserve functioning app and user data, then explicitly document tradeoffs rather than silently removing features.

@@ -88,7 +88,7 @@ object CrashReporter {
         }.toString()
 
         val report = buildString {
-            appendLine("Lumora crash report")
+            appendLine("CINEFIRETV crash report")
             appendLine("===================")
             appendLine("Time: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date(now))}")
             appendLine("App: ${appVersion(context)} (versionCode ${appVersionCode(context)})")

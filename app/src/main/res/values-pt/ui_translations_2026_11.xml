@@ -9,7 +9,7 @@
     <string name="sett_local_internal">Armazenamento interno</string>
     <string name="sett_local_usb">Armazenamento USB</string>
     <string name="sett_local_access_title">Acesso a todos os arquivos</string>
-    <string name="sett_local_access_message">O Lumora precisa de acesso a todos os arquivos para navegar no armazenamento deste aparelho e em pendrives USB conectados. Conceda na próxima tela e volte — o navegador abre sozinho.</string>
+    <string name="sett_local_access_message">O CINEFIRETV precisa de acesso a todos os arquivos para navegar no armazenamento deste aparelho e em pendrives USB conectados. Conceda na próxima tela e volte — o navegador abre sozinho.</string>
     <string name="sett_local_access_open">Abrir configurações</string>
     <string name="sett_local_access_revoked">É preciso acesso a todos os arquivos para ler esta pasta — conceda nas Configurações e abra o navegador de novo.</string>
     <string name="sett_local_list_error">Não foi possível ler esta pasta: %1$s</string>
@@ -108,10 +108,10 @@
     <string name="list_recent_clear_all_confirm">Limpar todos os canais de Reproduzidos recentemente? Só a lista deste aparelho é afetada.</string>
     <string name="list_recent_removed">Removido de Reproduzidos recentemente</string>
     <string name="list_recent_cleared">Reproduzidos recentemente limpo</string>
-    <string name="ui_car_no_channels">Nenhum canal em cache ainda. Abra o Lumora no celular uma vez para carregar seus provedores.</string>
+    <string name="ui_car_no_channels">Nenhum canal em cache ainda. Abra o CINEFIRETV no celular uma vez para carregar seus provedores.</string>
     <string name="ui_car_keep_alive_channel">Conexão com o carro</string>
-    <string name="ui_car_keep_alive_channel_desc">Mantém o Lumora rodando enquanto a tela do carro estiver conectada</string>
-    <string name="ui_car_keep_alive_title">O Lumora está ativo na tela do carro</string>
+    <string name="ui_car_keep_alive_channel_desc">Mantém o CINEFIRETV rodando enquanto a tela do carro estiver conectada</string>
+    <string name="ui_car_keep_alive_title">O CINEFIRETV está ativo na tela do carro</string>
     <string name="ui_car_keep_alive_text">Toque para parar</string>
     <string name="ui_favourites">Favoritos</string>
     <string name="ui_recent">Recentes</string>
@@ -124,9 +124,9 @@
     <string name="ui_pause">Pausar</string>
     <string name="ui_prev">Anterior</string>
     <string name="ui_next">Próximo</string>
-    <string name="ui_update_title">Atualização do Lumora</string>
+    <string name="ui_update_title">Atualização do CINEFIRETV</string>
     <string name="ui_update_downloading">Baixando v%1$s</string>
-    <string name="ui_update_allow_install">Permita que o Lumora instale atualizações e tente de novo</string>
+    <string name="ui_update_allow_install">Permita que o CINEFIRETV instale atualizações e tente de novo</string>
     <string name="ui_update_no_app">Nenhum app encontrado para instalar a atualização</string>
     <string name="ui_episode">Episódio</string>
     <string name="ui_movie">Filme</string>
@@ -160,7 +160,7 @@ Estado: %6$s</string>
     <string name="play_record_for_2_hours">Gravar por 2 horas</string>
     <string name="play_recording_scheduled">Gravação agendada</string>
     <string name="play_playback_error">Erro de reprodução</string>
-    <string name="play_stream_error_reason">O Lumora não conseguiu reproduzir este stream (%1$s).</string>
+    <string name="play_stream_error_reason">O CINEFIRETV não conseguiu reproduzir este stream (%1$s).</string>
     <string name="play_aspect_stretch">Esticar</string>
     <string name="play_video_label">Vídeo: %1$s</string>
     <string name="play_couldnt_open_title">Não foi possível abrir este título</string>
@@ -219,7 +219,7 @@ Outro player de vídeo neste aparelho (VLC, MX Player…) pode conseguir — o L
     <string name="play_first">Primeiro</string>
     <string name="play_last">Último</string>
     <string name="plug_public_streaming_content_title">Conteúdo de streaming público</string>
-    <string name="plug_public_streaming_content_message">Estes plugins buscam conteúdo em sites públicos de streaming. O Lumora não hospeda, controla nem verifica nada do que eles encontram — o que retornam está totalmente fora do controle deste app.
+    <string name="plug_public_streaming_content_message">Estes plugins buscam conteúdo em sites públicos de streaming. O CINEFIRETV não hospeda, controla nem verifica nada do que eles encontram — o que retornam está totalmente fora do controle deste app.
 
 Apenas para uso pessoal e educacional. Você é responsável por cumprir as leis que se aplicam a você.</string>
     <string name="plug_i_agree">Concordo</string>
@@ -235,7 +235,7 @@ Apenas para uso pessoal e educacional. Você é responsável por cumprir as leis
     <string name="plug_added_label">%1$s adicionado</string>
     <string name="plug_added_label_enable">%1$s adicionado — ative para usar</string>
     <string name="plug_add_plugin_script_from_url">Adicionar script de plugin por URL</string>
-    <string name="plug_enter_plugin_script_message">Digite o link de um script de plugin do Lumora (.js).</string>
+    <string name="plug_enter_plugin_script_message">Digite o link de um script de plugin do CINEFIRETV (.js).</string>
     <string name="plug_added">Adicionado</string>
     <string name="plug_add_candidate_title">Adicionar %1$s?</string>
     <string name="plug_add_candidate_message">%1$s encontrou este provedor %2$s:
@@ -334,14 +334,14 @@ Adicionar salva esses dados como um provedor no Lumora.</string>
     <string name="plug_reminder_set_for">Lembrete definido para \"%1$s\"</string>
     <string name="plug_program_starts_too_soon">O programa começa logo — lembrete não definido</string>
     <string name="plug_update_available">Atualização disponível</string>
-    <string name="plug_update_available_message">O Lumora v%1$s está disponível.
+    <string name="plug_update_available_message">O CINEFIRETV v%1$s está disponível.
 Atual: v%2$s
 
 %3$s</string>
-    <string name="plug_update_required_message">Este app está desatualizado e precisa ser atualizado. O Lumora v%1$s está disponível (você tem a v%2$s).</string>
+    <string name="plug_update_required_message">Este app está desatualizado e precisa ser atualizado. O CINEFIRETV v%1$s está disponível (você tem a v%2$s).</string>
     <string name="plug_force_update_title">Atualização necessária</string>
-    <string name="plug_force_update_message">O Lumora v%1$s está %3$d versões atrás da mais recente (v%2$s). O app não pode ser usado até ser atualizado — toque em Atualizar agora para instalar.</string>
-    <string name="plug_force_update_unrecognised_message">Esta compilação (v%1$s) não é uma versão publicada do Lumora. Instale a versão oficial (v%2$s) para continuar usando o app.</string>
+    <string name="plug_force_update_message">O CINEFIRETV v%1$s está %3$d versões atrás da mais recente (v%2$s). O app não pode ser usado até ser atualizado — toque em Atualizar agora para instalar.</string>
+    <string name="plug_force_update_unrecognised_message">Esta compilação (v%1$s) não é uma versão publicada do CINEFIRETV. Instale a versão oficial (v%2$s) para continuar usando o app.</string>
     <string name="plug_update_now">Atualizar agora</string>
     <string name="plug_update_dismiss">Dispensar</string>
     <string name="plug_later">Depois</string>
@@ -442,7 +442,7 @@ Atual: v%2$s
     <string name="sett_checking">Verificando…</string>
     <string name="sett_couldnt_check_updates">Não foi possível verificar atualizações</string>
     <string name="sett_update_available">Atualização disponível</string>
-    <string name="sett_update_available_message">O Lumora v%1$s está disponível.
+    <string name="sett_update_available_message">O CINEFIRETV v%1$s está disponível.
 Atual: v%2$s
 
 %3$s</string>
