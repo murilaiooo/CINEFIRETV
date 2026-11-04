@@ -89,7 +89,7 @@ class LocalFilesTest {
             org.junit.Assert.fail("expected FileNotFoundException")
         } catch (expected: java.io.FileNotFoundException) {
             // The path is the message, so the failure line can name what is gone.
-            assertEquals("/no/such/folder/anywhere", expected.message)
+            assertEquals(File("/no/such/folder/anywhere").absolutePath, expected.message)
         }
     }
 }
