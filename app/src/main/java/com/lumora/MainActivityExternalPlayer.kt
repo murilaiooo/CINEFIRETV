@@ -137,14 +137,22 @@ internal fun MainActivity.suggestExternalPlayer(
     if (!prefs.getBoolean(PREF_SUGGEST_EXTERNAL_PLAYER, true)) return false
     if (externalPlayerSuggestedForStream) return false
     if (playerManager.lastResolvedStream == null) return false
+    // The external player cannot receive ClearKey DRM. Keep local Retry/Back available.
+    if (nowPlayingChannel?.hasClearKey == true) return false
     // Nothing to suggest on a device with no other video app - the prompt would be a dead end.
     if (!ExternalPlayer.canHandleVideo(this)) return false
     externalPlayerSuggestedForStream = true
+    // Opening an external chooser may itself create another dialog. Do not display the
+    // local terminal-recovery dialog over that chooser; only declining returns to it.
+    var externalHandoffRequested = false
 
     externalPlayerDialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.play_in_another_app))
         .setMessage(getString(R.string.play_suggest_body, reason))
-        .setPositiveButton(getString(R.string.open_in_external_player_short)) { _, _ -> openInExternalPlayer() }
+        .setPositiveButton(getString(R.string.open_in_external_player_short)) { _, _ ->
+            externalHandoffRequested = true
+            openInExternalPlayer()
+        }
         .setNegativeButton(getString(R.string.play_stay_here), null)
         .setNeutralButton(getString(R.string.play_dont_ask_again)) { _, _ ->
             prefs.edit().putBoolean(PREF_SUGGEST_EXTERNAL_PLAYER, false).apply()
@@ -152,7 +160,7 @@ internal fun MainActivity.suggestExternalPlayer(
         }
         .setOnDismissListener {
             externalPlayerDialog = null
-            onDismiss?.invoke()
+            if (!externalHandoffRequested) onDismiss?.invoke()
         }
         .show()
     return true

@@ -24,8 +24,8 @@ jobs:
         with:
           # The legacy 'tools' package (the action's default) no longer exists in sdkmanager.
           packages: 'platform-tools'
-      - name: Compile and package debug (no credentials)
-        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+      - name: Compile debug app and AndroidTest instrumentation (no credentials)
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
 
   test:
     runs-on: ubuntu-latest
