@@ -104,6 +104,10 @@ android {
         //   sportApiKeys=key1,key2
         // or SPORTAPI_KEYS in the environment.
         buildConfigField("String", "SPORTAPI_KEYS", credentialField("sportApiKeys", "SPORTAPI_KEYS"))
+
+        // Default Subdl subtitle key, used only while the in-app Providers field is empty.
+        //   subdlApiKey=...   (local.properties or keystore.properties), or SUBDL_API_KEY.
+        buildConfigField("String", "SUBDL_API_KEY", credentialField("subdlApiKey", "SUBDL_API_KEY"))
     }
 
     signingConfigs {

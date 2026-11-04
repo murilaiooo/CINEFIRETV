@@ -264,7 +264,7 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                 isSeries = channel.mediaType == MediaType.SERIES,
                 season = identity.season, episode = identity.episode,
                 imdbId = identity.imdbId,
-                subdlKey = prefs.getString(PREF_SUBDL_KEY, null),
+                subdlKey = subdlKeyOrBuildDefault(),
                 wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
             )
         }.getOrDefault(emptyList())
@@ -391,7 +391,7 @@ internal fun MainActivity.showSubtitleSearchDialog() {
                 season = identity.season,
                 episode = identity.episode,
                 imdbId = identity.imdbId,
-                subdlKey = prefs.getString(PREF_SUBDL_KEY, null),
+                subdlKey = subdlKeyOrBuildDefault(),
                 wyzieKey = prefs.getString(PREF_WYZIE_KEY, null)
             )
         }.getOrDefault(emptyList())
@@ -619,3 +619,8 @@ internal fun MainActivity.subtitlePickerExtras(): Pair<List<String>, List<() -> 
     }
     return labels to actions
 }
+
+/** The in-app Subdl key wins; a local build may supply a default via subdlApiKey in local.properties. */
+internal fun MainActivity.subdlKeyOrBuildDefault(): String? =
+    prefs.getString(PREF_SUBDL_KEY, null)?.takeIf { it.isNotBlank() }
+        ?: BuildConfig.SUBDL_API_KEY.takeIf { it.isNotBlank() }
