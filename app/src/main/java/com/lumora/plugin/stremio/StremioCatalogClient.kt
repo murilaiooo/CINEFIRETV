@@ -167,7 +167,6 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         private const val CACHE_FILE = "stremio_catalogs_last_good.json"
         private const val MAX_CACHE_BYTES = 8L * 1024 * 1024
         private const val MAX_BYTES = 2L * 1024 * 1024
-        private const val MAX_ITEMS_PER_PAGE = 100
         private const val MAX_CATALOGS_PER_ADDON = 16
 
         private const val CARD_PREFIX = "stremio-catalog:"
@@ -264,7 +263,7 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         internal fun parseItems(body: String, catalog: Catalog): List<Channel> {
             val metas = runCatching { JsonParser.parseString(body).asJsonObject.getAsJsonArray("metas") }
                 .getOrNull() ?: return emptyList()
-            return metas.take(MAX_ITEMS_PER_PAGE).mapNotNull { value ->
+            return metas.mapNotNull { value ->
                 val m = value.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
                 val id = m.get("id")?.asString?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val name = m.get("name")?.asString?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

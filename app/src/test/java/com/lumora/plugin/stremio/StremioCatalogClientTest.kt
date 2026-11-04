@@ -150,4 +150,19 @@ class StremioCatalogClientTest {
         assertEquals("Pilot", videos[2].title)
         assertTrue(StremioCatalogClient.parseVideos("{broken").isEmpty())
     }
+
+    @Test
+    fun `complete unpaged Stremio responses are not capped at one hundred items`() {
+        val catalog = StremioCatalogClient.Catalog(
+            "tmdb-addon", "TMDB", "https://example.org/manifest.json",
+            MediaType.MOVIE, "tmdb.top", "Popular", supportsSkip = false
+        )
+        for (count in listOf(0, 1, 19, 20, 21, 30, 31, 100, 101, 1000, 10000)) {
+            val metas = (1..count).joinToString(",") { """{"id":"tt$it","name":"Movie $it"}""" }
+            val items = StremioCatalogClient.parseItems("""{"metas":[$metas]}""", catalog)
+            assertEquals("response item count $count", count, items.size)
+            assertEquals(count, items.map { it.id }.distinct().size)
+            if (count > 0) assertEquals("Movie $count", items.last().name)
+        }
+    }
 }
