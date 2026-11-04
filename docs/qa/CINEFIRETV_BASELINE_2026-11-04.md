@@ -40,12 +40,13 @@ Original checkout I:/codex/lumorav2 remains at 099fb8b with existing uncommitted
 - A 40-catalog manifest test failed RED against the old 16-catalog-per-addon ceiling. Removing the artificial slice preserved 20 movie and 20 series catalog declarations; targeted Stremio tests GREEN.
 - Initial catalog HTTP fetches now use a tested max-3 concurrent scheduler instead of launching an unbounded number of active network calls. The concurrency test exercises 24 requests, checks a peak of 2-3 and preserves result ordering. Subsequent skip paging already had a separate max-3 semaphore. Network end-to-end latency, progressive rendering and rate limits remain NOT MEASURED.
 - Fresh local :app:assembleDebug PASS; full JVM suite: 448 executed, 434 passed, 14 unchanged QuickJS/JNI failures (#12). Combined Gradle command exits 1 because of those 14 failures, not build packaging.
-- Emulator-only, private visual tour captured Home, Live, Movies, Series, Sports and Discover. UIAutomator failed to acquire an idle state inside Search's onscreen keyboard; the Search screenshot was captured separately via adb screencap, but the automated hierarchy and remaining settings route are BLOCKED, not accepted.
+- The first private visual tour captured Home, Live, Movies, Series, Sports and Discover; its Search UIAutomator hierarchy failed to reach an idle state. The later full 8-screen run is recorded below.
 - Exact D-pad Movies route: focused tabFilms -> DOWN focused the first poster -> OK opened the Wildwood detail screen with detailPlayButton focused -> BACK restored focus to the same first poster at bounds [67,560][281,944]. The detail screenshot shows two distinct actions (Reproduzir / Procurar fontes), but neither source selection nor auto play was executed.
 - These UI checks used the preserved installed release com.lumora (5812), not the updated code. No APK installation or private data export to GitHub.
+- The emulator lab was regression-tested against the Search accessibility failure. It now captures an image privately even if UIAutomator is unavailable, reports unknown focused nodes explicitly and retains the platform error. A second 8-screen private gallery flow completed with Home/Live/Movies/Series/Sports/Discover/Settings hierarchy captured; Search screenshot captured with `hierarchy_status=UNAVAILABLE` (platform returned `null root node`). This validates evidence collection only, NOT Search D-pad focus. Python safety/QA tests: 9/9 PASS.
 
 ## Next
 1. Verify catalog pagination and UI reachability on a separately installed debug candidate; parser acceptance alone is insufficient.
-2. Audit the 16-catalog/addon limit with bounded request concurrency, plus stale pages, duplicates and absent skip support.
+2. Profile large catalog initial-load latency and skip-page fairness, stale/duplicate pages, absent skip support and UI focus on appended items.
 3. Expand Live/Movies/Series/Details focus tests and conduct 45-60-minute stress on a candidate build.
 4. Continue subtitle, source failover, performance, backup and signing/license gates before any TV deployment.

@@ -34,12 +34,13 @@ class LabError(RuntimeError):
     pass
 
 
-def command(args: list[str], *, timeout: int = 45) -> bytes:
+def command(args: list[str], *, timeout: int = 45, include_stderr: bool = False) -> bytes:
     result = subprocess.run(args, capture_output=True, timeout=timeout)
     if result.returncode:
         err = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
         raise LabError(f"Command failed ({result.returncode}): {err[:500]}")
-    return result.stdout
+    # Android uiautomator can report failure on stderr while returning exit code zero.
+    return result.stdout + (result.stderr if include_stderr else b"")
 
 
 class Emulator:
@@ -63,11 +64,13 @@ class Emulator:
                            "Physical TVs are never selected as a fallback.")
         self.serial = matching[0]
 
-    def call(self, *args: str, timeout: int = 45) -> bytes:
-        return command([self.adb, "-s", self.serial, *args], timeout=timeout)
+    def call(self, *args: str, timeout: int = 45, include_stderr: bool = False) -> bytes:
+        return command([self.adb, "-s", self.serial, *args],
+                       timeout=timeout, include_stderr=include_stderr)
 
-    def shell(self, *args: str, timeout: int = 45) -> str:
-        return self.call("shell", *args, timeout=timeout).decode("utf-8", "replace")
+    def shell(self, *args: str, timeout: int = 45, include_stderr: bool = False) -> str:
+        return self.call("shell", *args, timeout=timeout,
+                         include_stderr=include_stderr).decode("utf-8", "replace")
 
     def doctor(self) -> dict:
         api = self.shell("getprop", "ro.build.version.sdk").strip()
@@ -107,7 +110,7 @@ class Emulator:
         last_error = ""
         for attempt in range(3):
             try:
-                result = self.shell("uiautomator", "dump", remote, timeout=35)
+                result = self.shell("uiautomator", "dump", remote, timeout=35, include_stderr=True)
                 if "dumped to:" in result:
                     self.call("pull", remote, str(output))
                     return ET.parse(output).getroot()
@@ -157,21 +160,33 @@ class Emulator:
         destination = GALLERY if gallery else PRIVATE
         destination.mkdir(parents=True, exist_ok=True)
         xml_file = PRIVATE / f"{name}.xml"
-        root = self.hierarchy(xml_file)
+        root = None
+        hierarchy_error = None
+        try:
+            root = self.hierarchy(xml_file)
+        except (LabError, ET.ParseError) as exc:
+            hierarchy_error = str(exc)
+            if gallery:
+                raise LabError("Public gallery capture requires a verified accessibility hierarchy: "
+                               + hierarchy_error[:300])
         remote_png = "/sdcard/Download/lumora-lab-screen.png"
         self.shell("screencap", "-p", remote_png)
         screenshot = destination / f"{name}.png"
         self.call("pull", remote_png, str(screenshot))
         if not screenshot.read_bytes().startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
             raise LabError(f"Screenshot is not a valid PNG: {screenshot}")
-        nodes = list(root.iter("node"))
+        nodes = list(root.iter("node")) if root is not None else []
         focused = [node.attrib for node in nodes if node.get("focused") == "true"]
         summary = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "serial": self.serial, "package": PACKAGE,
-            "screenshot": str(screenshot), "hierarchy": str(xml_file),
-            "node_count": len(nodes),
-            "clickable_count": sum(n.get("clickable") == "true" for n in nodes),
+            "screenshot": str(screenshot),
+            "hierarchy": str(xml_file) if root is not None else None,
+            "hierarchy_status": "CAPTURED" if root is not None else "UNAVAILABLE",
+            "hierarchy_error": hierarchy_error,
+            "node_count": len(nodes) if root is not None else None,
+            "clickable_count": sum(n.get("clickable") == "true" for n in nodes)
+                               if root is not None else None,
             "focused": focused[:3],
             "public_gallery": gallery,
         }

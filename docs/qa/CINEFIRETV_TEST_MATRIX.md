@@ -28,8 +28,9 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | PLY-01 PT-BR subtitles | NOT RUN | Non-PT audio, one layer. |
 | PLY-02 PT dubbed | NOT RUN | No forced captions. |
 | PLY-03 errors/recovery | NOT RUN | Bounded retry/failover. |
-| VIS-01 snapshots | PARTIAL | Private Home/Live/Movies/Series/Sports/Discover and Movies detail; no approved goldens. |
-| NAV-SEARCH automation | BLOCKED | Search keyboard UIAutomator reports 'could not get idle state'; direct screenshot possible; interactive D-pad suite pending. |
+| VIS-01 snapshots | PARTIAL | 8 private UI captures (Search image only) and Movies detail; no approved goldens. |
+| NAV-SEARCH automation | BLOCKED | Search image captured privately via fallback, but UIAutomator returned 'null root node'; D-pad focus remains unverified. |
+| TOOL-01 emulator lab | PASS (capture behavior) | 9 Python tests GREEN; all 8 gallery screens captured privately, 7 with UI tree and Search explicitly UNAVAILABLE. |
 | REL-01 backup/restore | BLOCKED | Prior APK inventoried, restore not tested. |
 | REL-02 signed release | BLOCKED | Licensing, native tests, signing and TV approval. |
 

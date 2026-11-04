@@ -2,7 +2,9 @@
 """Pure unit tests for the emulator-only control and privacy guards."""
 import importlib.util
 import pathlib
+import tempfile
 import unittest
+from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
@@ -58,6 +60,41 @@ class EmulatorSafetyTests(unittest.TestCase):
         emulator = object.__new__(lab.Emulator)
         with self.assertRaisesRegex(lab.LabError, "1920x1080"):
             emulator.tap(1920, 0)
+
+    def test_command_can_preserve_adb_stderr_even_when_exit_code_is_zero(self):
+        fake_process = SimpleNamespace(
+            returncode=0, stdout=b"", stderr=b"ERROR: could not get idle state."
+        )
+        with patch.object(lab.subprocess, "run", return_value=fake_process):
+            try:
+                result = lab.command(["adb", "shell", "uiautomator", "dump"], include_stderr=True)
+            except TypeError:  # RED against the former stdout-only API
+                result = b""
+        self.assertIn(b"could not get idle state", result)
+
+    def test_private_snapshot_retains_image_when_accessibility_tree_is_unavailable(self):
+        emulator = object.__new__(lab.Emulator)
+        emulator.serial = "emulator-5554"
+        png_header = bytes([137, 80, 78, 71, 13, 10, 26, 10])
+        with tempfile.TemporaryDirectory() as temporary, patch.object(lab, "PRIVATE", pathlib.Path(temporary)):
+            with patch.object(emulator, "hierarchy", side_effect=lab.LabError("could not get idle state")):
+                with patch.object(emulator, "shell", return_value=""):
+                    def pull_image(*args, **_):
+                        pathlib.Path(args[2]).write_bytes(png_header + b"fixture")
+                        return b""
+                    with patch.object(emulator, "call", side_effect=pull_image):
+                        try:
+                            result = emulator.snapshot("search-ui-unavailable")
+                        except lab.LabError:  # RED: the old snapshot discarded the screenshot
+                            result = {}
+
+            self.assertIn("screenshot", result)
+            self.assertTrue(pathlib.Path(result["screenshot"]).is_file())
+            self.assertEqual("UNAVAILABLE", result["hierarchy_status"])
+            self.assertIsNone(result["hierarchy"])
+            self.assertIsNone(result["node_count"])
+            self.assertEqual([], result["focused"])
+            self.assertIn("idle state", result["hierarchy_error"])
 
     def test_snapshot_names_cannot_escape_directories(self):
         self.assertIsNone(lab.NAME_RE.fullmatch("../private"))
