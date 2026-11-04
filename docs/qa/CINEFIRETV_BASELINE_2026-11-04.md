@@ -45,8 +45,16 @@ Original checkout I:/codex/lumorav2 remains at 099fb8b with existing uncommitted
 - These UI checks used the preserved installed release com.lumora (5812), not the updated code. No APK installation or private data export to GitHub.
 - The emulator lab was regression-tested against the Search accessibility failure. It now captures an image privately even if UIAutomator is unavailable, reports unknown focused nodes explicitly and retains the platform error. A second 8-screen private gallery flow completed with Home/Live/Movies/Series/Sports/Discover/Settings hierarchy captured; Search screenshot captured with `hierarchy_status=UNAVAILABLE` (platform returned `null root node`). This validates evidence collection only, NOT Search D-pad focus. Python safety/QA tests: 9/9 PASS.
 
+## Third verified QA batch, debug candidate and first-run D-pad
+- Verified an existing `com.lumora.debug` 5812 installation on the same API 28 emulator. Backed up its previous APK privately to `I:/codex/cinefiretv-audit-private/2026-11-04/installed_debug_before_issue20.apk`. Previous and newly built APKs share the same debug signer SHA-256 fingerprint; `adb -s emulator-5554 install -r` succeeded. No uninstall/clear-data, and release `com.lumora` is unchanged.
+- The upgraded debug app has no configured providers, a useful isolated first-run fixture. Do **not** select Public Streaming Content during QA: it installs remote scraper/stream plugins; no such action was taken.
+- First-run focus defect reproduced on the debug APK: after process restart in touch mode and DPAD_DOWN, focus remained on the root FrameLayout (RED). On-screen TAB then DOWN could reach the setup actions, isolating the missing initial touch-mode focus handoff.
+- Fixed `showEmptyState()` to allow the first setup action to receive focus in touch mode, matching existing overlay focus handling. Same emulator-only `tools/issue20_empty_focus_smoke.py`: RED `focus_on_empty_action=false`, GREEN `true` with focused ID `com.lumora.debug:id/emptyChooseBoth`. It does not press OK or add providers.
+- Corrected the emulator lab's explicit debug package target and Activity component, and reject Android `am start` error output even when the shell returns exit code 0. Python emulator safety tests: 12/12 PASS.
+- Fresh `:app:assembleDebug` plus targeted Stremio JVM suite: PASS (48 Gradle tasks, 11 executed). A subsequent full JVM run is pending; last full count remains 448 total / 14 known QuickJS/JNI failures. The full 45-60-minute D-pad stress is still NOT RUN.
+
 ## Next
-1. Verify catalog pagination and UI reachability on a separately installed debug candidate; parser acceptance alone is insufficient.
+1. Verify catalog pagination and UI reachability with synthetic/public fixtures in the isolated debug candidate; an empty initial profile does not exercise the catalog network path.
 2. Profile large catalog initial-load latency and skip-page fairness, stale/duplicate pages, absent skip support and UI focus on appended items.
 3. Expand Live/Movies/Series/Details focus tests and conduct 45-60-minute stress on a candidate build.
 4. Continue subtitle, source failover, performance, backup and signing/license gates before any TV deployment.

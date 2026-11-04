@@ -5,6 +5,7 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | ID | Status | Evidence / next action |
 | --- | --- | --- |
 | ENV-01 emulator | PASS | API 28, emulator-5554, 1920x1080, 320dpi, release 5812. |
+| ENV-02 debug candidate | PASS (installation only) | com.lumora.debug updated via same-signer install -r; prior APK retained privately; release unaffected. |
 | BUILD-01 debug | PASS (uncached) | assembleDebug --rerun-tasks, 48/48 tasks. |
 | UNIT-01 JVM | FAIL (known) | 448 tests, 434 passed, 14 unchanged QuickJS/JNI failures (#12). |
 | CAT-INGEST M3U boundaries | PASS (parser only) | 0 to 10,000 VOD entries plus 1,600 LIVE in mixed fixture. |
@@ -12,6 +13,7 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | CAT-STREMIO 40 catalog manifest | PASS (enumeration only) | 16 ceiling caught RED; 40 recognized GREEN (20 movies, 20 series). |
 | CAT-STREMIO initial concurrency | PASS (scheduler only) | 24 tasks, peak 2-3, results ordered; end-to-end loading latency NOT RUN. |
 | NAV-01 Home | PARTIAL | Live to Home UP LEFT OK; homeHeroPlay focused. |
+| NAV-EMPTY first run | PASS (debug) | RED: root focus after DOWN; GREEN: emptyChooseBoth after touch-mode focus fix; emulator-only regression. |
 | NAV-02 Details/Player Back | PARTIAL | Installed release: Movies tabFilms -> DOWN first poster -> OK detailPlayButton -> BACK same first poster bounds; Player NOT RUN. |
 | NAV-03 Rapid OK/Back | NOT RUN | Deterministic extended stress. |
 | NAV-04 Async tab changes | NOT RUN | Stale request/focus checks. |
@@ -30,7 +32,7 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | PLY-03 errors/recovery | NOT RUN | Bounded retry/failover. |
 | VIS-01 snapshots | PARTIAL | 8 private UI captures (Search image only) and Movies detail; no approved goldens. |
 | NAV-SEARCH automation | BLOCKED | Search image captured privately via fallback, but UIAutomator returned 'null root node'; D-pad focus remains unverified. |
-| TOOL-01 emulator lab | PASS (capture behavior) | 9 Python tests GREEN; all 8 gallery screens captured privately, 7 with UI tree and Search explicitly UNAVAILABLE. |
+| TOOL-01 emulator lab | PASS (capture behavior) | 12 Python tests GREEN; all 8 screens private, 7 with UI tree and Search explicitly UNAVAILABLE; validated debug app target. |
 | REL-01 backup/restore | BLOCKED | Prior APK inventoried, restore not tested. |
 | REL-02 signed release | BLOCKED | Licensing, native tests, signing and TV approval. |
 

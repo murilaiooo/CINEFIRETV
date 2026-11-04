@@ -42,6 +42,37 @@ class EmulatorSafetyTests(unittest.TestCase):
         with patch.object(lab, "command", side_effect=fake_command):
             self.assertEqual(lab.Emulator().serial, "emulator-5554")
 
+    def test_debug_target_launches_only_the_isolated_debug_package(self):
+        def fake_command(arguments, **_):
+            if arguments[1] == "devices":
+                return b"List of devices attached\nemulator-5554\tdevice\n"
+            return b"Lumora_FireTV7_API28\nOK\n"
+        with patch.object(lab, "command", side_effect=fake_command):
+            try:
+                emulator = lab.Emulator(package="com.lumora.debug")
+            except TypeError:
+                self.fail("Emulator cannot select the installed debug application")
+        self.assertEqual("com.lumora.debug", emulator.package)
+        with patch.object(emulator, "shell") as shell:
+            emulator.launch()
+        shell.assert_called_once_with("am", "start", "-n",
+                                      "com.lumora.debug/com.lumora.MainActivity")
+
+    def test_launcher_rejects_android_activity_errors_even_when_adb_exits_zero(self):
+        emulator = object.__new__(lab.Emulator)
+        emulator.package = "com.lumora.debug"
+        with patch.object(emulator, "shell", return_value="Error type 3: Activity class does not exist"):
+            with self.assertRaisesRegex(lab.LabError, "Activity"):
+                emulator.launch()
+
+    def test_arbitrary_application_id_is_never_a_valid_emulator_target(self):
+        try:
+            lab.Emulator(package="com.untrusted.other")
+        except lab.LabError as error:
+            self.assertIn("package", str(error).lower())
+        except TypeError:
+            self.fail("Arbitrary application selection is not validated")
+
     def test_accessibility_label_matching_and_clickable_priority(self):
         root = ET.fromstring(
             '<hierarchy><node text="" content-desc="Filmes" clickable="false"/>'
@@ -75,6 +106,7 @@ class EmulatorSafetyTests(unittest.TestCase):
     def test_private_snapshot_retains_image_when_accessibility_tree_is_unavailable(self):
         emulator = object.__new__(lab.Emulator)
         emulator.serial = "emulator-5554"
+        emulator.package = lab.PACKAGE
         png_header = bytes([137, 80, 78, 71, 13, 10, 26, 10])
         with tempfile.TemporaryDirectory() as temporary, patch.object(lab, "PRIVATE", pathlib.Path(temporary)):
             with patch.object(emulator, "hierarchy", side_effect=lab.LabError("could not get idle state")):

@@ -499,6 +499,9 @@ internal fun MainActivity.showEmptyState() {
     fun focusFirstAction(): Boolean {
         val target = binding.emptyChooseProvider.takeIf { it.isShown }
             ?: return false
+        // ADB/TV remotes can enter this screen while the window is still in touch mode.
+        // Without touch-mode focusability, the root retains focus and D-pad cannot move.
+        target.isFocusableInTouchMode = true
         return target.requestFocus()
     }
     binding.emptyState.post { if (!focusFirstAction()) binding.emptyState.post { focusFirstAction() } }
