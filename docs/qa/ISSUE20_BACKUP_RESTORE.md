@@ -55,3 +55,17 @@ actual user backups. Signed-release restore/update continuity remains separate.
 ## Result
 
 **PASS, 2026-11-04.** QA and QA-AndroidTest APKs compiled with Gradle (72 tasks, 1m 58s), installed successfully to emulator-5554. The instrumentation returned `summary=PASS isolated=com.lumora.qa exportBytes=1926 settingsImported=10 providersImported=1 confirmationRequired=true checksumTamperRejected=true`, `INSTRUMENTATION_CODE: -1`, exit code 0. The initial test-package-UID failure above is retained for diagnosis; no original/debug app data was modified. This verifies a controlled synthetic backup, **not** signed-release recovery or real user data.
+
+### Repeatability regression (RED → GREEN)
+
+Running the probe again after launching the QA app yielded a different fixture:
+2,452 bytes and 16 imported settings because `com.lumora.qa` accumulated
+settings between runs. A new exact 10-setting assertion failed intentionally
+(`restored=16`, instrumentation code 0). The probe now clears **only** the
+separate disposable QA app's own `iptv_prefs` after verifying package ID,
+Android 9 and emulator hardware, then seeds its fake provider and settings.
+An intermediate run confirmed the original 10-setting baseline, and **two
+consecutive runs** with the final 10-setting assertion returned identical
+results: `exportBytes=1926 settingsImported=10 providersImported=1`,
+`INSTRUMENTATION_CODE: -1`, process exit 0. No production or original-debug
+preferences were cleared.

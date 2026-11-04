@@ -31,6 +31,9 @@ internal object Issue20BackupRestoreProbe {
         }
 
         val prefs = context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+        // This is the disposable .qa UID only. Reset previous QA-run preferences
+        // so the export fixture has a stable baseline every run.
+        check(prefs.edit().clear().commit())
         check(prefs.edit()
             .putString(PREF_UI_LANGUAGE, "fr")
             .putInt(PREF_SUBTITLE_SIZE, 3)
@@ -57,8 +60,8 @@ internal object Issue20BackupRestoreProbe {
             .commit())
         IptvProviderStore.save(prefs, emptyList())
         val restored = runBlocking { backup.importFrom(backupUri) }
-        check(restored.errorMessage == null && restored.settingsImported >= 2) {
-            "Synthetic import failed: ${restored.errorMessage ?: "no settings restored"}"
+        check(restored.errorMessage == null && restored.settingsImported == 10) {
+            "Expected the stable 10-setting QA baseline; restored=${restored.settingsImported}: ${restored.errorMessage ?: "unexpected preference state"}"
         }
         check(prefs.getString(PREF_UI_LANGUAGE, null) == "fr")
         check(prefs.getInt(PREF_SUBTITLE_SIZE, -1) == 3)
