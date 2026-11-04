@@ -14,7 +14,7 @@ This is a privately maintained, noncommercial Android TV derivative. Upstream Lu
 
 ## Engineering workflow
 
-1. Read `docs/PROJECT_KNOWLEDGE_INDEX.md`, `docs/PROJECT_DECISIONS.md`, `PRODUCT.md` and `DESIGN.md`.
+1. Read `docs/PROJECT_KNOWLEDGE_INDEX.md`, `docs/GITHUB_WORKBOARD_2026-11-04.md`, `docs/PROJECT_DECISIONS.md`, `PRODUCT.md` and `DESIGN.md`. Follow the research atlas/runbook only where current issue contracts and verified source justify the technique.
 2. Follow the installed Impeccable native Android guidance for screen critique, audit, polish, harden, adaptation and extraction.
 3. Work in batches of roughly five screens, record private before/after captures, inspect focus and Back, and verify real UI states.
 4. Make small reversible changes, run Gradle builds/tests, and commit only verified files. Preserve unrelated untracked work.

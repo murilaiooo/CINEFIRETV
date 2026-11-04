@@ -44,3 +44,8 @@ CLAUDE.md
 # Locally installed design tooling and session caches (reinstall with npx impeccable).
 .agents/skills/impeccable/
 .impeccable/
+
+# Emulator QA output must be reviewed before explicit publication.
+__pycache__/
+*.pyc
+docs/screenshots/

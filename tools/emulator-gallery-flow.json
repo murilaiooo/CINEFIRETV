@@ -1,0 +1,77 @@
+{
+  "description": "TV navigation gallery. The Search activity temporarily hides the top navigation; Back returns to the main tabs.",
+  "steps": [
+    {
+      "action": "click_text",
+      "text": "Início"
+    },
+    {
+      "action": "capture",
+      "name": "01-home"
+    },
+    {
+      "action": "click_text",
+      "text": "TV ao vivo"
+    },
+    {
+      "action": "capture",
+      "name": "02-live-tv"
+    },
+    {
+      "action": "click_text",
+      "text": "Filmes"
+    },
+    {
+      "action": "capture",
+      "name": "03-movies"
+    },
+    {
+      "action": "click_text",
+      "text": "Séries"
+    },
+    {
+      "action": "capture",
+      "name": "04-series"
+    },
+    {
+      "action": "click_text",
+      "text": "Esportes"
+    },
+    {
+      "action": "capture",
+      "name": "05-sports"
+    },
+    {
+      "action": "click_text",
+      "text": "Descobrir"
+    },
+    {
+      "action": "capture",
+      "name": "06-discover"
+    },
+    {
+      "action": "click_text",
+      "text": "Pesquisar"
+    },
+    {
+      "action": "capture",
+      "name": "07-search"
+    },
+    {
+      "action": "key",
+      "key": "BACK"
+    },
+    {
+      "action": "key",
+      "key": "BACK"
+    },
+    {
+      "action": "click_text",
+      "text": "Configurações"
+    },
+    {
+      "action": "capture",
+      "name": "08-settings"
+    }
+  ]
+}

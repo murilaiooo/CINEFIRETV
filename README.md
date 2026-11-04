@@ -54,7 +54,12 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 
 | Start here | Purpose |
 | --- | --- |
+| [GitHub workboard](docs/GITHUB_WORKBOARD_2026-11-04.md) | Active issue/PR triage, integrated state and ordered acceptance gates |
+| [Navigation stress audit](docs/CINEFIRETV_NAVIGATION_STRESS.md) | Remote-key routes, fixes and pending verification |
 | [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
+| [Reference atlas and quality runbook](docs/research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | Curated Android engineering patterns and test/release plan |
+| [Emulator lab](tools/EMULATOR_LAB.md) | Emulator-safe diagnostics and screenshot procedures |
+| [UI iteration feasibility](docs/LIVE_EDIT_FEASIBILITY_AUDIT.md) | Measured debug iteration and Apply Changes limitations |
 | [Product decisions](docs/PROJECT_DECISIONS.md) | Features, compatibility and accepted behavior |
 | [Knowledge index](docs/PROJECT_KNOWLEDGE_INDEX.md) | Engineering history and evidence hierarchy |
 | [Feature map](docs/FEATURE_AND_CODE_MAP.md) | Kotlin modules and implementation ownership |

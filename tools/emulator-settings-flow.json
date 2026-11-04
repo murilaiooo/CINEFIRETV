@@ -1,0 +1,37 @@
+{
+  "description": "Capture noncredential settings sections from an already opened Settings screen.",
+  "steps": [
+    {
+      "action": "click_text",
+      "text": "Reprodução"
+    },
+    {
+      "action": "capture",
+      "name": "09-playback"
+    },
+    {
+      "action": "click_text",
+      "text": "Backup & restauração"
+    },
+    {
+      "action": "capture",
+      "name": "10-backup-restore"
+    },
+    {
+      "action": "click_text",
+      "text": "Filtros"
+    },
+    {
+      "action": "capture",
+      "name": "11-filters"
+    },
+    {
+      "action": "click_text",
+      "text": "Geral"
+    },
+    {
+      "action": "capture",
+      "name": "12-general"
+    }
+  ]
+}

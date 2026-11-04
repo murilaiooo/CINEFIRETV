@@ -14,7 +14,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-08 | REQUIREMENT | Do not support BitTorrent/magnet playback. A torrent engine was removed, but remaining debrid/plugin magnet references require audit and regression tests. |
 | DEC-09 | SOURCE | Personal updates disabled through PERSONAL_UPDATES_DISABLED in current source; cosmetic redesign must not reactivate nagging prompts. |
 | DEC-10 | REQUIREMENT | Prefer PT-BR or Portuguese subtitles automatically when available, yellow text with black outline, readable size and exactly one active subtitle layer. |
-| DEC-11 | PROPOSED | New subtitle appearance controls and preview are user-requested additions but NOT implemented. Test format limitations; keep as separate work package. |
+| DEC-11 | SOURCE + UNVERIFIED RUNTIME 2026-11-04 | Subtitle Find/Appearance/Sync controls and a single-caption rendering path are present in current source. Real-language/format, embedded/external track transitions and one-layer behavior still require emulator and device tests (#20). |
 | DEC-12 | REQUIREMENT | Optimize performance without interfering with working 4K playback, decode buffers, underlying player, provider failover or TV software. |
 | DEC-13 | HISTORY + REQUIREMENT | Two-pane multiview used; 3–4 panes desired ONLY if CPU/RAM/codec/network/provider limits prove feasible. |
 | DEC-14 | REQUIREMENT | Do not add CineJoy-only Watch Party, account login, Febbox, ads or fictional settings/services. |
@@ -30,5 +30,7 @@ Status codes: REQUIREMENT is requested behavior; SOURCE means observed in checke
 | DEC-24 | REQUIREMENT 2026-11-03 (#17, #18) | Movies/Series list only real VOD, complete provider catalogs (no first-30 caps), virtualized rows, bounded artwork loading; no duplicate pages or fake controls. |
 | DEC-25 | REQUIREMENT 2026-11-04 | Rename visible product to CINEFIRETV and replace launcher/Leanback/splash/in-app visual branding. Preserve applicationId and namespace com.lumora, data, backups, signing path and upstream attribution. |
 | DEC-26 | REQUIREMENT 2026-11-04 | Apply Midnight Sapphire color tokens, two-line TV hero title, seeded Movies/Series spotlight and batch-by-batch emulator screenshot/focus verification. Never claim physical TV results from emulator tests. |
+| DEC-27 | RELEASE GATE 2026-11-04 | GitHub `LICENSE` is currently empty despite Lumora derivative source. Verify original notices, rights and distribution terms before any public/signed release; a closed, unmerged prior PR #11 is not proof of resolution. |
+| DEC-28 | REQUIREMENT 2026-11-04 | Treat #15–#18 as active screen/data acceptance contracts and #20 as the QA umbrella. Completed code, emulator observation and production acceptance are separate statuses. |
 
 A historical observation is not continuous verification. If multiple requirements conflict, preserve functioning app and user data, then explicitly document tradeoffs rather than silently removing features.
