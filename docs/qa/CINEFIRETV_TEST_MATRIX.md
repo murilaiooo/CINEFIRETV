@@ -20,7 +20,7 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | NAV-04 Async tab changes | NOT RUN | Stale request/focus checks. |
 | NAV-05 Background/resume | NOT RUN | Restore usable focus. |
 | NAV-SMOKE directional 120 keys | PASS (short smoke only) | 15.4 s, zero command errors. |
-| PERF-01 45-60 minute stress | IN PROGRESS | Finite 2700-s debug-only movie-detail D-pad stress started; 20-s smoke passed 4 cycles/16 keys. Final result pending, not yet PASS. |
+| PERF-01 45-60 minute stress | FAIL (instrumentation, no app failure established) | Requested 2,700 s, aborted after 1,103.7 s / 210 focus-validated cycles / 926 keys when Android 9 UIAutomator returned `null root node` 3 times. App PID 9452 and Activity focus survived, manual UI dump subsequently succeeded; debug PSS 88,772–92,365 KiB. A single bounded recovery/retest is pending. |
 | PERF-02 graphics | PARTIAL | 873 frames, 90.15% janky in emulator. |
 | CAT-01 19/20/21/30/31 UI | NOT RUN | Parser boundary tests passed; screen-level reachability pending. |
 | CAT-02 1000/10000 VOD | PARTIAL | 10,000 synthetic movies imported into debug; Movies shows Action (2500) with See All. Last item and end-to-end pagination not yet navigated. |

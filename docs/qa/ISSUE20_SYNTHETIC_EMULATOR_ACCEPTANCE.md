@@ -43,7 +43,7 @@ technique; it is not an endorsed production import workflow or an app fix.
 | Movies navigation | From the live card, UP/RIGHT/RIGHT selected the Series tab; LEFT/OK/DOWN moved to the first Movies poster. | PASS for recorded path |
 | Detail and Back | OK opened QA Movie 00001 details focused on `detailPlayButton`; BACK returned focus to the same poster (bounds `[67,560][281,944]`). | PASS for recorded path |
 | Source selection | Synthetic debug profile has no scraper/search plugins, so its detail only displays Play; the installed release had displayed Play and Search as separate actions. | NOT VERIFIED end to end |
-| Long D-pad stress | `tools/issue20_dpad_stress.py` strictly bounds duration to 10–3600 seconds, always targets the exact debug AVD, and only invokes OK on a synthetic movie poster. | IN PROGRESS; no PASS claim until final 2700-second report |
+| Long D-pad stress | First 2,700-s attempt stopped at 1,103.7 s after 210 validated cycles and 926 keys: UIAutomator returned `null root node` on three consecutive reads. App PID and Activity survived; subsequent direct hierarchy dump succeeded. | FAIL (automation), app navigation failure not demonstrated; one bounded retest pending |
 
 All screenshots, accessibility trees, UI traces and raw memory diagnostics remain
 outside the repository under `I:/codex/lumorav2-debug-backups/emulator-lab`.
@@ -52,16 +52,17 @@ No user provider URLs, account tokens, app backups or screenshots are committed.
 ## Regression and reproducibility
 
 ```powershell
-python -m unittest tools/test_emulator_lab.py tools/test_issue20_synthetic_m3u.py tools/test_issue20_dpad_stress.py -v
+python -m unittest discover -s tools -p 'test_*.py' -v
 ```
 
-18/18 Python tests passed on Windows. The generator tests were observed RED
-before implementation (missing module), then GREEN; the stress safety tests
-were also observed RED first, then GREEN. A 20-second app-level smoke passed
-four OK/Back/right/left cycles, 16 injected keys and debug PSS sampled at
-88,943–96,175 KiB. The 45-minute stress report is private and remains
-pending; its runner fails closed on focus drift, process replacement and
-non-debug app targets.
+23/23 Python tests passed on Windows, including the separate offline playback
+fixture tests. Initial fixture tests failed before implementation and passed
+after it; the transient hierarchy-recovery tests likewise failed before the
+bounded five-attempt fix and passed afterward. A 20-second app-level smoke
+passed four OK/Back/right/left cycles, 16 injected keys and debug PSS of
+88,943–96,175 KiB. The initial long-run failure record is retained privately
+and is **not** presented as 45-minute navigation acceptance. The runner fails
+closed on focus drift, process replacement and non-debug app targets.
 
 ## Still required
 

@@ -128,6 +128,33 @@ class EmulatorSafetyTests(unittest.TestCase):
             self.assertEqual([], result["focused"])
             self.assertIn("idle state", result["hierarchy_error"])
 
+    def test_hierarchy_recovers_from_three_transient_null_root_responses(self):
+        emulator = object.__new__(lab.Emulator)
+        replies = ["ERROR: null root node returned by UiTestAutomationBridge."] * 3 + [
+            "UI hierchary dumped to: /sdcard/Download/lumora-lab-hierarchy.xml"
+        ]
+        # The platform typo is spelled "hierchary" but the stable suffix is "dumped to:".
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = pathlib.Path(temporary) / "focus.xml"
+            def transfer(*args):
+                destination.write_text('<hierarchy><node focused="true"/></hierarchy>', encoding="utf-8")
+                return b""
+            with patch.object(emulator, "shell", side_effect=replies) as shell:
+                with patch.object(emulator, "call", side_effect=transfer):
+                    with patch.object(lab.time, "sleep"):
+                        root = emulator.hierarchy(destination)
+            self.assertEqual("true", next(root.iter("node")).get("focused"))
+            self.assertEqual(4, shell.call_count)
+
+    def test_hierarchy_retries_are_finite_when_platform_never_returns_root(self):
+        emulator = object.__new__(lab.Emulator)
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = pathlib.Path(temporary) / "focus.xml"
+            with patch.object(emulator, "shell", return_value="ERROR: null root node"):
+                with patch.object(lab.time, "sleep"):
+                    with self.assertRaisesRegex(lab.LabError, "after 5 attempts"):
+                        emulator.hierarchy(destination)
+
     def test_snapshot_names_cannot_escape_directories(self):
         self.assertIsNone(lab.NAME_RE.fullmatch("../private"))
         self.assertIsNotNone(lab.NAME_RE.fullmatch("10-backup-restore"))

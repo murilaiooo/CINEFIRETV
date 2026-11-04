@@ -117,7 +117,11 @@ class Emulator:
         output.parent.mkdir(parents=True, exist_ok=True)
         remote = "/sdcard/Download/lumora-lab-hierarchy.xml"
         last_error = ""
-        for attempt in range(3):
+        # Android 9's accessibility bridge can transiently return no root while the
+        # Activity remains focused and alive. Allow two extra bounded reads; never
+        # accept a stale XML file as proof of current focus.
+        max_attempts = 5
+        for attempt in range(max_attempts):
             try:
                 result = self.shell("uiautomator", "dump", remote, timeout=35, include_stderr=True)
                 if "dumped to:" in result:
@@ -127,7 +131,7 @@ class Emulator:
             except (LabError, ET.ParseError) as exc:
                 last_error = str(exc)
             time.sleep(0.4 * (attempt + 1))
-        raise LabError(f"UI Automator failed after 3 attempts: {last_error[:500]}")
+        raise LabError(f"UI Automator failed after {max_attempts} attempts: {last_error[:500]}")
 
     @staticmethod
     def match_node(root: ET.Element, text: str) -> ET.Element | None:
