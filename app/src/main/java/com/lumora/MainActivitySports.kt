@@ -17,6 +17,7 @@ import com.lumora.model.Channel
 import com.lumora.sports.SportsChannelMatcher
 import com.lumora.sports.SportsConfig
 import com.lumora.sports.SportsDayBoard
+import com.lumora.sports.SportsFeedIssueFilter
 import com.lumora.sports.SportsFixture
 import com.lumora.sports.Sport
 import com.lumora.sports.SportsRepository
@@ -374,10 +375,10 @@ private suspend fun MainActivity.allGuideRows(
     return out
 }
 
-/** The no-fixture board's notices: why the board is not showing fixtures, and whether the
- *  catalogue is still loading behind it. */
-private fun MainActivity.sportsNoticeRows(board: SportsDayBoard): List<SportsListItem> {
-    val out = ArrayList<SportsListItem>(3)
+/** Status notices for missing or unavailable optional feeds, scoped to the selected sport.
+ *  The renderer positions them after playable guide rows, or before an empty-board state. */
+private fun MainActivity.sportsNoticeRows(board: SportsDayBoard, filter: Sport?): List<SportsListItem.Notice> {
+    val out = ArrayList<SportsListItem.Notice>(3)
     if (!board.configured) {
         out.add(SportsListItem.Notice(getString(R.string.sports_no_feeds), getString(R.string.sports_no_feeds_caption)))
     } else if (board.statuses.isEmpty() && board.fixtures.isEmpty()) {
@@ -386,7 +387,15 @@ private fun MainActivity.sportsNoticeRows(board: SportsDayBoard): List<SportsLis
         // outright before the guide's own list.
         out.add(SportsListItem.Notice(getString(R.string.sports_empty_day), getString(R.string.sports_empty_day_caption)))
     }
-    out.addAll(board.statuses.map { sportsStatusNotice(it) })
+    val issues = SportsFeedIssueFilter.relevantIssues(board.statuses, filter)
+    if (issues.size > 1) {
+        out.add(SportsListItem.Notice(
+            getString(R.string.sports_feeds_partial_title, issues.size),
+            getString(R.string.sports_feeds_partial_caption)
+        ))
+    } else {
+        out.addAll(issues.map { sportsStatusNotice(it) })
+    }
     // The catalogue is still loading (or no provider is configured): there is nothing to match a
     // guide row to yet, and saying so beats an empty board. The guide's own rows are left out of
     // the board in that case - they are rows on channels this screen cannot name or play.
@@ -520,8 +529,8 @@ private fun MainActivity.renderSportsBoard() {
         (filter == null || fixture.sport == filter) && fixture.id !in state.playableFixtureIds
     }
 
-    val out = ArrayList<SportsListItem>(fixtures.size + guide.size + 8)
-    out.addAll(sportsNoticeRows(state.board))
+    val notices = sportsNoticeRows(state.board, filter)
+    val out = ArrayList<SportsListItem>(fixtures.size + guide.size + notices.size + 8)
     if (state.board.fixtures.isNotEmpty() || liveChannels.isNotEmpty()) {
         // The mode picks the half of the day on screen: Live now is the games in play plus what
         // the guide says is on the sports channels right now (a Grand Prix at 14:00 is on air
@@ -556,6 +565,13 @@ private fun MainActivity.renderSportsBoard() {
                 }
             )
         }
+    }
+    // Optional external feed failures must not bury playable TV-guide cards beneath warnings.
+    // Keep warnings visible after content; show them first only in a genuinely empty board.
+    if (out.any { it is SportsListItem.Event || it is SportsListItem.GuideEvent }) {
+        out.addAll(notices)
+    } else {
+        out.addAll(0, notices)
     }
     // The focus request rides the commit callback instead of being posted beside the submit:
     // submitList() diffs asynchronously, and a request posted before the new rows exist finds
@@ -689,6 +705,14 @@ private fun MainActivity.buildFixtureSectionRows(
 
 private fun MainActivity.sportsStatusNotice(status: com.lumora.sports.SportsProviderStatus): SportsListItem.Notice {
     val sport = status.sport?.let { getString(it.labelRes) }.orEmpty()
+    if (status.ok) {
+        // A provider may return some dates before its daily API budget runs out.
+        // Do not claim it is unavailable, and never expose its raw account response.
+        return SportsListItem.Notice(
+            getString(R.string.sports_provider_partial, status.name, sport),
+            getString(R.string.sports_provider_partial_caption)
+        )
+    }
     val rawDetail = status.detail?.trim()
     // API-Sports may return its whole JSON error object (including URLs and account metadata).
     // Treat it as a configuration problem, not as user-facing copy on a 10-foot interface.

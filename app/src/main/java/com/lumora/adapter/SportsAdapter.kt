@@ -152,6 +152,16 @@ class SportsAdapter(
         /** Fast D-pad/fling scrolling flies rows past in well under this; a row that never
          *  settles never costs a logo fetch at all. */
         private const val LOGO_DEBOUNCE_MS = 150L
+
+        /** Compact guide cards use a brief ending label; wider rows keep the full phrase. */
+        internal fun guideUntilLabelRes(isCard: Boolean): Int =
+            if (isCard) R.string.sports_until_compact else R.string.sports_until
+
+        /** A next-day end time needs a day cue, but the weekday plus clock overflows
+         *  four-column cards when Android accessibility text is enlarged. */
+        internal fun shouldUseNextDayEndLabel(isCard: Boolean, startMillis: Long, stopMillis: Long): Boolean =
+            isCard && !SportsTime.isSameLocalDay(startMillis, stopMillis) &&
+                SportsTime.isSameLocalDay(stopMillis, SportsTime.plusDays(startMillis, 1))
     }
 
     /**
@@ -464,19 +474,25 @@ class SportsAdapter(
                 dayTimeFormat.format(Date(startMillis))
             }
             if (item.stopTimestamp > item.startTimestamp) {
-                status.text = context.getString(
-                    R.string.sports_until,
-                    if (SportsTime.isSameLocalDay(stopMillis, startMillis)) {
-                        timeFormat.format(Date(stopMillis))
-                    } else {
-                        dayTimeFormat.format(Date(stopMillis))
-                    }
-                )
+                val fullDayEnd = dayTimeFormat.format(Date(stopMillis))
+                val shortEnd = timeFormat.format(Date(stopMillis))
+                val nextDayCard = shouldUseNextDayEndLabel(item.isCard, startMillis, stopMillis)
+                status.text = if (nextDayCard) {
+                    context.getString(R.string.sports_until_next_day_compact, shortEnd)
+                } else {
+                    context.getString(
+                        guideUntilLabelRes(item.isCard),
+                        if (SportsTime.isSameLocalDay(stopMillis, startMillis)) shortEnd else fullDayEnd
+                    )
+                }
+                // Keep the weekday and spoken 'until' even when the visible pill must be tiny.
+                status.contentDescription = context.getString(R.string.sports_until, fullDayEnd)
                 status.setBackgroundResource(R.drawable.bg_sports_neutral_pill)
                 status.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
                 status.visibility = View.VISIBLE
             } else {
                 status.text = null
+                status.contentDescription = null
                 status.visibility = View.GONE
             }
             // The programme's own title is the fixture here - the guide is the only source that
@@ -505,6 +521,7 @@ class SportsAdapter(
             val fixture = item.fixture
             val context = itemView.context
             time.text = timeFormat.format(Date(fixture.kickoff))
+            status.contentDescription = null // Recycled guide rows may have a long spoken end time.
 
             // State pill: the only solid colour on the board is the live one, so a game in play
             // is findable from across the room. Its text is kept to a couple of tokens - the

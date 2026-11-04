@@ -345,6 +345,12 @@
     <string name="sports_channel_number">Canal %1$s</string>
     <string name="sports_channel_number_short">Canal %1$s</string>
     <string name="sports_until">termina às %1$s</string>
+    <string name="sports_until_compact">→ %1$s</string>
+    <string name="sports_until_next_day_compact">%1$s +1d</string>
+    <string name="sports_provider_partial">%1$s (%2$s): resultados parciais</string>
+    <string name="sports_provider_partial_caption">Algumas datas não foram consultadas por causa do limite diário da API esportiva.</string>
+    <string name="sports_feeds_partial_title">%1$d avisos sobre fontes esportivas</string>
+    <string name="sports_feeds_partial_caption">Alguns resultados podem estar incompletos. A programação de TV continua disponível. Confira Configurações &gt; Esportes.</string>
     <string name="sports_live">AO VIVO</string>
     <string name="sports_finished">Fim</string>
     <string name="sports_channel_more">%1$s +%2$d</string>

@@ -96,9 +96,15 @@
     <string name="sports_provider_missing">%1$s (%2$s) unavailable: %3$s</string>
     <string name="sports_provider_missing_no_detail">%1$s (%2$s) unavailable</string>
     <string name="sports_provider_account_error">The provider rejected the request. Check your sports API account and quota in Settings.</string>
+    <string name="sports_provider_partial">%1$s (%2$s): partial results</string>
+    <string name="sports_provider_partial_caption">Some dates were skipped when the daily sports API quota was reached.</string>
+    <string name="sports_feeds_partial_title">%1$d sports feed notices</string>
+    <string name="sports_feeds_partial_caption">Some results may be incomplete. Live TV guide listings still work. Review Settings &gt; Sports.</string>
     <string name="sports_channel_number">Channel %1$s</string>
     <string name="sports_channel_number_short">Ch %1$s</string>
     <string name="sports_until">ends %1$s</string>
+    <string name="sports_until_compact">→ %1$s</string>
+    <string name="sports_until_next_day_compact">%1$s +1d</string>
     <string name="sports_live">LIVE</string>
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
