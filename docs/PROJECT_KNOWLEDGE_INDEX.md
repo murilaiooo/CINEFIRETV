@@ -31,6 +31,7 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 | UPSTREAM_README.md | Original Lumora documentation |
 | research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md | Ranked upstream Android/TV repositories, technical adoption guidance, compatibility/license warnings and evidence status (2026-11-03) |
 | research/CINEFIRETV_FINAL_QUALITY_ACTIVATION_RUNBOOK.md | Detailed next-session test matrix, D-pad stress, synthetic catalogs, visual quality, player/subtitles, performance, privacy, release gates (2026-11-03) |
+| superpowers/plans/2026-11-03-cinefiretv-quality-activation.md | Test-first, task-by-task implementation handoff and observed source ownership map; do not execute before user activation |
 
 ## High-value historical facts
 
@@ -51,7 +52,7 @@ Start with git status, read this index, roadmap and design spec. Check exact app
 
 ## November 3, 2026 research and execution overlay
 
-The research atlas and quality activation runbook are saved for a future session; **their tasks have not been executed or verified**. They do not change the application, dependencies, emulator, APK, or physical Fire TV. Read them before starting a new quality/release batch.
+The research atlas, quality activation runbook, and task-by-task implementation plan are saved for a future session; **their tasks have not been executed or verified**. They do not change the application, dependencies, emulator, APK, or physical Fire TV. Read them and the umbrella [issue #20](https://github.com/murilaiooo/lumorav2/issues/20) before starting a new quality/release batch.
 
 The earlier documentation map and historical facts remain useful for provenance, but **the latest user direction and issues [#15](https://github.com/murilaiooo/lumorav2/issues/15), [#16](https://github.com/murilaiooo/lumorav2/issues/16), [#17](https://github.com/murilaiooo/lumorav2/issues/17), and [#18](https://github.com/murilaiooo/lumorav2/issues/18) supersede older proposed layout choices**. In particular, Live TV must use full-width horizontal shelves rather than an exposed sidebar/EPG grid; Movies and Series must show complete VOD catalogs via horizontal genre shelves without artificial item caps. The old 16/378 JVM failure observation is historical and needs retesting. CINEFIRETV is the current intended product name; verify the exact branding/package of the local checkout and APK rather than relying on the old Lumora IDs or this dated index.
 
