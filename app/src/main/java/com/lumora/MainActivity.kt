@@ -3050,6 +3050,17 @@ class MainActivity : AppCompatActivity() {
                     // A restore the app never applies looks like a restore that never happened.
                     if (result.errorMessage == null) applyImportedConfiguration()
                     pendingBackupManager = null
+                    // Addon manifests, plugin scripts and whole prefs files are read once at
+                    // startup, so relaunch to bring every restored item up together.
+                    if (result.errorMessage == null) {
+                        kotlinx.coroutines.delay(1500L)
+                        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+                            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            startActivity(launch)
+                        }
+                        finishAffinity()
+                        Runtime.getRuntime().exit(0)
+                    }
                 }
             }
         }

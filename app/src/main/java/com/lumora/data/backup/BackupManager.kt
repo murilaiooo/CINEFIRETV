@@ -391,6 +391,11 @@ class BackupManager(private val context: Context) {
         // surfaces as null - normalised back to "leave existing data alone" by
         // restoreBackupData rather than crashing.
         const val BACKUP_VERSION = 1
+        /** The app's own prefs files carried whole by a backup. */
+        val FULL_BACKUP_PREF_FILES = listOf("iptv_prefs", "plugin_prefs", "lumora_scraper_prefs")
+        /** filesDir subfolders holding user-installed addons and plugins. */
+        val FULL_BACKUP_FILE_DIRS = listOf("stremio_addons", "plugin_scripts")
+        const val MAX_BACKED_UP_FILE_BYTES = 2L * 1024 * 1024
     }
 
     // The list fields are nullable on purpose: gson.fromJson leaves them null when the JSON
@@ -424,6 +429,13 @@ class BackupManager(private val context: Context) {
         val watchHistory: List<WatchHistoryBackup>? = emptyList(),
         val recordingStorage: RecordingStorageBackup? = null,
         val recordingSchedules: List<RecordingScheduleBackup>? = emptyList(),
+        // Every value in the app's own SharedPreferences files, keyed by file then key, so a
+        // restore carries everything typed in by hand (plugin toggles, provider keys, sports
+        // and subtitle settings), not only the allowlisted settings above. Null on older backups.
+        val allPreferences: Map<String, Map<String, SettingBackup>>? = null,
+        // User-installed content kept as files - Stremio addon manifests and plugin scripts -
+        // keyed by path relative to filesDir. Null on older backups.
+        val userFiles: Map<String, String>? = null,
         // Nullable because a backup written by a build whose fields R8 had renamed (before
         // the keep rule) carries no field this build can map, so Gson leaves even this one
         // unset - a non-null declaration would then NPE on the first read. Empty by default
@@ -723,8 +735,80 @@ class BackupManager(private val context: Context) {
                     startTimeUtc = it.startTimeUtc, stopTimeUtc = it.stopTimeUtc,
                     recurringRule = it.recurringRule
                 )
-            }
+            },
+            allPreferences = collectAllPreferences(),
+            userFiles = collectUserFiles()
         )
+    }
+
+    private fun collectAllPreferences(): Map<String, Map<String, SettingBackup>> =
+        FULL_BACKUP_PREF_FILES.associateWith { name ->
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).all.mapNotNull { (key, value) ->
+                val encoded = when (value) {
+                    is Boolean -> SettingBackup("boolean", value.toString())
+                    is Int -> SettingBackup("int", value.toString())
+                    is Long -> SettingBackup("long", value.toString())
+                    is Float -> SettingBackup("float", value.toString())
+                    is String -> SettingBackup("string", value)
+                    is Set<*> -> SettingBackup("stringSet", gson.toJson(value.filterIsInstance<String>()))
+                    else -> null
+                }
+                encoded?.let { key to it }
+            }.toMap()
+        }
+
+    private fun collectUserFiles(): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        for (dirName in FULL_BACKUP_FILE_DIRS) {
+            val dir = java.io.File(context.filesDir, dirName)
+            dir.walkTopDown().filter { it.isFile && it.length() < MAX_BACKED_UP_FILE_BYTES }.forEach { file ->
+                out[file.relativeTo(context.filesDir).invariantSeparatorsPath] = file.readText()
+            }
+        }
+        return out
+    }
+
+    /** Restores [collectAllPreferences] output; returns how many values were written. */
+    private fun restoreAllPreferences(all: Map<String, Map<String, SettingBackup>>): Int {
+        var count = 0
+        for ((name, values) in all) {
+            if (name !in FULL_BACKUP_PREF_FILES) continue
+            val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+            for ((key, v) in values) {
+                val ok = runCatching {
+                    when (v.type) {
+                        "boolean" -> editor.putBoolean(key, v.value.toBoolean())
+                        "int" -> editor.putInt(key, v.value.toInt())
+                        "long" -> editor.putLong(key, v.value.toLong())
+                        "float" -> editor.putFloat(key, v.value.toFloat())
+                        "string" -> editor.putString(key, v.value)
+                        "stringSet" -> editor.putStringSet(key,
+                            gson.fromJson(v.value, Array<String>::class.java).toSet())
+                        else -> null
+                    } != null
+                }.getOrDefault(false)
+                if (ok) count++
+            }
+            editor.commit()
+        }
+        return count
+    }
+
+    /** Writes [collectUserFiles] output back, refusing any path outside the allowed dirs. */
+    private fun restoreUserFiles(files: Map<String, String>): Int {
+        val base = context.filesDir.canonicalFile
+        var count = 0
+        for ((path, text) in files) {
+            val target = java.io.File(base, path).canonicalFile
+            val allowed = FULL_BACKUP_FILE_DIRS.any {
+                target.path.startsWith(java.io.File(base, it).path + java.io.File.separator)
+            }
+            if (!allowed) continue
+            target.parentFile?.mkdirs()
+            target.writeText(text)
+            count++
+        }
+        return count
     }
 
     private suspend fun restoreBackupData(data: BackupData): ImportResult {
@@ -776,6 +860,10 @@ class BackupManager(private val context: Context) {
             settingsImported = restoreBackupSettings(prefs, settings) +
                 restoreBackupSettings(scraperPrefs, scraperSettings, BACKED_UP_SCRAPER_SETTINGS)
         )
+
+        // Full snapshot last, so it carries every hand-entered value the allowlists miss.
+        data.allPreferences?.let { result = result.copy(settingsImported = result.settingsImported + restoreAllPreferences(it)) }
+        data.userFiles?.let { restoreUserFiles(it) }
 
         result = result.copy(providersImported = iptvProviders.size + mediaServers.size)
 
