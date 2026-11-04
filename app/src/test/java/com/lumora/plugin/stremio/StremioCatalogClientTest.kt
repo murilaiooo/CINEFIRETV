@@ -192,6 +192,17 @@ class StremioCatalogClientTest {
     }
 
     @Test
+    fun `Stremio series metadata exposes every episode after the old two thousand limit`() {
+        for (count in listOf(0, 1, 19, 20, 21, 30, 31, 100, 1000, 2000, 2001, 10000)) {
+            val entries = (1..count).joinToString(",") { """{"season":1,"episode":$it,"title":"Episode $it"}""" }
+            val parsed = StremioCatalogClient.parseVideos("""{"meta":{"videos":[$entries]}}""")
+            assertEquals("series episode count $count", count, parsed.size)
+            assertEquals(count, parsed.map { it.season to it.episode }.distinct().size)
+            if (count > 0) assertEquals(count, parsed.last().episode)
+        }
+    }
+
+    @Test
     fun `complete unpaged Stremio responses are not capped at one hundred items`() {
         val catalog = StremioCatalogClient.Catalog(
             "tmdb-addon", "TMDB", "https://example.org/manifest.json",

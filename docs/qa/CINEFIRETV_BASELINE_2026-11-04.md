@@ -53,6 +53,15 @@ Original checkout I:/codex/lumorav2 remains at 099fb8b with existing uncommitted
 - Corrected the emulator lab's explicit debug package target and Activity component, and reject Android `am start` error output even when the shell returns exit code 0. Python emulator safety tests: 12/12 PASS.
 - Fresh `:app:assembleDebug` plus targeted Stremio JVM suite: PASS (48 Gradle tasks, 11 executed). A subsequent full JVM run is pending; last full count remains 448 total / 14 known QuickJS/JNI failures. The full 45-60-minute D-pad stress is still NOT RUN.
 
+## Fourth QA batch: end-to-end synthetic M3U and Stremio episode completeness
+- Generated private 1,611,454-byte M3U fixture: 10,000 movies, 31 series episodes and 1,600 live channels. All playback URLs use the reserved `example.invalid` domain. Installed it in the isolated debug app through its provider UI. The Android TV emulator has no SAF file picker; read access succeeded when the fixture was placed in the debug app's own private files directory. Release and physical TV untouched.
+- The debug Live UI displayed Sports (800), News (799), Cinema (1); an intentionally movie-named live channel stayed LIVE. The Movies UI displayed a curated Newest (30) with See All and a genre shelf Action (2500) with See All. This proves grouped UI counts, not last-item reachability.
+- Real remote route: cold launch DOWN focused first live channel; UP RIGHT RIGHT LEFT OK DOWN focused the first movie poster; OK opened QA Movie 00001 detail on detailPlayButton; BACK restored the exact first poster at [67,560][281,944]. No stream/network playback was started.
+- The 20-second finite debug remote smoke passed 4 detail/Back/right/left cycles and 16 keys; PSS sampled 88,943-96,175 KiB. A 2,700-second detail-navigation run is running concurrently; its final verdict remains pending. See docs/qa/ISSUE20_SYNTHETIC_EMULATOR_ACCEPTANCE.md.
+- A newly added 0/1/19/20/21/30/31/100/1,000/2,000/2,001/10,000-series-episode regression failed RED at 2,001 against StremioCatalogClient's old 2,000-video slice. Removing only that slice passed the targeted 12-test suite, with its 2 MiB network-response guard preserved. :app:assembleDebug passed (48 tasks).
+- Full JVM suite: 449 tests, 435 passed and 14 known QuickJS desktop JNI failures (#12); no new failure. Python QA/tool tests: 18/18 PASS.
+- No user content or screenshot was committed. CI native failures and the absence of on-device 10,000th-item navigation continue to block release.
+
 ## Next
 1. Verify catalog pagination and UI reachability with synthetic/public fixtures in the isolated debug candidate; an empty initial profile does not exercise the catalog network path.
 2. Profile large catalog initial-load latency and skip-page fairness, stale/duplicate pages, absent skip support and UI focus on appended items.
