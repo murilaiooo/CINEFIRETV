@@ -22,8 +22,16 @@ val keystoreProperties = Properties().apply {
  * a secret would otherwise generate BuildConfig.java that doesn't compile, and the failure
  * would point at generated code rather than at the value that caused it.
  */
+// local.properties (gitignored) is also accepted for API keys, so a debug build can carry
+// them without a keystore.properties - whose mere presence turns on release signing.
+val localPropertiesFile = rootProject.file("local.properties")
+val localProperties = Properties().apply {
+    if (localPropertiesFile.exists()) localPropertiesFile.inputStream().use { load(it) }
+}
+
 fun credentialField(propertyKey: String, envKey: String): String {
     val raw = (keystoreProperties[propertyKey] as? String)?.takeIf { it.isNotBlank() }
+        ?: (localProperties[propertyKey] as? String)?.takeIf { it.isNotBlank() }
         ?: System.getenv(envKey).orEmpty()
     return "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
