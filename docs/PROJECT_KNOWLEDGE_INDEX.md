@@ -70,3 +70,14 @@ The Engineering Reference Atlas, Final Quality Activation Runbook and test-first
 The newer requirements in [#15](https://github.com/murilaiooo/lumorav2/issues/15), [#16](https://github.com/murilaiooo/lumorav2/issues/16), [#17](https://github.com/murilaiooo/lumorav2/issues/17) and [#18](https://github.com/murilaiooo/lumorav2/issues/18) supersede sidebar/EPG-grid VOD layouts. Live, Movies and Series now use full-width category shelves in development source. The complete reachable catalogs and strict LIVE/VOD classification need continued validation.
 
 The current task tracker is [issue #20](https://github.com/murilaiooo/lumorav2/issues/20); see [the November 4 GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md) for issue triage, PR dispositions, launch blockers and sequential next steps. No private provider captures, credentials, signed APKs or emulator data should enter Git.
+
+## November 4 Windows-local quality continuation
+
+Issue #20 now has [AGP 8.10.1 toolchain trial evidence](qa/ISSUE20_AGP810_WINDOWS_TRIAL.md),
+[API 25/backup regression evidence](qa/ISSUE20_API25_COMPATIBILITY_FOLLOWUP.md)
+and the updated [release-gate matrix](qa/CINEFIRETV_TEST_MATRIX.md).
+Local JDK 17 builds, selected JUnit tests, isolated QA restore, short D-pad smoke
+and bounded cold starts passed on the Android 9 emulator. Android lint, full
+Windows native-JNI JVM suite, complete screen navigation, original ART incident,
+third-party license provenance and physical Fire OS 7 acceptance remain open.
+No commits were pushed or CI workflows invoked for this continuation.

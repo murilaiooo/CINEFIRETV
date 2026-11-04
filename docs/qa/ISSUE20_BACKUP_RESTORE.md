@@ -45,7 +45,7 @@ After the navigation stress finishes:
 adb -s emulator-5554 install -r app\build\outputs\apk\qa\app-qa.apk
 adb -s emulator-5554 install -r app\build\outputs\apk\androidTest\qa\app-qa-androidTest.apk
 adb -s emulator-5554 shell am force-stop com.lumora.qa
-adb -s emulator-5554 shell am instrument -w -e testMode backup com.lumora.qa.test/com.lumora.qa.Issue20ViewStressInstrumentation
+.\tools\qa_issue20_backup_restore.ps1 -Iterations 2
 ```
 
 PASS requires `summary=PASS isolated=com.lumora.qa`, `INSTRUMENTATION_CODE: -1`
@@ -69,3 +69,34 @@ consecutive runs** with the final 10-setting assertion returned identical
 results: `exportBytes=1926 settingsImported=10 providersImported=1`,
 `INSTRUMENTATION_CODE: -1`, process exit 0. No production or original-debug
 preferences were cleared.
+
+### API 25 checksum and asynchronous-preference fixture regression (RED -> GREEN)
+
+After replacing an Android-26-only named regex capture in the production
+checksum range finder with a numbered group, the rebuilt QA app failed twice:
+`settingsImported=8`, `INSTRUMENTATION_CODE: 0`. Crucially, the ADB host
+command itself returned exit 0; the instrument result, not host exit alone,
+determines PASS/FAIL. The failed fixture exports were **1,748 bytes** versus
+the previous **1,926 bytes**.
+
+Read-only inspection of the synthetic JSON in the disposable QA app cache
+identified the exact difference: `crash_reports_enabled` was absent from both
+`settings` and `allPreferences.iptv_prefs`. This key is normally initialized
+by `CrashReporter.install()` via asynchronous `SharedPreferences.apply()`.
+The test had cleared the QA preferences but seeded only two explicit settings,
+leaving a race with that incidental startup default. This was a **test-fixture
+nondeterminism**, not a checksum import failure.
+
+The probe now performs a single atomic QA-only `clear()`/seed/`commit()`
+including `CrashReporter.PREF_CRASH_REPORTS=false`. It flips that value
+before restore and asserts the restored value is false, so the fixture exercises
+this field instead of merely counting it. A Windows-only bounded runner,
+`tools/qa_issue20_backup_restore.ps1`, now checks the ranchu/API-28 package
+allowlist, imposes 45s per run, verifies both the PASS summary and
+`INSTRUMENTATION_CODE: -1`, and requires identical results across runs.
+
+**Final local result: PASS, two consecutive runs**, both `exportBytes=1928
+settingsImported=10 providersImported=1 confirmationRequired=true
+checksumTamperRejected=true`. The runner printed `SUMMARY PASS
+isolated=com.lumora.qa runs=2 deterministic=true`. No real or debug
+preferences were cleared; all mutations stayed in `com.lumora.qa`.

@@ -2117,6 +2117,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // The two-parameter system callback does not exist below API 26.
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {

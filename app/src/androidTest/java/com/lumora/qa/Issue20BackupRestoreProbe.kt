@@ -8,6 +8,7 @@ import com.lumora.PREF_SUBTITLE_SIZE
 import com.lumora.PREF_UI_LANGUAGE
 import com.lumora.data.IptvProviderStore
 import com.lumora.data.backup.BackupManager
+import com.lumora.diagnostics.CrashReporter
 import com.lumora.model.IptvProviderConfig
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -31,10 +32,11 @@ internal object Issue20BackupRestoreProbe {
         }
 
         val prefs = context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
-        // This is the disposable .qa UID only. Reset previous QA-run preferences
-        // so the export fixture has a stable baseline every run.
-        check(prefs.edit().clear().commit())
-        check(prefs.edit()
+        // This is the disposable .qa UID only. Seed the entire fixture atomically.
+        // CrashReporter seeds its default asynchronously on app startup, so relying on
+        // that incidental preference used to make the restore count vary (8 vs 10).
+        check(prefs.edit().clear()
+            .putBoolean(CrashReporter.PREF_CRASH_REPORTS, false)
             .putString(PREF_UI_LANGUAGE, "fr")
             .putInt(PREF_SUBTITLE_SIZE, 3)
             .commit())
@@ -55,6 +57,7 @@ internal object Issue20BackupRestoreProbe {
         }
 
         check(prefs.edit()
+            .putBoolean(CrashReporter.PREF_CRASH_REPORTS, true)
             .putString(PREF_UI_LANGUAGE, "de")
             .putInt(PREF_SUBTITLE_SIZE, 1)
             .commit())
@@ -65,6 +68,7 @@ internal object Issue20BackupRestoreProbe {
         }
         check(prefs.getString(PREF_UI_LANGUAGE, null) == "fr")
         check(prefs.getInt(PREF_SUBTITLE_SIZE, -1) == 3)
+        check(!prefs.getBoolean(CrashReporter.PREF_CRASH_REPORTS, true))
         check(restored.providersImported == 1)
         check(IptvProviderStore.load(prefs).single() == fixtureProvider)
         // Importing again into a populated store must demand user confirmation.
