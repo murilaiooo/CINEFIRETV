@@ -1490,7 +1490,14 @@ internal fun MainActivity.describePlaybackError(error: PlaybackException): Strin
 internal fun MainActivity.showPlaybackFailed(reason: String) {
     if (!isPlayerVisible) return
     binding.bufferingSpinner.visibility = View.GONE
-    if (playbackFailureDialog?.isShowing == true || externalPlayerDialog?.isShowing == true) return
+    if (playbackFailureDialog?.isShowing == true) return
+    // A separate audio-decoder warning can already own the external-player dialog.
+    // A hard terminal playback error supersedes that earlier warning: dismiss it and
+    // offer persistent Retry/Back rather than silently ignoring the actual failure.
+    if (externalPlayerDialog?.isShowing == true) {
+        externalPlayerDialog?.dismiss()
+        externalPlayerDialog = null
+    }
     val failedAttemptStartedAt = currentStreamStartMs
     val failedChannelId = nowPlayingChannel?.id
     val showTerminalChoices = {

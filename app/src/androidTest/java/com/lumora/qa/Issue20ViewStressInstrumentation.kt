@@ -47,11 +47,23 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         val result = Bundle()
         var resultCode = Activity.RESULT_CANCELED
         try {
-            check(targetContext.packageName == "com.lumora.debug") {
-                "Unsafe target: only the isolated debug application is permitted"
+            val mode = options.getString("testMode", "navigation")
+            check(mode == "navigation" || mode == "backup") { "Unsupported testMode: $mode" }
+            val expectedPackage = if (mode == "backup") "com.lumora.qa" else "com.lumora.debug"
+            check(targetContext.packageName == expectedPackage) {
+                "Unsafe target: expected isolated package $expectedPackage"
             }
             check(Build.VERSION.SDK_INT == 28 && Build.HARDWARE == "ranchu") {
                 "Unsafe device: requires the Android 9 ranchu emulator"
+            }
+            // Both probes use the one runner declared in the corresponding test APK.
+            // Backup mode can run only against the separate com.lumora.qa app sandbox.
+            if (mode == "backup") {
+                val summary = Issue20BackupRestoreProbe.run(this)
+                Log.i(TAG, summary)
+                result.putString("summary", summary)
+                resultCode = Activity.RESULT_OK
+                return
             }
             val seconds = options.getString("durationSeconds", "20").toIntOrNull()
             require(seconds != null && seconds in 10..3600) {

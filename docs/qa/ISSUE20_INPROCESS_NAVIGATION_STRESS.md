@@ -65,7 +65,9 @@ or CPU-heavy work on the emulator while the long run executes.
 | Run | Duration | Verified cycles | D-pad keys | Status |
 | --- | ---: | ---: | ---: | --- |
 | In-process smoke | 20 s | 28 | 129 | **PASS**, PSS sample 138,906 KiB |
-| Long in-process | 2,700 s requested | Pending | Pending | **NOT YET ACCEPTED** |
+| Long in-process | 2,700 s (45 min) | **3,748** | **16,497** | **PASS**, min PSS 132,492 KiB, max PSS 141,853 KiB; `INSTRUMENTATION_CODE: -1`, process exit 0 (2,704.40 s wall time) |
+
+The same runner also accepts `-e testMode backup` **only when built against the opt-in `com.lumora.qa` application**, delegated to a [synthetic-only backup restore probe](ISSUE20_BACKUP_RESTORE.md). Normal navigation mode remains bound to `com.lumora.debug`; backup mode cannot run against the debug app, user's installed release or physical hardware.
 
 These cycles cover Movies poster -> Details -> Back, focus restoration,
 horizontal movement and periodic shelf movement. They do **not** prove

@@ -2,13 +2,13 @@
 
 ## Upstream
 
-This is a noncommercial derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). Preserve original Lumora logo, app name, application identity and copyright notices.
+This repository originated from a noncommercial derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). Its imported headers and earlier project notes assert original identity and notice restrictions. CINEFIRETV now has a different visible brand while the Android application ID remains `com.lumora`. **No legal clearance for distribution or branding is established by this engineering change.**
 
-License: PolyForm Noncommercial License 1.0.0, kept at repository root. This is not MIT for the 5.8 release; no commercialization or rebranding is authorized by this repository.
+**Current 2026-11-04 audit:** source headers still reference PolyForm Noncommercial License 1.0.0, but the tracked root `LICENSE` contains only a newline (2 bytes). It is incorrect to describe the license as intact or available at the repository root. Confirm upstream rights, permitted derivative branding and commercial/noncommercial distribution terms with the rights holder before publication or signed release. Do not insert a guessed license.
 
 The owner created murilaiooo/lumorav2 as a separate empty GitHub repository with a README, not using GitHub's Fork button. The imported snapshot cannot be represented as a GitHub-native fork. We imported the personally customized source tree with attribution and retained earlier history in its original local working folder. Local branch history spans baseline 1a36c66 through 4K fix a080239, plus uncommitted personal.11 improvements.
 
-Original README retained at docs/UPSTREAM_README.md; existing source copyrights and LICENSE intact.
+The original README remains at `docs/UPSTREAM_README.md`; source copyright headers remain, but the root `LICENSE` is **not intact** and remains a release blocker. See `docs/qa/ISSUE20_RELEASE_GATE_AUDIT.md`.
 
 ## Never push
 
@@ -18,6 +18,8 @@ Original README retained at docs/UPSTREAM_README.md; existing source copyrights 
 - CineJoy original scripts, logos, copyrighted backdrop art or proprietary site resources.
 
 Personal screenshots and backups from the previous repository were intentionally omitted. The English design specification is included.
+
+**Backup confidentiality:** `BackupManager` intentionally exports provider URLs, account fields and entire selected SharedPreferences files, which can include API credentials and session tokens. Its JSON checksum detects accidental changes but does not encrypt the file. Treat every exported backup as secret-bearing, store it only in a controlled private location, and never attach a real backup to GitHub, CI or public test evidence. The issue #20 restore test uses the independently installed `com.lumora.qa` application sandbox instead of either the original or the active debug app's data.
 
 ## Audit caveat
 

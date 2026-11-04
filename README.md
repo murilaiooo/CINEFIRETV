@@ -56,6 +56,11 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 | --- | --- |
 | [GitHub workboard](docs/GITHUB_WORKBOARD_2026-11-04.md) | Active issue/PR triage, integrated state and ordered acceptance gates |
 | [Navigation stress audit](docs/CINEFIRETV_NAVIGATION_STRESS.md) | Remote-key routes, fixes and pending verification |
+| [Issue #20 QA matrix](docs/qa/CINEFIRETV_TEST_MATRIX.md) | Verified build, catalog, D-pad, subtitles and recovery status with explicit remaining gates |
+| [In-process D-pad stress](docs/qa/ISSUE20_INPROCESS_NAVIGATION_STRESS.md) | Android 9 View-focus instrumentation and reproducible stress commands |
+| [Isolated backup/restore proof](docs/qa/ISSUE20_BACKUP_RESTORE.md) | Separate synthetic QA app, verified restore, conflict gate and checksum tamper rejection |
+| [Screenshot regression decision](docs/qa/ISSUE20_SCREENSHOT_TEST_DECISION.md) | Roborazzi vs Paparazzi evaluation, compatibility constraints and staged proof-of-concept plan |
+| [Release-gate audit](docs/qa/ISSUE20_RELEASE_GATE_AUDIT.md) | Toolchain, provenance, signing, backup and physical-device blockers |
 | [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
 | [Reference atlas and quality runbook](docs/research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | Curated Android engineering patterns and test/release plan |
 | [Emulator lab](tools/EMULATOR_LAB.md) | Emulator-safe diagnostics and screenshot procedures |
@@ -74,4 +79,4 @@ Private screenshots, the user's playlists, plugins with credentials, signing mat
 
 This independent repository is a source-based derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). The original upstream authorship and source copyright notices are retained. The CINEFIRETV name, monogram, palette and derivative visual treatment are developed separately.
 
-The repository's upstream licensing terms and distribution permissions should be reviewed before publishing a public branded release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.
+The tracked root `LICENSE` is currently empty; original source headers refer to a noncommercial upstream license. Licensing, derivative-brand permissions and third-party notices must be reconciled before any public or signed release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.

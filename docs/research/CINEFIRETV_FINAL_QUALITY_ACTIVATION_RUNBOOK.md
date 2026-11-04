@@ -1,6 +1,6 @@
 # CINEFIRETV Final Quality Activation Runbook
 
-> **Status: READY FOR REVIEW, NOT STARTED.** This prepares execution for the next session. It does not authorize installing, publishing, overwriting local changes, or modifying the physical Fire TV.
+> **Status: ACTIVATED on 2026-11-04.** This is the original quality-activation plan, not a results report. See [the current issue #20 test matrix](../qa/CINEFIRETV_TEST_MATRIX.md) and [release-gate audit](../qa/ISSUE20_RELEASE_GATE_AUDIT.md) for verified progress and blockers. Activation does not authorize releasing, overwriting user data or modifying the physical Fire TV.
 >
 > Prepared 2026-11-03 (America/Phoenix). Product: CINEFIRETV, formerly Lumora V2. Verify actual package, signature and current branding before executing.
 
