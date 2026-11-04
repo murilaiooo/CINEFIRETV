@@ -244,6 +244,14 @@ internal fun MainActivity.setupVodSpotlight() {
     }
     seriesGridAdapter.onItemFocused = gridFocus
     filmsGridAdapter.onItemFocused = gridFocus
+    // Show useful artwork and metadata on tab entry, before the user moves off the tab bar.
+    // Shelves can arrive asynchronously, so prime again after their first submitList.
+    val primeOnChange = object : RecyclerView.AdapterDataObserver() {
+        override fun onChanged() = primeVodSpotlight()
+        override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = primeVodSpotlight()
+    }
+    seriesShelfAdapter.registerAdapterDataObserver(primeOnChange)
+    filmsShelfAdapter.registerAdapterDataObserver(primeOnChange)
     updateVodSpotlightVisibility()
 }
 
@@ -269,6 +277,18 @@ private fun MainActivity.updateVodSpotlightVisibility() {
     }
     vodSpotlightVisibleTab = visibleTab
     band.visibility = if (visibleTab != null) View.VISIBLE else View.GONE
+    if (visibleTab != null) primeVodSpotlight()
+}
+
+/** The first available title gives the reserved highlight band real content on entry. */
+private fun MainActivity.primeVodSpotlight() {
+    if (vodSpotlightId != null) return
+    val first = when (vodSpotlightVisibleTab) {
+        1 -> seriesShelfAdapter.currentList.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
+        2 -> filmsShelfAdapter.currentList.firstOrNull { it.items.isNotEmpty() }?.items?.firstOrNull()
+        else -> null
+    }
+    if (first != null) showVodSpotlight(first)
 }
 
 private fun MainActivity.showVodSpotlight(channel: Channel) {

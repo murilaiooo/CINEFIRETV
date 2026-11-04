@@ -943,7 +943,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:ellipsize="end"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:shadowColor="#99000000"
                                 android:shadowDy="2"
                                 android:shadowRadius="8"
@@ -1931,7 +1931,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="@dimen/detail_hero_height"
-            android:background="@drawable/bg_hero_scrim_left" />
+            android:background="@drawable/bg_detail_scrim_left" />
 
         <View
             android:layout_width="match_parent"

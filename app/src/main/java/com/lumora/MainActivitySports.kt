@@ -689,11 +689,20 @@ private fun MainActivity.buildFixtureSectionRows(
 
 private fun MainActivity.sportsStatusNotice(status: com.lumora.sports.SportsProviderStatus): SportsListItem.Notice {
     val sport = status.sport?.let { getString(it.labelRes) }.orEmpty()
+    val rawDetail = status.detail?.trim()
+    // API-Sports may return its whole JSON error object (including URLs and account metadata).
+    // Treat it as a configuration problem, not as user-facing copy on a 10-foot interface.
+    val displayDetail = when {
+        rawDetail.isNullOrBlank() -> null
+        rawDetail.startsWith("{") || rawDetail.startsWith("[") || rawDetail.length > 120 ->
+            getString(R.string.sports_provider_account_error)
+        else -> rawDetail
+    }
     return SportsListItem.Notice(
-        text = if (status.detail.isNullOrBlank()) {
+        text = if (displayDetail == null) {
             getString(R.string.sports_provider_missing_no_detail, status.name, sport)
         } else {
-            getString(R.string.sports_provider_missing, status.name, sport, status.detail)
+            getString(R.string.sports_provider_missing, status.name, sport, displayDetail)
         }
     )
 }
