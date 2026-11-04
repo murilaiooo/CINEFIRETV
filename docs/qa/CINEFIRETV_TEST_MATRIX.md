@@ -6,11 +6,13 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | --- | --- | --- |
 | ENV-01 emulator | PASS | API 28, emulator-5554, 1920x1080, 320dpi, release 5812. |
 | BUILD-01 debug | PASS (uncached) | assembleDebug --rerun-tasks, 48/48 tasks. |
-| UNIT-01 JVM | FAIL (known) | 446 tests, 432 passed, 14 QuickJS/JNI failures (#12), no new failures. |
+| UNIT-01 JVM | FAIL (known) | 448 tests, 434 passed, 14 unchanged QuickJS/JNI failures (#12). |
 | CAT-INGEST M3U boundaries | PASS (parser only) | 0 to 10,000 VOD entries plus 1,600 LIVE in mixed fixture. |
 | CAT-STREMIO complete responses | PASS (parser only) | 101 initially RED, fixed and GREEN through 10,000, with 2 MiB HTTP guard retained. |
+| CAT-STREMIO 40 catalog manifest | PASS (enumeration only) | 16 ceiling caught RED; 40 recognized GREEN (20 movies, 20 series). |
+| CAT-STREMIO initial concurrency | PASS (scheduler only) | 24 tasks, peak 2-3, results ordered; end-to-end loading latency NOT RUN. |
 | NAV-01 Home | PARTIAL | Live to Home UP LEFT OK; homeHeroPlay focused. |
-| NAV-02 Details/Player Back | NOT RUN | Exact card, shelf, offset and return stack. |
+| NAV-02 Details/Player Back | PARTIAL | Installed release: Movies tabFilms -> DOWN first poster -> OK detailPlayButton -> BACK same first poster bounds; Player NOT RUN. |
 | NAV-03 Rapid OK/Back | NOT RUN | Deterministic extended stress. |
 | NAV-04 Async tab changes | NOT RUN | Stale request/focus checks. |
 | NAV-05 Background/resume | NOT RUN | Restore usable focus. |
@@ -21,12 +23,13 @@ PASS applies only to the exact tested step/build. PARTIAL is not full acceptance
 | CAT-02 1000/10000 VOD | NOT RUN | All items reachable through pagination. |
 | CAT-03 1600 LIVE | NOT RUN | Mixed source routing and D-pad. |
 | CAT-04 duplicates/errors | NOT RUN | Dedupe, backpressure, cancellation. |
-| ACT-01 Search providers | NOT RUN | Explicit source selection. |
-| ACT-02 Play automatically | NOT RUN | Recoverable selection/failure. |
+| ACT-01 Search providers | PARTIAL | Separate 'Procurar fontes' action visible on Movies detail; activation/search NOT RUN. |
+| ACT-02 Play automatically | PARTIAL | Separate 'Reproduzir' action visible/focused on detail; playback outcome NOT RUN. |
 | PLY-01 PT-BR subtitles | NOT RUN | Non-PT audio, one layer. |
 | PLY-02 PT dubbed | NOT RUN | No forced captions. |
 | PLY-03 errors/recovery | NOT RUN | Bounded retry/failover. |
-| VIS-01 snapshots | PARTIAL | Private Home/Live baselines, not approved goldens. |
+| VIS-01 snapshots | PARTIAL | Private Home/Live/Movies/Series/Sports/Discover and Movies detail; no approved goldens. |
+| NAV-SEARCH automation | BLOCKED | Search keyboard UIAutomator reports 'could not get idle state'; direct screenshot possible; interactive D-pad suite pending. |
 | REL-01 backup/restore | BLOCKED | Prior APK inventoried, restore not tested. |
 | REL-02 signed release | BLOCKED | Licensing, native tests, signing and TV approval. |
 

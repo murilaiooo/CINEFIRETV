@@ -3,6 +3,9 @@ package com.lumora.plugin.stremio
 
 import com.google.gson.JsonParser
 import com.lumora.model.MediaType
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,6 +37,43 @@ class StremioCatalogClientTest {
         assertEquals("TMDB", found.first().addonName)
         assertTrue(found.first().supportsSkip)
         assertFalse(found[1].supportsSkip)
+    }
+
+    @Test fun everyCompatibleCatalogFromLargeManifestRemainsAvailable() {
+        val definitions = (1..40).joinToString(",") { number ->
+            val type = if (number % 2 == 0) "series" else "movie"
+            """{"type":"$type","id":"catalog.$number","name":"Shelf $number"}"""
+        }
+        val manifest = JsonParser.parseString("""{"catalogs":[$definitions]}""").asJsonObject
+
+        val result = StremioCatalogClient.catalogs(manifest, addon)
+
+        assertEquals(40, result.size)
+        assertEquals("catalog.1", result.first().id)
+        assertEquals("catalog.40", result.last().id)
+        assertEquals(20, result.count { it.type == MediaType.MOVIE })
+        assertEquals(20, result.count { it.type == MediaType.SERIES })
+    }
+
+    @Test fun largeCatalogFetchesNeverRunMoreThanThreeAtOnce() {
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val result = runBlocking {
+            StremioCatalogClient.boundedCatalogMap((0 until 24).toList()) { value ->
+                val simultaneous = active.incrementAndGet()
+                peak.updateAndGet { maxOf(it, simultaneous) }
+                try {
+                    delay(15)
+                    value * 2
+                } finally {
+                    active.decrementAndGet()
+                }
+            }
+        }
+
+        assertEquals((0 until 24).map { it * 2 }, result)
+        assertTrue("Expected parallel work with at most 3 requests, peak=${peak.get()}", peak.get() in 2..3)
+        assertEquals(0, active.get())
     }
 
     @Test fun catalogItemsHaveNoPlayableUrlAndPreserveTmdbMetadata() {
