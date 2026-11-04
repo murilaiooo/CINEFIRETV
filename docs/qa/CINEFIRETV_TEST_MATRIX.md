@@ -1,0 +1,33 @@
+# CINEFIRETV QA acceptance matrix
+
+PASS applies only to the exact tested step/build. PARTIAL is not full acceptance.
+
+| ID | Status | Evidence / next action |
+| --- | --- | --- |
+| ENV-01 emulator | PASS | API 28, emulator-5554, 1920x1080, 320dpi, release 5812. |
+| BUILD-01 debug | PASS (uncached) | assembleDebug --rerun-tasks, 48/48 tasks. |
+| UNIT-01 JVM | FAIL (known) | 446 tests, 432 passed, 14 QuickJS/JNI failures (#12), no new failures. |
+| CAT-INGEST M3U boundaries | PASS (parser only) | 0 to 10,000 VOD entries plus 1,600 LIVE in mixed fixture. |
+| CAT-STREMIO complete responses | PASS (parser only) | 101 initially RED, fixed and GREEN through 10,000, with 2 MiB HTTP guard retained. |
+| NAV-01 Home | PARTIAL | Live to Home UP LEFT OK; homeHeroPlay focused. |
+| NAV-02 Details/Player Back | NOT RUN | Exact card, shelf, offset and return stack. |
+| NAV-03 Rapid OK/Back | NOT RUN | Deterministic extended stress. |
+| NAV-04 Async tab changes | NOT RUN | Stale request/focus checks. |
+| NAV-05 Background/resume | NOT RUN | Restore usable focus. |
+| NAV-SMOKE directional 120 keys | PASS (short smoke only) | 15.4 s, zero command errors. |
+| PERF-01 45-60 minute stress | NOT RUN | Must repeat on candidate. |
+| PERF-02 graphics | PARTIAL | 873 frames, 90.15% janky in emulator. |
+| CAT-01 19/20/21/30/31 UI | NOT RUN | Parser boundary tests passed; screen-level reachability pending. |
+| CAT-02 1000/10000 VOD | NOT RUN | All items reachable through pagination. |
+| CAT-03 1600 LIVE | NOT RUN | Mixed source routing and D-pad. |
+| CAT-04 duplicates/errors | NOT RUN | Dedupe, backpressure, cancellation. |
+| ACT-01 Search providers | NOT RUN | Explicit source selection. |
+| ACT-02 Play automatically | NOT RUN | Recoverable selection/failure. |
+| PLY-01 PT-BR subtitles | NOT RUN | Non-PT audio, one layer. |
+| PLY-02 PT dubbed | NOT RUN | No forced captions. |
+| PLY-03 errors/recovery | NOT RUN | Bounded retry/failover. |
+| VIS-01 snapshots | PARTIAL | Private Home/Live baselines, not approved goldens. |
+| REL-01 backup/restore | BLOCKED | Prior APK inventoried, restore not tested. |
+| REL-02 signed release | BLOCKED | Licensing, native tests, signing and TV approval. |
+
+Do not commit raw screenshots, logs, provider URLs or user data.
