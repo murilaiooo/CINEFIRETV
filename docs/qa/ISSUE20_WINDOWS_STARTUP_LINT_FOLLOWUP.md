@@ -86,7 +86,8 @@ focus restoration, not the remaining tabs or 45-minute stress again.
 
 - **BLOCKED:** root-cause proof for the historical ART/Kotlin class-resolution incident.
 - **FAIL:** Android lint (811 errors, 385 warnings); security review and corrected localization.
-- **NOT RUN:** AGP 8.10.x/compileSdk 36 isolated upgrade trial; physical Fire OS 7 acceptance.
+- **PARTIAL PASS:** isolated AGP 8.10.1/API 36 Windows build, AndroidTest, QA restore and cold-start trial; its lint remains FAIL (855 errors/615 warnings). [Detailed trial](ISSUE20_AGP810_WINDOWS_TRIAL.md).
+- **NOT RUN:** physical Fire OS 7 acceptance and complete local Windows native JVM tests.
 - **NO-GO:** signed release, PR merge and issue closure. Preserve production app and all real data.
 
 No repository push was performed because pushing can trigger GitHub Actions.
