@@ -319,10 +319,14 @@ class SportsAdapter(
                 if (!hasFocus) return@setOnFocusChangeListener
                 itemView.post {
                     val list = itemView.parent as? RecyclerView ?: return@post
-                    when {
-                        itemView.top < list.top -> list.scrollBy(0, itemView.top - list.top)
-                        itemView.bottom > list.bottom -> list.scrollBy(0, itemView.bottom - list.bottom)
-                    }
+                    val delta = SportsFocusScrollPolicy.deltaPx(
+                        itemTopPx = itemView.top,
+                        itemBottomPx = itemView.bottom,
+                        viewportHeightPx = list.height,
+                        paddingTopPx = list.paddingTop,
+                        paddingBottomPx = list.paddingBottom
+                    )
+                    if (delta != 0) list.scrollBy(0, delta)
                 }
             }
         }

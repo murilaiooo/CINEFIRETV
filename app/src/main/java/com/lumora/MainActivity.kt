@@ -2586,6 +2586,25 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        // Settings is a full-screen View overlay, not an Android Dialog. Intercept
+        // only the unwanted DOWN jump from its right content pane into the left rail.
+        // Focus stays on the last content control; LEFT is the intentional way back.
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+        ) {
+            val settingsRoot = activeSettingsOverlay?.view
+            val focused = currentFocus
+            if (settingsRoot != null && focused != null) {
+                val content = settingsRoot.findViewById<View>(R.id.settingsContentScroll)
+                val rail = settingsRoot.findViewById<View>(R.id.settingsNavRail)
+                if (content != null && rail != null &&
+                    generateSequence(focused) { it.parent as? View }.any { it === content } &&
+                    focused.focusSearch(View.FOCUS_DOWN)?.let { next ->
+                        generateSequence(next) { it.parent as? View }.any { it === rail }
+                    } == true
+                ) return true
+            }
+        }
         if (event.action == android.view.KeyEvent.ACTION_DOWN &&
             event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && focusFirstShelfCardFromTab()
         ) return true

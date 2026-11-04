@@ -567,6 +567,7 @@
                     android:clipToPadding="false"
                     android:focusable="true"
                     android:nextFocusUp="@id/tabDiscover"
+                    android:nextFocusDown="@id/discoverFilterAll"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingHorizontal="16dp"
