@@ -39,5 +39,24 @@ jobs:
         with:
           # The legacy 'tools' package (the action's default) no longer exists in sdkmanager.
           packages: 'platform-tools'
-      - name: Run all JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+      # The Android artifact contains ARM/Android JNI only. On Ubuntu the JS engine
+      # tests need the actual desktop wrapper, built from the matching 3.2.3
+      # upstream source. Pin the source commit and its recursive QuickJS submodule.
+      - name: Fetch pinned QuickJS JNI test source
+        uses: actions/checkout@v4
+        with:
+          repository: HarlonWang/quickjs-wrapper
+          ref: c5f5027aafe754108fcb4af12e183a7633c39e85
+          path: .ci/quickjs-wrapper
+          submodules: recursive
+          persist-credentials: false
+      - name: Build native QuickJS JNI for desktop JVM tests
+        shell: bash
+        run: |
+          cmake -S .ci/quickjs-wrapper/wrapper-java/src/main \
+            -B "$RUNNER_TEMP/quickjs-jni" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/quickjs-jni" \
+            --target quickjs-java-wrapper --parallel 2
+          test -s "$RUNNER_TEMP/quickjs-jni/libquickjs-java-wrapper.so"
+      - name: Run all JVM unit tests with native JS execution
+        run: ./gradlew -Dtest.quickjs.so="$RUNNER_TEMP/quickjs-jni/libquickjs-java-wrapper.so" :app:testDebugUnitTest --no-daemon --console=plain
