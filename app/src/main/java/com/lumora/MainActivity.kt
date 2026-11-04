@@ -959,6 +959,9 @@ class MainActivity : AppCompatActivity() {
      *  failed, so without dismissing it here, the stream can end up playing fine underneath a
      *  dialog still telling the user it couldn't. */
     internal var externalPlayerDialog: AlertDialog? = null
+    /** Terminal failure choices are owned by the current playback attempt. Never leave a
+     *  non-playing player behind a vanished toast when no external player is installed. */
+    internal var playbackFailureDialog: AlertDialog? = null
     /** The projected-display disclaimer window, if it owns input right now. */
     private var carDisclaimerDialog: AlertDialog? = null
     /** Center-button release after a down event that already dismissed the disclaimer. */

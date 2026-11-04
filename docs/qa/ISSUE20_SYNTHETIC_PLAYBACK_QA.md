@@ -1,6 +1,6 @@
 # Issue #20: isolated offline playback and PT-BR subtitle acceptance
 
-Status: **fixture creation PASS; emulator playback NOT RUN** (2026-11-04).
+Status: **fixture creation PASS; English and Portuguese audio-selection playback PASS on Android 9** (2026-11-04).
 No real stream, provider URL, customer data, or copyrighted media is required.
 
 ## Reproducible fixture
@@ -41,6 +41,14 @@ Observed: both carry H.264 video, AAC audio and mov_text Portuguese subtitles; a
 
 **Boundaries:** This proves only a local synthetic progressive MP4 path and single player overlay on an API 28 emulator. It cannot certify arbitrary IPTV providers, network error recovery, DRM, native Dolby decoding or performance on physical Fire TV.
 
+## Recorded on-device outcomes
+
+- Two QA VOD items appeared under **Movies > Other (2)**, while the full synthetic catalog still showed **All movies (10002)**. Navigation used the TV D-pad: poster OK -> detail Play OK -> fullscreen playback -> Back to details -> Back to shelf.
+- **English-tagged AAC:** screenshot at 00:00:03.042 showed the H.264 test pattern and exactly one yellow subtitle, **“Legenda de teste em portugues”**. This verifies visual subtitle selection and a single overlay for this embedded Portuguese sample.
+- **Portuguese-tagged AAC:** screenshot at 00:00:03.167 showed the same active video with **no automatic caption**, despite the embedded `por` subtitle track. Explicit manual caption opt-in remains **NOT RUN**.
+- **Network failure:** Search reached `QA Live Channel 1600` and opened its `example.invalid` stream; four finite attempts failed with Media3 `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`. On the updated debug build, the terminal dialog displayed persistent **Try again** and **Back to browsing** buttons; the hierarchy reported both as focusable, and D-pad Back returned to Live. A subsequent change replaces raw error codes in the dialog with viewer-friendly text; that exact revised copy still requires a screenshot after re-installation.
+- **Private evidence:** `I:/codex/lumorav2-debug-backups/emulator-lab/issue20_english_video_second2.png`, `issue20_pt_dub_second2.png`, `issue20_fixed_recovery_terminal.png`, and `issue20_recovery_back_to_search.png`. Never commit account/provider data or private screenshots.
+
 ## Static preflight
 
-`activity_main.xml` declares one `androidx.media3.ui.SubtitleView` (`playerSubtitleView`); `MainActivityPlayer.kt` routes the Media3 cue callback to that view. This is an architecture check, **not visual proof** of subtitle selection or timing.
+`activity_main.xml` declares one `androidx.media3.ui.SubtitleView` (`playerSubtitleView`); `MainActivityPlayer.kt` routes the Media3 cue callback to that view. The one-layer caption result above is direct emulator visual evidence; arbitrary streams and physical Fire TV still require separate testing.

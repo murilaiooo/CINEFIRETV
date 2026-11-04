@@ -598,7 +598,7 @@ internal fun MainActivity.setupPlayerControls() {
                         // from current.url alone dropped the headers (403 on retry) and replayed
                         // a blank URL for Stalker.
                         if (!playerManager.replayLast(0L)) {
-                            showPlaybackFailed(getString(R.string.play_stream_error_reason, error.errorCodeName))
+                            showPlaybackFailed(describePlaybackError(error))
                         }
                     }, delayMs)
                 } else {
@@ -606,7 +606,7 @@ internal fun MainActivity.setupPlayerControls() {
                     // Jellyfin's re-resolve (if any) all failed. Another player on the device
                     // is the last thing left to try, so offer it rather than leaving the user
                     // on a dead screen with a two-word toast.
-                    showPlaybackFailed(getString(R.string.play_stream_error_reason, error.errorCodeName))
+                    showPlaybackFailed(describePlaybackError(error))
                 }
             }
         }
@@ -1475,12 +1475,52 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
     return true
 }
 
-/** The end of the line: every internal recovery is spent, so the stream is handed to whatever
- *  other player the device has rather than leaving a dead screen behind a two-word toast. */
+/** Translate a Media3 diagnostic into a user-facing error. The exact error code stays in
+ *  logs, while the TV dialog explains what the viewer can actually do about it. */
+internal fun MainActivity.describePlaybackError(error: PlaybackException): String =
+    when (error.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+            getString(R.string.play_source_network_unavailable)
+        else -> getString(R.string.play_source_unavailable)
+    }
+
+/** All automatic recovery paths are exhausted. An external-player suggestion may come first,
+ *  but declining (or not having one installed) must always leave persistent TV-remote actions. */
 internal fun MainActivity.showPlaybackFailed(reason: String) {
+    if (!isPlayerVisible) return
     binding.bufferingSpinner.visibility = View.GONE
-    com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_playback_error), Toast.LENGTH_SHORT).show()
-    suggestExternalPlayer(reason)
+    if (playbackFailureDialog?.isShowing == true || externalPlayerDialog?.isShowing == true) return
+    val failedAttemptStartedAt = currentStreamStartMs
+    val failedChannelId = nowPlayingChannel?.id
+    val showTerminalChoices = {
+        // An automatic failover or navigation may have started another stream while the
+        // external-player offer was open. Never show a stale error over working playback.
+        if (isPlayerVisible && currentStreamStartMs == failedAttemptStartedAt &&
+            nowPlayingChannel?.id == failedChannelId
+        ) showPlaybackFailureChoices(reason)
+    }
+    if (!suggestExternalPlayer(reason, showTerminalChoices)) showTerminalChoices()
+}
+
+/** Retry is explicitly user-driven, and Back returns to browsing instead of a frozen frame.
+ *  This dialog remains focusable on Android TV even when accessibility hierarchy collection
+ *  is unavailable during player transitions. */
+internal fun MainActivity.showPlaybackFailureChoices(reason: String) {
+    if (!isPlayerVisible || playbackFailureDialog?.isShowing == true) return
+    playbackFailureDialog = AlertDialog.Builder(this)
+        .setTitle(getString(R.string.play_playback_error))
+        .setMessage(reason)
+        .setPositiveButton(getString(R.string.play_retry_failed_stream)) { _, _ ->
+            val channel = nowPlayingChannel
+            if (isPlayerVisible && channel != null) showPlayerFor(channel)
+        }
+        .setNegativeButton(getString(R.string.play_return_to_browse)) { _, _ ->
+            if (isPlayerVisible) hidePlayer()
+        }
+        .setOnCancelListener { if (isPlayerVisible) hidePlayer() }
+        .setOnDismissListener { playbackFailureDialog = null }
+        .show()
 }
 
 /** Swaps playback to an arbitrary version within the current channel's merged quality/source
@@ -2221,6 +2261,8 @@ internal fun MainActivity.beginStreamAttempt() {
     // one goes on to play fine.
     externalPlayerDialog?.dismiss()
     externalPlayerDialog = null
+    playbackFailureDialog?.dismiss()
+    playbackFailureDialog = null
     // Same rule: a resume prompt left over from the attempt that just ended must not
     // survive into the one starting now - its answers would seek a stream being replaced.
     resumePromptDialog?.dismiss()
@@ -2583,6 +2625,10 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     // it would own the window (Back dead) and either answer would seek a stream that's gone.
     resumePromptDialog?.dismiss()
     resumePromptDialog = null
+    playbackFailureDialog?.dismiss()
+    playbackFailureDialog = null
+    externalPlayerDialog?.dismiss()
+    externalPlayerDialog = null
     playerManager.stop()
     sleepTimer.stop()
     // A plugin-served stream (Find Stream) keeps a torrent + local server alive for as long

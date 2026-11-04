@@ -38,7 +38,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `discover reports progress and a valid candidate`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             PLUGIN = { id: "test.discover", label: "Test", capabilities: ["provider_discovery"] };
             function discover(host) {
@@ -64,7 +64,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `candidates with unsupported type or non-http url are dropped`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function discover(host) {
                 host.reportCandidate({ type: "m3u", label: "bad", url: "ftp://not-http" });
@@ -78,7 +78,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `discover throwing maps to a Failed result`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = "function discover(host) { throw new Error(\"boom\"); }"
         val result = engine.runDiscovery(script)
         assertTrue(result is DiscoveryResult.Failed)
@@ -90,7 +90,7 @@ class JsPluginEngineTest {
         // Regression: runDiscovery used to hardcode DiscoveryResult.Finished(null), discarding
         // whatever specific reason discover() returned (e.g. "No credentials found in pastes")
         // and leaving the UI to always show a generic "Nothing found" instead.
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """function discover(host) { return "No paste links found"; }"""
         val result = engine.runDiscovery(script)
         assertTrue(result is DiscoveryResult.Finished)
@@ -104,7 +104,7 @@ class JsPluginEngineTest {
         // main thread. A caller callback throwing (as real Android view code does off the main
         // thread) used to propagate back into the executor thread uncaught, aborting the script
         // mid-run - reliably losing every result after the first one that triggered it.
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function search(host, query, year, season, episode) {
                 host.reportResult({ title: "First", token: "tok-1" });
@@ -127,7 +127,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `httpGet on a malformed url reports status 0 instead of throwing`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function search(host, query, year, season, episode) {
                 const resp = host.httpGet("not a valid url", {});
@@ -144,7 +144,7 @@ class JsPluginEngineTest {
         // Port 1 on loopback: nothing listens there, so this fails fast with a real IOException
         // (connection refused) rather than a timeout - exercises the network-failure path of
         // JsHostImpl.httpGet distinctly from the malformed-URL path above.
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function search(host, query, year, season, episode) {
                 const resp = host.httpGet("http://127.0.0.1:1/", {});
@@ -162,7 +162,7 @@ class JsPluginEngineTest {
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         server.start()
         try {
-            val engine = JsPluginEngine(OkHttpClient())
+            val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
             val script = """
                 function search(host, query, year, season, episode) {
                     const resp = host.httpGet("${server.url("/api")}", {});
@@ -195,7 +195,7 @@ class JsPluginEngineTest {
         server.enqueue(MockResponse().setBody("late").setBodyDelay(3, TimeUnit.SECONDS))
         server.start()
         try {
-            val engine = JsPluginEngine(OkHttpClient())
+            val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
             val script = """
                 function search(host, query, year, season, episode) {
                     const timed = host.httpGet("${server.url("/slow")}", {}, 500);
@@ -228,7 +228,7 @@ class JsPluginEngineTest {
         }
         server.start()
         try {
-            val engine = JsPluginEngine(OkHttpClient())
+            val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
             val script = """
                 function search(host, query, year, season, episode) {
                     const rs = host.httpGetAll([
@@ -248,7 +248,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `resolve returns a validated stream url`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function resolve(host, token, season, episode) {
                 return "https://stream.example.com/" + token + ".m3u8";
@@ -261,7 +261,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `resolve rejects a non-http url`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """function resolve(host, token, season, episode) { return "file:///etc/passwd"; }"""
         val outcome = engine.resolve(script, "abc123", null, null)
         assertTrue(outcome is ResolveResult.Failed)
@@ -269,7 +269,7 @@ class JsPluginEngineTest {
 
     @Test
     fun `probeManifest reads the PLUGIN object`() = runBlocking {
-        val engine = JsPluginEngine(OkHttpClient())
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """PLUGIN = { id: "anime.senshi", label: "Anime", capabilities: ["stream_search"] };"""
         val manifest = engine.probeManifest(script)
         assertEquals("anime.senshi", manifest?.get("id"))

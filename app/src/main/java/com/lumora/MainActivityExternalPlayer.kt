@@ -129,13 +129,16 @@ internal fun MainActivity.chooseDefaultExternalPlayer() {
  * went wrong, in the user's terms - it is the whole value of the prompt, since "try another
  * player" without a reason reads as the app being flaky.
  */
-internal fun MainActivity.suggestExternalPlayer(reason: String) {
-    if (!isPlayerVisible) return
-    if (!prefs.getBoolean(PREF_SUGGEST_EXTERNAL_PLAYER, true)) return
-    if (externalPlayerSuggestedForStream) return
-    if (playerManager.lastResolvedStream == null) return
+internal fun MainActivity.suggestExternalPlayer(
+    reason: String,
+    onDismiss: (() -> Unit)? = null,
+): Boolean {
+    if (!isPlayerVisible) return false
+    if (!prefs.getBoolean(PREF_SUGGEST_EXTERNAL_PLAYER, true)) return false
+    if (externalPlayerSuggestedForStream) return false
+    if (playerManager.lastResolvedStream == null) return false
     // Nothing to suggest on a device with no other video app - the prompt would be a dead end.
-    if (!ExternalPlayer.canHandleVideo(this)) return
+    if (!ExternalPlayer.canHandleVideo(this)) return false
     externalPlayerSuggestedForStream = true
 
     externalPlayerDialog = AlertDialog.Builder(this)
@@ -147,8 +150,12 @@ internal fun MainActivity.suggestExternalPlayer(reason: String) {
             prefs.edit().putBoolean(PREF_SUGGEST_EXTERNAL_PLAYER, false).apply()
             com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_turn_back_on_settings), Toast.LENGTH_LONG).show()
         }
-        .setOnDismissListener { externalPlayerDialog = null }
+        .setOnDismissListener {
+            externalPlayerDialog = null
+            onDismiss?.invoke()
+        }
         .show()
+    return true
 }
 
 /**
