@@ -4,9 +4,9 @@
 
 **Repository:** `murilaiooo/lumorav2`
 
-**Integration branch:** `codex/cinefiretv-integration-20261104`
+**Integrated PR:** [#21](https://github.com/murilaiooo/lumorav2/pull/21), merge commit `1eab60e`
 
-**Status:** Development consolidation. **Not a final release approval.**
+**Status:** GitHub reconciliation complete: **0 open PRs, 9 open issues** as of this snapshot. Development code is on `main`; **final release approval remains blocked**.
 
 ## Authoritative order
 
@@ -21,13 +21,13 @@ The full-width Live/Movies/Series shelf requirements in #15–#18 override the o
 
 | Pull request | Decision | Why |
 | --- | --- | --- |
-| #9 Windows path assertions | Merge independently first | Two portable assertions, targeted tests previously passed; full QuickJS failure remains separately tracked. |
-| #10 2026-10-24 readiness docs | Close as superseded, without merge | Its older `AGENTS.md`, README and design assumptions conflict with current identity and #15–#18. Preserve useful history in existing dated audits and the research atlas. |
-| #14 TV visual redesign | Close as superseded after integrated code is on `main` | Its commits are ancestors of the November 4 integration branch. The earlier sidebar/EPG and palette are superseded by later commits. |
-| #19 TV UI, subtitles, API-key handling | Close as superseded after integrated code is on `main` | Its commits are also ancestors of the integration branch, followed by branding, visual polish, tests and navigation fixes. Do not merge the older PR separately after integrating its descendants. |
-| November 4 integration | Review and merge after build, diff and secret checks | Contains the newest source plus the November 3 research commits. The original Windows working tree and private data stay untouched. |
+| #9 Windows path assertions | **MERGED** (squash, `a165cc0`) | Two portable assertions, targeted tests previously passed; full QuickJS failure remains separately tracked. |
+| #10 2026-10-24 readiness docs | **CLOSED, not merged** | Its older `AGENTS.md`, README and design assumptions conflict with current identity and #15–#18. Preserve useful history in existing dated audits and the research atlas. |
+| #14 TV visual redesign | **CLOSED, superseded by #21** | Its commits are ancestors of the November 4 integration branch. The earlier sidebar/EPG and palette are superseded by later commits. |
+| #19 TV UI, subtitles, API-key handling | **CLOSED, superseded by #21** | Its commits are also ancestors of the integration branch, followed by branding, visual polish, tests and navigation fixes. Do not merge the older PR separately after integrating its descendants. |
+| #21 November 4 integration | **MERGED** (`1eab60e`) | Contains the newest source plus the November 3 research commits. The original Windows working tree and private data stay untouched. |
 
-**Working-tree preservation:** The original checkout `I:\codex\lumorav2` had user-owned uncommitted documentation, tooling and screenshots. All integration edits happen in a separate Git worktree. Reviewed emulator tooling may be copied as source, but provider screenshots, logs, imported backups, API keys, signing material, `local.properties` and Python caches are excluded. The original files must not be reset, cleaned or overwritten.
+**Working-tree preservation:** The original checkout `I:\codex\lumorav2` had user-owned uncommitted documentation, tooling and screenshots. All integration edits were committed from a separate Git worktree. Reviewed emulator tooling may be copied as source, but provider screenshots, logs, imported backups, API keys, signing material, `local.properties` and Python caches are excluded. The original files must not be reset, cleaned or overwritten.
 
 ## Issue triage
 
@@ -35,7 +35,7 @@ The full-width Live/Movies/Series shelf requirements in #15–#18 override the o
 | --- | --- | --- |
 | #1 Baseline / recovery | Private emulator backups and signed emulator update are described in the November 4 audit. Physical TV state has not been reverified in this cleanup. | **OPEN**: inventory physical package/certificate and rollback path before any release action. |
 | #7 Performance / signed release | Partial emulator screen and player observations, no complete device-level gate. | **OPEN**: quantify start, D-pad latency, frame times, 4K buffering, PSS and signed-update continuity on approved hardware. |
-| #8 QuickJS native failures | Historical umbrella for 16 failures; #9 removes the two Windows-path assertion failures. | **DUPLICATE of #12**. Keep the precise root-cause task #12 open. |
+| #8 QuickJS native failures | Historical umbrella for 16 failures; #9 removes the two Windows-path assertion failures. | **CLOSED as duplicate of #12**. Keep the precise root-cause task #12 open. |
 | #12 QuickJS/JNI host tests | Integration test run: **443 JVM tests, 14 QuickJS native-loader failures** (429 successful). | **OPEN**: supply/resolve the native host runtime and achieve full green without exclusions. |
 | #13 Torrent/magnet rejection | Stream policy checks and UI audit show guards; not every indirect plugin/Stremio/debrid path is yet covered end-to-end. | **OPEN**: comprehensive non-torrent source policy matrix, then retire dead code if proven safe. |
 | #15 LIVE vs VOD | Parser precedence corrections and classification tests exist in current branch. | **OPEN, partially implemented**: validate Xtream, M3U ambiguous cases, mixed playlists, Search and full provider classification. |
