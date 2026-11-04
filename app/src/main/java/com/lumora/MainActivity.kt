@@ -3118,7 +3118,12 @@ class MainActivity : AppCompatActivity() {
             // while nothing had been focused at all.
             fun applyFocus(): Boolean {
                 val target = initialFocus?.invoke() ?: return false
-                return target.isShown && target.requestFocus()
+                if (!target.isShown) return false
+                // ADB taps and hybrid touch/Leanback emulators leave the window in touch
+                // mode. A D-pad key cannot receive the initial request in that mode unless
+                // it explicitly allows touch-mode focus (same safeguard as carEnsureFocus).
+                target.isFocusableInTouchMode = true
+                return target.requestFocus()
             }
             // Retried on the next frame, same as showEmptyState()'s focusFirstAction: setup
             // code can hide or reveal the intended target after this post is queued

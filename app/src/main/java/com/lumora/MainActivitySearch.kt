@@ -22,12 +22,16 @@ import kotlinx.coroutines.*
 //
 // Extracted from MainActivity.kt; see that file's header.
 
-/** Whether this device is a phone or tablet: a touchscreen means the device carries a soft
- *  keyboard of its own, so the search overlays leave the field to the platform IME instead
- *  of the app's on-screen keyboard. TVs and sticks have no touchscreen and keep the app's
- *  keyboard - there the platform IME opens full-screen over the app and hides the results. */
-internal fun MainActivity.isTouchDevice(): Boolean =
-    packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+/** Prefer D-pad search on any Leanback/television device, even if an emulator or hybrid TV
+ *  also advertises touchscreen. Only ordinary phones/tablets use the platform IME. */
+internal fun MainActivity.isTouchDevice(): Boolean {
+    val pm = packageManager
+    return TvInputMode.shouldUseSystemIme(
+        hasTouchscreen = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN),
+        hasLeanback = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK),
+        isTelevision = pm.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEVISION)
+    )
+}
 
 internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // Re-entry guard: a second press while the overlay is up would stack a second
