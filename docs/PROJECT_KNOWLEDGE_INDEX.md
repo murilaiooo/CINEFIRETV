@@ -23,6 +23,7 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 | LIVE_EDIT_FEASIBILITY_AUDIT.md | Measured debug iteration and Android Studio Apply Changes feasibility |
 | ../tools/EMULATOR_LAB.md | Emulator-only QA commands and safe evidence routing |
 | qa/CINEFIRETV_TEST_MATRIX.md | Issue #20 executable gate status, exact PASS/PARTIAL/FAIL evidence and remaining checks |
+| qa/ISSUE20_WINDOWS_STARTUP_LINT_FOLLOWUP.md | Windows-only follow-up: cold-start collector regression, JDK 17 setup, 20/20 bounded starts, valid lint findings, focused fixes and local AndroidTest smoke |
 | qa/ISSUE20_SYNTHETIC_EMULATOR_ACCEPTANCE.md | 10,000 VOD / 1,600 LIVE debug-emulator coverage and known UIAutomator limits |
 | qa/ISSUE20_SYNTHETIC_PLAYBACK_QA.md | Reproducible offline EN/PT media, one Portuguese subtitle layer, dubbing and network failure evidence |
 | qa/ISSUE20_INPROCESS_NAVIGATION_STRESS.md | No-dependency Android 9 in-process View-focus stress runner and real D-pad acceptance procedure |

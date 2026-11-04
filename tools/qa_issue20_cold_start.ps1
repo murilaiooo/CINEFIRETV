@@ -20,26 +20,31 @@ function AdbText([string[]]$AdbArgs) {
 # Bound every measured launch, kill only that ADB client on timeout, and stop
 # the benchmark without claiming partial samples as a performance result.
 function StartActivityBounded([int]$Sample) {
-    $stdout = New-TemporaryFile
-    $stderr = New-TemporaryFile
     $client = $null
     try {
-        $argumentList = @("-s", $Serial, "shell", "am", "start", "-W", "-n", "$Package/com.lumora.MainActivity")
-        $client = Start-Process -FilePath "adb" -ArgumentList $argumentList -NoNewWindow -PassThru `
-            -RedirectStandardOutput $stdout.FullName -RedirectStandardError $stderr.FullName
+        # Windows PowerShell's Start-Process -PassThru can expose a null ExitCode
+        # even after WaitForExit(). Launch through .NET to retain a real exit code.
+        $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+        $startInfo.FileName = (Get-Command adb -ErrorAction Stop).Source
+        $startInfo.Arguments = "-s $Serial shell am start -W -n $Package/com.lumora.MainActivity"
+        $startInfo.UseShellExecute = $false
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        $client = [System.Diagnostics.Process]::Start($startInfo)
         if (-not $client.WaitForExit(15000)) {
             $client.Kill()
             [void]$client.WaitForExit(2000)
             throw "Cold-start sample $Sample exceeded 15s: benchmark ABORTED (not a PASS)."
         }
-        $output = (Get-Content -LiteralPath $stdout.FullName -Raw -ErrorAction SilentlyContinue) -join ""
-        $errors = (Get-Content -LiteralPath $stderr.FullName -Raw -ErrorAction SilentlyContinue) -join ""
+        # am start -W emits only a few lines, so post-exit stream reads are bounded.
+        $output = $client.StandardOutput.ReadToEnd()
+        $errors = $client.StandardError.ReadToEnd()
         if ($client.ExitCode -ne 0) {
             throw "Cold-start sample $Sample failed (ADB exit $($client.ExitCode)): $output $errors"
         }
         return $output
     } finally {
-        Remove-Item -LiteralPath $stdout.FullName, $stderr.FullName -Force -ErrorAction SilentlyContinue
+        if ($null -ne $client) { $client.Dispose() }
     }
 }
 

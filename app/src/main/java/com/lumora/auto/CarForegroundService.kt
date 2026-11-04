@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 
 /**
@@ -40,16 +41,18 @@ class CarForegroundService : Service() {
     }
 
     private fun startNotification() {
-        val manager = getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(com.lumora.R.string.ui_car_keep_alive_channel),
-            NotificationManager.IMPORTANCE_MIN
-        ).apply {
-            description = getString(com.lumora.R.string.ui_car_keep_alive_channel_desc)
-            setShowBadge(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(com.lumora.R.string.ui_car_keep_alive_channel),
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                description = getString(com.lumora.R.string.ui_car_keep_alive_channel_desc)
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
         }
-        manager.createNotificationChannel(channel)
 
         val stopIntent = Intent(this, CarForegroundService::class.java).apply {
             action = ACTION_STOP
@@ -58,7 +61,12 @@ class CarForegroundService : Service() {
             this, 0, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        val notification = builder
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(getString(com.lumora.R.string.ui_car_keep_alive_title))
             .setContentText(getString(com.lumora.R.string.ui_car_keep_alive_text))
@@ -66,11 +74,15 @@ class CarForegroundService : Service() {
             .setOngoing(true)
             .build()
 
-        startForeground(
-            NOTIFICATION_ID,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     companion object {
@@ -79,7 +91,12 @@ class CarForegroundService : Service() {
         private const val ACTION_STOP = "com.lumora.action.STOP_CAR_KEEP_ALIVE"
 
         fun start(context: Context) {
-            context.startForegroundService(Intent(context, CarForegroundService::class.java))
+            val intent = Intent(context, CarForegroundService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
         }
 
         fun stop(context: Context) {
