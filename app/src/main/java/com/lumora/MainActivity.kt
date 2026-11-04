@@ -1412,6 +1412,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBarInsets()
+        binding.root.post { handleDroppedBackupFiles() }
 
         prefs = getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
         // Which screen the app opens on (Settings → General). Read here, before anything
@@ -3031,8 +3032,7 @@ class MainActivity : AppCompatActivity() {
             }
             REQUEST_IMPORT_BACKUP -> {
                 scope.launch {
-                    var result = backupManager.importFrom(uri)
-                    // The user explicitly chose Import, so "conflicts" are not a decision
+                    var result = backupManager.importFrom(uri)                    // The user explicitly chose Import, so "conflicts" are not a decision
                     // point - importFrom(confirmed=false) returned without applying anything
                     // over existing data, so re-run with confirmed=true to actually restore.
                     // Without this the toast reported success while 0 rows were imported.
