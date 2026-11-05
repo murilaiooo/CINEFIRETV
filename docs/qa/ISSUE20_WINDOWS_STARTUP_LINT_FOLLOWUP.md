@@ -91,3 +91,10 @@ focus restoration, not the remaining tabs or 45-minute stress again.
 - **NO-GO:** signed release, PR merge and issue closure. Preserve production app and all real data.
 
 No repository push was performed because pushing can trigger GitHub Actions.
+
+
+## Later experience-stabilization continuation
+
+The [current experience report](ISSUE20_EXPERIENCE_STABILIZATION.md) records three separate UI loading races. Neither explains the historical ART/WorkManager Intrinsics failure. A discarded overlapping instrumentation attempt reported process termination and must not be classified as a new startup crash; the crash buffer retained the older incident. Preserve failing installation state before any reinstall if ART resolution fails again. Latest local JVM/lint results are appended to the experience report; historical counts above are not current acceptance.
+
+Final corrected debug snapshot: five local starts PASS (p50 1,579 ms / p95 1,621 ms), installed APK hash matched; full lint FAIL 854 errors / 600 warnings. NewApi and unsafe hostname/trust-all findings are zero. Full JVM suite executed: 436 passed, 14 QuickJS initializer failures. These results do not establish the historical ART root cause.

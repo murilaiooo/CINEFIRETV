@@ -160,3 +160,8 @@ These are reading indexes, not installable production dependencies.
 ## 10. Research provenance and limitations
 
 Links were reviewed during the November 3, 2026 research conversation. Availability, latest releases, supported SDKs and licenses can change: re-check official repositories and documentation at integration time. This document contains recommendations, not installed dependencies or runtime test results. No app source, manifests, Gradle settings, credentials, APKs, TV settings, or production data were modified to create this document.
+
+
+## November 4 local acceptance evidence
+
+[Experience stabilization](../qa/ISSUE20_EXPERIENCE_STABILIZATION.md) adopted Android framework instrumentation, main-thread View inspection, actual D-pad events, finite deadlines and private emulator captures. No Compose migration, new UI testing dependency or screenshot-library baseline was introduced. Reproduced loading races were corrected only after failing device assertions. Research suggestions remain separate from demonstrated runtime acceptance.

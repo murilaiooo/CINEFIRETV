@@ -207,3 +207,8 @@ Do not close issues merely because a code change exists; close only after accept
 7. Publish an English per-batch report with commits, test evidence, remaining issues and exact next actions.
 
 **Reference repos:** [android/tv-samples](https://github.com/android/tv-samples), [android/testing-samples](https://github.com/android/testing-samples), [android/performance-samples](https://github.com/android/performance-samples), [android/nowinandroid](https://github.com/android/nowinandroid), [androidx/media](https://github.com/androidx/media), [jellyfin-androidtv](https://github.com/jellyfin/jellyfin-androidtv). Refer to the [atlas](CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) for rankings, licensing, alternatives and reasons to defer.
+
+
+## Current execution override: local Windows only
+
+For this Issue #20 continuation, all builds, tests, lint and QA run on DESKTOP-OEAGULM. Earlier CI suggestions in this research runbook are not authorized: no GitHub Actions, cloud runner, push or workflow mutation. Use [the experience report](../qa/ISSUE20_EXPERIENCE_STABILIZATION.md) and tools/qa_issue20_navigation.ps1 for bounded screen probes; always target emulator-5554 and synthetic debug/QA packages. Preserve the existing 45-minute result rather than repeating it without a relevant change. Signed release and physical-TV work require separate explicit authorization.

@@ -80,3 +80,8 @@ NOT RUN. Android lint has 854 real errors and 615 warnings, including
 localization, experimental Media3 APIs, AppCompat tint and TLS trust-manager
 security work. Full local Windows JVM/native QuickJS suite and license/
 distribution provenance remain open. **No signed release, PR merge or issue closure.**
+
+
+## Experience continuation
+
+[Experience stabilization](ISSUE20_EXPERIENCE_STABILIZATION.md) adds loading/focus regressions without changing minSdk, backup checksums, signing or package compatibility. API 25 runtime remains NOT RUN; API 28 emulator results are not an API 25 claim. Existing 15-test selection and deterministic QA backup evidence remain historical passing checkpoints.

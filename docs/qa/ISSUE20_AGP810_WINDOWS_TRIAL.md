@@ -64,3 +64,8 @@ missing and unverified translations, native Windows JVM tests, complete screen-l
 D-pad QA, original startup failure explanation, license/provenance, and physical Fire OS 7 acceptance.
 Never install the trial into `com.lumora`; preserve production media and backups.
 The trial was executed without a push because a push could trigger disallowed GitHub Actions.
+
+
+## Later local stabilization
+
+The validated JDK 17.0.21 / Gradle 8.12 / AGP 8.10.1 configuration was retained for [experience stabilization](ISSUE20_EXPERIENCE_STABILIZATION.md). No global Java, workflow or dependency change was made. Current debug and AndroidTest builds compiled the two asynchronous-loading fixes locally. The startup-cause, lint, native-JVM and physical-TV gates remain independent.

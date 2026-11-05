@@ -100,3 +100,11 @@ settingsImported=10 providersImported=1 confirmationRequired=true
 checksumTamperRejected=true`. The runner printed `SUMMARY PASS
 isolated=com.lumora.qa runs=2 deterministic=true`. No real or debug
 preferences were cleared; all mutations stayed in `com.lumora.qa`.
+
+
+## Experience continuation scope
+
+The [experience stabilization batch](ISSUE20_EXPERIENCE_STABILIZATION.md) preserves the backup implementation, signing and production data. Empty/first-run tests are restricted to disposable com.lumora.qa; debug remains populated with the existing synthetic catalog. No release-package restore, signed upgrade or real-user recovery is claimed.
+
+
+During the experience continuation, isolated QA was cleared only for an authorized first-run probe, then the existing backup runner passed **2/2** again: 1,928-byte export, 10 settings, one synthetic provider, duplicate confirmation and tamper rejection. Debug/production data were untouched.
