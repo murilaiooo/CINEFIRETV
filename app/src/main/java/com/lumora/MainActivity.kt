@@ -54,6 +54,7 @@ import com.lumora.databinding.ActivityMainBinding
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.player.playback.LiveStreamTelemetry
 import com.lumora.model.IptvProviderConfig
 import com.lumora.pairing.QrPairingManager
 import com.lumora.plugin.DiscoveredProvider
@@ -419,6 +420,7 @@ class MainActivity : AppCompatActivity() {
 
     internal lateinit var binding: ActivityMainBinding
     internal lateinit var playerManager: PlayerManager
+    internal val liveStreamTelemetry = LiveStreamTelemetry()
     internal lateinit var castManager: com.lumora.player.CastManager
     /** `::castManager.isInitialized` reads the backing field, which only the declaring class
      *  can do - sibling files (MainActivityPlayer) go through this instead. */
@@ -1389,6 +1391,14 @@ class MainActivity : AppCompatActivity() {
             // Runs even on the tick where playback just stopped (a pause press mid-segment
             // should hide the skip button immediately), but only while the player is up.
             if (isPlayerVisible) updateSkipSegmentUi()
+        }
+    }
+    /** Refreshes the live network/frame evidence even during a 10-second buffer stall. */
+    internal val liveTelemetryTick = object : Runnable {
+        override fun run() {
+            if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+            updateLiveTelemetryOverlay()
+            mainHandler.postDelayed(this, 1_000L)
         }
     }
     // Phone touch gestures on the player. TV sends no touch events, so these are inert there -

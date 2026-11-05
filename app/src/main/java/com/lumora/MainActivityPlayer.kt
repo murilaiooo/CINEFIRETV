@@ -6,6 +6,7 @@ import androidx.core.view.updateLayoutParams
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -16,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lumora.adapter.SideMenuCategoryAdapter
 import com.lumora.cache.PlaybackPositionStore
@@ -40,6 +42,7 @@ import com.lumora.data.remote.stalker.StalkerProvider
 import kotlinx.coroutines.*
 import okhttp3.Request
 import java.lang.ref.WeakReference
+import java.util.Locale
 
 // ── Playback: controls, aspect, stream resolution, failover & overlays ──
 //
@@ -481,6 +484,17 @@ internal fun MainActivity.setupPlayerControls() {
 
     playerManager.addListener(object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
+            if (isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE) {
+                liveStreamTelemetry.setPhase(
+                    when (state) {
+                        Player.STATE_BUFFERING -> com.lumora.player.playback.LiveStreamTelemetry.Phase.BUFFERING
+                        Player.STATE_READY -> com.lumora.player.playback.LiveStreamTelemetry.Phase.READY
+                        Player.STATE_ENDED -> com.lumora.player.playback.LiveStreamTelemetry.Phase.ENDED
+                        else -> com.lumora.player.playback.LiveStreamTelemetry.Phase.CONNECTING
+                    }
+                )
+                updateLiveTelemetryOverlay()
+            }
             binding.bufferingSpinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
             if (state == Player.STATE_BUFFERING) onBufferingStarted() else onBufferingEnded()
             if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
@@ -545,6 +559,10 @@ internal fun MainActivity.setupPlayerControls() {
             }
         }
         override fun onPlayerError(error: PlaybackException) {
+            if (isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE) {
+                liveStreamTelemetry.fail(error.errorCodeName)
+                updateLiveTelemetryOverlay()
+            }
             // Nothing recorded playback failures anywhere, so a report of "it errored" had no
             // trail at all afterwards - the code, the HTTP status behind it and which title it
             // was are the three things any diagnosis starts from.
@@ -636,6 +654,34 @@ internal fun MainActivity.setupPlayerControls() {
             lastVideoWidth = w
             lastVideoHeight = h
             currentStreamVideoHeight = h
+        }
+    })
+    // Media3 gives two independent signals: measured network transfer and the first
+    // rendered video frame. A READY state alone can still display a black surface.
+    playerManager.getExoPlayer().addAnalyticsListener(object : AnalyticsListener {
+        override fun onBandwidthEstimate(
+            eventTime: AnalyticsListener.EventTime,
+            totalLoadTimeMs: Int,
+            totalBytesLoaded: Long,
+            bitrateEstimate: Long
+        ) {
+            if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+            liveStreamTelemetry.networkSample(
+                totalBytesLoaded,
+                totalLoadTimeMs,
+                SystemClock.elapsedRealtime()
+            )
+            updateLiveTelemetryOverlay()
+        }
+
+        override fun onRenderedFirstFrame(
+            eventTime: AnalyticsListener.EventTime,
+            output: Any,
+            renderTimeMs: Long
+        ) {
+            if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+            liveStreamTelemetry.firstFrame()
+            updateLiveTelemetryOverlay()
         }
     })
 }
@@ -2264,6 +2310,14 @@ internal fun MainActivity.withinFailoverGrace(): Boolean =
 /** Marks the start of a playback attempt for failover purposes. */
 internal fun MainActivity.beginStreamAttempt() {
     currentStreamStartMs = System.currentTimeMillis()
+    mainHandler.removeCallbacks(liveTelemetryTick)
+    if (nowPlayingChannel?.mediaType == MediaType.LIVE) {
+        liveStreamTelemetry.reset(SystemClock.elapsedRealtime())
+        binding.liveTelemetryText.visibility = View.VISIBLE
+        mainHandler.post(liveTelemetryTick)
+    } else {
+        binding.liveTelemetryText.visibility = View.GONE
+    }
     currentStreamPlayed = false
     externalPlayerSuggestedForStream = false
     // Whatever this dialog was about belongs to the attempt that just ended, not the one
@@ -2600,6 +2654,8 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     isPlayerVisible = false
     nowPlayingChannel = null
     binding.playerLayout.visibility = View.GONE
+    binding.liveTelemetryText.visibility = View.GONE
+    mainHandler.removeCallbacks(liveTelemetryTick)
     binding.mainContent.visibility = View.VISIBLE
     binding.playerLayout.keepScreenOn = false
     mainHandler.removeCallbacks(hideControlsRunnable)
@@ -2723,4 +2779,39 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
         }
     }
     restoreTabFocus()
+}
+
+/** Persistent, non-focusable overlay used while auditing an individual live stream. */
+internal fun MainActivity.updateLiveTelemetryOverlay() {
+    if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+    val snapshot = liveStreamTelemetry.snapshot(
+        SystemClock.elapsedRealtime(),
+        playerManager.getExoPlayer().totalBufferedDuration
+    )
+    val status = when {
+        snapshot.errorCode != null -> getString(
+            R.string.live_stats_error,
+            snapshot.errorCode.removePrefix("ERROR_CODE_").take(28)
+        )
+        snapshot.timedOutWithoutFrame -> getString(R.string.live_stats_timeout)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.BUFFERING ->
+            getString(R.string.live_stats_buffering)
+        snapshot.firstFrameReceived -> getString(R.string.live_stats_playing)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.ENDED ->
+            getString(R.string.live_stats_ended)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.READY ->
+            getString(R.string.live_stats_ready)
+        else -> getString(R.string.live_stats_connecting)
+    }
+    val throughput = snapshot.networkMbps?.let { mbps ->
+        if (mbps < 0.1) String.format(Locale.getDefault(), "%.0f kb/s", mbps * 1_000)
+        else String.format(Locale.getDefault(), "%.1f Mb/s", mbps)
+    } ?: getString(R.string.live_stats_no_sample)
+    binding.liveTelemetryText.text = getString(
+        R.string.live_stats_content,
+        status,
+        throughput,
+        snapshot.bufferedMs / 1_000,
+        getString(if (snapshot.firstFrameReceived) R.string.live_stats_yes else R.string.live_stats_no)
+    )
 }
