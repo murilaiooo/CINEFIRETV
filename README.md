@@ -34,15 +34,35 @@ See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
 Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These show the current CINEFIRETV UI, not mockups or the user's private TV credentials. Some example streams may be unavailable in the emulator.
 
-| Home | Live TV |
-| --- | --- |
-| ![CINEFIRETV home and watch history](docs/screenshots/01-home-5813.png) | ![Live TV channel shelves](docs/screenshots/02-live-tv-5813.png) |
-| Movies | Series |
-| ![Movies by genre](docs/screenshots/03-movies-5813.png) | ![Series by genre](docs/screenshots/04-series-5813.png) |
-| Sports | Settings |
-| ![Sports fixtures](docs/screenshots/05-sports-5813.png) | ![TV settings and configured public sample providers](docs/screenshots/06-settings-5813.png) |
+### Home
 
-**Player controls:** [view the D-pad overlay, including subtitles, audio, quality and versions](docs/screenshots/07-player-5813.png). The video surface is black because this emulator capture does not prove a working stream.
+![CINEFIRETV home and watch history](docs/screenshots/01-home-5813.png)
+
+### Live TV
+
+![Live TV channel shelves](docs/screenshots/02-live-tv-5813.png)
+
+### Movies
+
+![Movies by genre](docs/screenshots/03-movies-5813.png)
+
+### Series
+
+![Series by genre](docs/screenshots/04-series-5813.png)
+
+### Sports
+
+![Sports fixtures](docs/screenshots/05-sports-5813.png)
+
+### Settings
+
+![TV settings and configured public sample providers](docs/screenshots/06-settings-5813.png)
+
+### Player controls
+
+![D-pad player overlay with subtitles, audio, quality and versions](docs/screenshots/07-player-5813.png)
+
+The video surface is black because this emulator capture does not prove a working stream.
 
 ## Compatibility-first rebrand
 
