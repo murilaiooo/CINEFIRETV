@@ -6,7 +6,7 @@
 
 **Integrated PR:** [#21](https://github.com/murilaiooo/lumorav2/pull/21), merge commit `1eab60e`
 
-**GitHub state as of November 4:** merged PRs #9, #14, #19 and #21; closed/unmerged historical #10/#11; **one open PR (#22)** and **nine open issues (#1, #7, #12, #13, #15–#18, #20)**. The signed private 5813 test candidate is installed on the physical Hisense with verified data continuity. **Public release approval remains blocked** by the issue-specific QA, lint, native QuickJS and provenance gates.
+**GitHub state after November 4 integration:** PRs #9, #14, #19, #21 and the quality checkpoint **#22 are merged**; historical #10/#11 remain closed without merge. **Nine acceptance issues remain open (#1, #7, #12, #13, #15–#18, #20)**. The signed private 5813 test candidate is installed on the physical Hisense with verified data continuity. Merging tested development source into `main` does **not** grant public release approval: full device playback/4K, Windows QuickJS, lint and provenance gates remain open.
 
 ## Authoritative order
 
@@ -25,7 +25,8 @@ The full-width Live/Movies/Series shelf requirements in #15–#18 override the o
 | #10 2026-10-24 readiness docs | **CLOSED, not merged** | Its older `AGENTS.md`, README and design assumptions conflict with current identity and #15–#18. Preserve useful history in existing dated audits and the research atlas. |
 | #14 TV visual redesign | **MERGED (historical)** | Its commits are ancestors of the November 4 integration branch. The earlier sidebar/EPG and palette are superseded by later commits. Do not reapply the old design. |
 | #19 TV UI, subtitles, API-key handling | **MERGED (historical)** | Its commits are ancestors of the integration branch, followed by branding, visual polish, tests and navigation fixes. Do not reintroduce superseded UI assumptions. |
-| #21 November 4 integration | **MERGED** (`1eab60e`) | Contains the newest source plus the November 3 research commits. The original Windows working tree and private data stay untouched. |
+| #21 November 4 integration | **MERGED** (`1eab60e`) | Consolidated initial source and November 3 research commits. Original Windows worktree and private data preserved. |
+| #22 Issue #20 QA and signed 5813 checkpoint | **MERGED (development, not release)** | Bounded local tests, private same-signer Hisense install, confirmed backup parity and README emulator gallery. The nine open issues retain unproven acceptance requirements. |
 
 **Working-tree preservation:** The original checkout `I:\codex\lumorav2` had user-owned uncommitted documentation, tooling and screenshots. All integration edits were committed from a separate Git worktree. Reviewed emulator tooling may be copied as source, but provider screenshots, logs, imported backups, API keys, signing material, `local.properties` and Python caches are excluded. The original files must not be reset, cleaned or overwritten. Its previously untracked live-edit documentation and emulator tooling were compared with the current integrated equivalents, which are already tracked (with later robustness fixes); legacy Lumora-branded screenshots remain local. Seven fresh 5813-branded emulator screenshots are now tracked on the Issue #20 branch.
 
@@ -76,7 +77,7 @@ Issues #2–#6 were already closed historically. Their implementation is present
 
 ## November 4: private signed TV-test candidate (Issue #20 / PR #22)
 
-- Source: `codex/issue20-quality-20261104`, based on integrated `main` and containing the tested catalog, navigation, caption, player-control and recovery changes. PR #22 remains open for review; no merge or public GitHub Release has been performed.
+- Source: `codex/issue20-quality-20261104`, based on the earlier integrated `main` and containing bounded-tested catalog, navigation, caption, player-control and recovery changes. **PR #22 is merged as a development/QA checkpoint**, not as Issue #20 completion. No public GitHub Release or signed APK upload was performed.
 - Version bump: `com.lumora`, `5.8-cinefire.2` / `5813`, retaining the TV's Android data identity and CINEFIRETV visible branding.
 - Windows-only signed release build **PASS** with R8 and lintVital; APK Signature Scheme v2 fingerprint matches preserved locally signed APKs. The APK is stored privately on the authorized Windows PC and must not be uploaded to GitHub.
 - **Physical installation verified:** Hisense `AFTHA001` / Fire OS 7 API 28 was 5811; signed 5813 was installed successfully via exact-target ADB `install -r`. The old signed APK and pre/post checksummed backups were archived privately. Twelve user-data sections matched exactly across both exports (8 IPTV providers and 2 favorite series), no data reset, no embedded personal playlist/credential APK.
