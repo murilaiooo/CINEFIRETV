@@ -58,6 +58,8 @@ object M3uParser {
     )
     /** Round-the-clock markers: "Movies 24/7", "Friends 24h", "Series 24x7", "Filmes 24 horas". */
     private val ALWAYS_ON_MARKER = Regex("""(?i)\b24\s*[/x]\s*7\b|\b24\s*h(rs|oras)?\b|\b24\s+horas\b|\b24/24\b""")
+    /** Xtream paths have type / username / password / stream-id; a folder or query word is not enough. */
+    private val XTREAM_STREAM_PATH = Regex("""/(live|movie|series)/[^/]+/[^/]+/[^/]+$""")
 
     /** Parse an M3U playlist from a URL using the provided OkHttp client. */
     suspend fun parseFromUrl(url: String, client: OkHttpClient): ParseResult =
@@ -138,13 +140,13 @@ object M3uParser {
             in LIVE_TVG_TYPES -> return MediaType.LIVE
         }
 
-        // 2. Xtream-compatible URL layout - /live/, /movie/ and /series/ are structural, not a
-        // naming convention, so they hold whatever the provider calls its categories.
-        val lowerUrl = url.lowercase()
-        when {
-            "/series/" in lowerUrl -> return MediaType.SERIES
-            "/movie/" in lowerUrl -> return MediaType.MOVIE
-            "/live/" in lowerUrl -> return MediaType.LIVE
+        // 2. Xtream endpoint layout - match the URL path, never a token, fragment or Kodi
+        // header that may happen to mention /movie/, /series/ or /live/.
+        val lowerUrl = url.substringBefore('|').substringBefore('?').substringBefore('#').lowercase()
+        when (XTREAM_STREAM_PATH.find(lowerUrl)?.groupValues?.get(1)) {
+            "series" -> return MediaType.SERIES
+            "movie" -> return MediaType.MOVIE
+            "live" -> return MediaType.LIVE
         }
 
         // 3. Round-the-clock channels, whatever category they were filed under.
