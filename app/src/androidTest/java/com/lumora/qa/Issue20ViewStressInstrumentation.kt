@@ -216,7 +216,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
             "home", "live", "movies", "series", "search", "earlysearch",
-            "playback", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout",
+            "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }
 }

@@ -12,6 +12,10 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.MainActivity
 import com.lumora.R
+import com.lumora.showPlayerFor
+import com.lumora.updateVersionsButtonVisibility
+import com.lumora.model.Channel
+import com.lumora.model.MediaType
 import com.lumora.adapter.ShelfAdapter
 import com.lumora.adapter.SearchResultItem
 import java.io.File
@@ -342,6 +346,7 @@ internal class Issue20ExperienceAudit(
                 mark("Player Portuguese manualSubtitle=true cueCount=1")
             }
             press(KeyEvent.KEYCODE_BACK)
+            if (main { activity.isPlayerVisible }) press(KeyEvent.KEYCODE_BACK)
             await("Player Back Details") { !activity.isPlayerVisible && activity.isContentDetailVisible && valid() }
             mark("Player Back Details=true $filename")
             closeToBrowse()
@@ -358,6 +363,211 @@ internal class Issue20ExperienceAudit(
         press(KeyEvent.KEYCODE_BACK)
         await("terminal error Back") { !activity.isPlayerVisible && activity.playbackFailureDialog == null && valid() }
         mark("Player invalidLIVE terminalDialog=true BackRecovers=true")
+    }
+
+    /** Full remote-control session, including pauses while the viewer reads a picker. */
+    private fun playerControls() {
+        openSyntheticResult(
+            "QA Portuguese Dub No Forced Captions",
+            "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_portuguese_audio.mp4",
+        )
+        await("player controls Details") { activity.isContentDetailVisible && valid() && focused()?.id == R.id.detailPlayButton }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        handleOfflineResume()
+        await("player controls playback", 15_000) {
+            activity.isPlayerVisible && activity.playerManager.isPlaying && activity.playerManager.currentPosition in 1_300..8_000
+        }
+        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        await("paused controls") {
+            !activity.playerManager.playWhenReady && activity.findViewById<View>(R.id.controlsOverlay).isShown && valid()
+        }
+        SystemClock.sleep(5_300)
+        check(main { activity.findViewById<View>(R.id.controlsOverlay).isShown }) {
+            "Player controls disappeared after 5 seconds while paused"
+        }
+        mark("Player paused controls remain visible after 5.3 seconds")
+
+        var right = 0
+        while (!main { focused()?.id == R.id.btnSubtitleTrack } && right++ < 8) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        await("subtitle chip remote access") { valid() && focused()?.id == R.id.btnSubtitleTrack }
+        SystemClock.sleep(5_300)
+        check(main { activity.findViewById<View>(R.id.controlsOverlay).isShown && focused()?.id == R.id.btnSubtitleTrack }) {
+            "Player controls lost subtitle focus during a reading pause"
+        }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("subtitle picker open") { !activity.hasWindowFocus() }
+        SystemClock.sleep(5_300)
+        check(main { activity.findViewById<View>(R.id.controlsOverlay).isShown }) {
+            "Player controls hidden behind subtitle picker"
+        }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("Portuguese subtitle selected from dialog") {
+            activity.hasWindowFocus() && activity.trackController.subtitleTracks(activity.playerManager.getExoPlayer()).any { it.isSelected }
+        }
+        mark("Player subtitle D-pad picker selection and return focus")
+
+        var steps = 0
+        while (!main { focused()?.id == R.id.btnVideoQuality } && steps++ < 6) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        await("quality chip remote access") { valid() && focused()?.id == R.id.btnVideoQuality }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("quality picker open") { !activity.hasWindowFocus() }
+        press(KeyEvent.KEYCODE_BACK)
+        await("quality picker Back restores player") {
+            activity.hasWindowFocus() && activity.findViewById<View>(R.id.controlsOverlay).isShown && valid()
+        }
+        mark("Player quality picker D-pad and Back")
+
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        await("return to subtitle chip") { valid() && focused()?.id == R.id.btnSubtitleTrack }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("subtitle picker reopen") { !activity.hasWindowFocus() }
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("manual subtitles Off") {
+            activity.hasWindowFocus() && valid() &&
+                activity.trackController.subtitleTracks(activity.playerManager.getExoPlayer()).none { it.isSelected }
+        }
+        mark("Player subtitle ON then OFF via D-pad")
+
+        press(KeyEvent.KEYCODE_BACK)
+        await("first Back dismisses controls only") {
+            activity.isPlayerVisible && !activity.findViewById<View>(R.id.controlsOverlay).isShown
+        }
+        press(KeyEvent.KEYCODE_BACK)
+        await("second Back exits player") { !activity.isPlayerVisible && activity.isContentDetailVisible && valid() }
+        mark("Player Back hides controls then exits")
+        closeToBrowse()
+    }
+
+    /** Two tagged AAC tracks and a real file-to-file version switch without private providers. */
+    private fun playerTracks() {
+        val first = Channel(
+            id = "issue20-qa-dual-audio",
+            name = "QA Dual Audio Tracks",
+            url = "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_dual_audio.mp4",
+            mediaType = MediaType.MOVIE,
+        )
+        val alternate = first.copy(
+            id = "issue20-qa-alt-source",
+            name = "QA Portuguese Dub No Forced Captions",
+            url = "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_portuguese_audio.mp4",
+        )
+        check(main { File(activity.filesDir, "qa-playback/qa_dual_audio.mp4").isFile }) { "Private dual-audio fixture missing" }
+        val originalVersionMap = main { activity.filmVersions }
+        try {
+            main { activity.showPlayerFor(first) }
+            await("dual-audio local playback", 20_000) {
+                activity.isPlayerVisible && activity.playerManager.isPlaying &&
+                    activity.nowPlayingChannel?.id == first.id &&
+                    activity.playerManager.currentPosition in 1_300..8_000
+            }
+            press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            await("dual-audio pause") { !activity.playerManager.playWhenReady && activity.findViewById<View>(R.id.controlsOverlay).isShown }
+            val before = main { activity.trackController.audioTracks(activity.playerManager.getExoPlayer()) }
+            check(before.size == 2) { "Expected 2 audio tracks, got ${before.map { it.name }}" }
+            val selected = before.indexOfFirst { it.isSelected }
+            check(selected in 0..1) { "No selected audio track in the dual-audio fixture" }
+            var moves = 0
+            while (!main { focused()?.id == R.id.btnAudioTrack } && moves++ < 10) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            await("audio chip D-pad") { valid() && focused()?.id == R.id.btnAudioTrack }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("audio picker opens") { !activity.hasWindowFocus() }
+            press(if (selected == 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("audio track actually changes", 8_000) {
+                activity.hasWindowFocus() && valid() &&
+                    activity.trackController.audioTracks(activity.playerManager.getExoPlayer())
+                        .let { tracks -> tracks.size == 2 && tracks.indexOfFirst { it.isSelected } == 1 - selected }
+            }
+            mark("Player dual AAC audioTracks=2 selectedBefore=$selected selectedAfter=${1 - selected} viaDpad=true")
+            capture("player-dual-audio-selected")
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("audio picker reopens") { !activity.hasWindowFocus() }
+            press(if (selected == 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("audio track switches back", 8_000) {
+                activity.hasWindowFocus() && valid() &&
+                    activity.trackController.audioTracks(activity.playerManager.getExoPlayer())
+                        .indexOfFirst { it.isSelected } == selected
+            }
+            mark("Player audio switch back to original track=true")
+
+            main {
+                activity.filmVersions = originalVersionMap + (first.id to listOf(first, alternate))
+                activity.updateVersionsButtonVisibility()
+            }
+            await("versions chip visible") { activity.findViewById<View>(R.id.btnLiveVersions).isShown }
+            var right = 0
+            while (!main { focused()?.id == R.id.btnLiveVersions } && right++ < 9) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            await("versions chip D-pad") { valid() && focused()?.id == R.id.btnLiveVersions }
+            val positionBefore = main { activity.playerManager.currentPosition }
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("versions picker opens") { !activity.hasWindowFocus() }
+            SystemClock.sleep(5_300)
+            check(main { activity.findViewById<View>(R.id.controlsOverlay).isShown }) { "Controls hidden behind version picker" }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("alternate local source starts", 20_000) {
+                activity.hasWindowFocus() && activity.isPlayerVisible &&
+                    activity.nowPlayingChannel?.id == alternate.id &&
+                    activity.playerManager.playbackState == 3
+            }
+            val positionAfter = main { activity.playerManager.currentPosition }
+            check(kotlin.math.abs(positionAfter - positionBefore) < 3_000) {
+                "Version switch lost saved timeline: before=$positionBefore after=$positionAfter"
+            }
+            mark("Player version switch=realLocalFile original=eng alternate=por positionDeltaMs=${positionAfter - positionBefore}")
+            closeToBrowse()
+        } finally {
+            main { activity.filmVersions = originalVersionMap; activity.updateVersionsButtonVisibility() }
+        }
+    }
+
+    /** Repeated D-pad focus changes and picker Back, with finite checks after each cycle. */
+    private fun playerStress() {
+        val fixture = Channel(
+            id = "issue20-qa-player-stress",
+            name = "QA Player Focus Stress",
+            url = "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_dual_audio.mp4",
+            mediaType = MediaType.MOVIE,
+        )
+        main { activity.showPlayerFor(fixture) }
+        await("player stress playback", 20_000) {
+            activity.isPlayerVisible && activity.playerManager.isPlaying &&
+                activity.playerManager.currentPosition in 1_300..8_000
+        }
+        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        await("stress pause") { !activity.playerManager.playWhenReady && valid() }
+        var right = 0
+        while (!main { focused()?.id == R.id.btnAudioTrack } && right++ < 10) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        await("stress audio chip") { valid() && focused()?.id == R.id.btnAudioTrack }
+        val startPss = Debug.getPss()
+        repeat(80) { cycle ->
+            press(KeyEvent.KEYCODE_DPAD_LEFT, 12)
+            await("stress subtitle focus cycle=$cycle", 1_500) { valid() && focused()?.id == R.id.btnSubtitleTrack }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 12)
+            await("stress audio focus cycle=$cycle", 1_500) { valid() && focused()?.id == R.id.btnAudioTrack }
+        }
+        repeat(10) { cycle ->
+            press(KeyEvent.KEYCODE_DPAD_CENTER, 25)
+            await("stress picker open $cycle", 2_000) { !activity.hasWindowFocus() }
+            press(KeyEvent.KEYCODE_BACK, 25)
+            await("stress picker Back $cycle", 2_000) {
+                activity.hasWindowFocus() && valid() && focused()?.id == R.id.btnAudioTrack &&
+                    activity.findViewById<View>(R.id.controlsOverlay).isShown
+            }
+        }
+        val endPss = Debug.getPss()
+        check(main { activity.isPlayerVisible && !activity.playerManager.playWhenReady }) {
+            "Player changed playback state during focus stress"
+        }
+        mark("Player stress DpadLeftRight=160 pickerOpenBack=10 noFocusTrap=true pssBeforeKb=$startPss pssAfterKb=$endPss")
+        press(KeyEvent.KEYCODE_BACK)
+        await("stress bar hides") { activity.isPlayerVisible && !activity.findViewById<View>(R.id.controlsOverlay).isShown }
+        press(KeyEvent.KEYCODE_BACK)
+        await("stress player exits") { !activity.isPlayerVisible }
     }
 
     private fun lifecycle() {
@@ -439,7 +649,7 @@ internal class Issue20ExperienceAudit(
         }
         mark("Caption viewport above visible controls=true cueCount=1")
         press(KeyEvent.KEYCODE_MEDIA_PLAY)
-        await("controls auto-hide restores caption viewport", 7_000) {
+        await("controls auto-hide restores caption viewport", 17_000) {
             !activity.findViewById<View>(R.id.controlsOverlay).isShown &&
                 activity.findViewById<View>(R.id.playerSubtitleView).paddingBottom == 0
         }
@@ -448,8 +658,86 @@ internal class Issue20ExperienceAudit(
         closeToBrowse()
     }
 
+    /** D-pad traversal only after explicit focus setup on the rendered All-shelf header.
+     *  Header reachability itself is deliberately not asserted by this large-grid probe. */
+    private fun largeVod() {
+        val list = activity.findViewById<RecyclerView>(R.id.filmsContent)
+        select(R.id.tabFilms) { list.isShown && list.adapter is ShelfAdapter && activity.filmList.size >= 10_000 }
+        if (!main { within(focused(), list) && title(focused()) != null }) press(KeyEvent.KEYCODE_DPAD_DOWN)
+        await("large Movies initial card") { valid() && title(focused()) != null && shelfPosition(list) >= 0 }
+        val target = main { (list.adapter as ShelfAdapter).currentList.indexOfLast { it.items.size >= 10_000 } }
+        check(target >= 0) { "No synthetic large shelf" }
+        val firstShelf = main { shelfPosition(list) }
+        check(target >= firstShelf)
+        repeat(target - firstShelf) { offset ->
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 15)
+            await("All shelf vertical step=$offset") { valid() && shelfPosition(list) == firstShelf + offset + 1 }
+        }
+        main {
+            val holder = list.findViewHolderForAdapterPosition(target) as ShelfAdapter.ShelfViewHolder
+            check(holder.seeAllButtonIfShown()?.requestFocus() == true)
+        }
+        await("explicit All header setup") { valid() && focused()?.id == R.id.shelfSeeAllButton && shelfPosition(list) == target }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("full Movies grid", 15_000) { valid() && list.adapter is com.lumora.adapter.PosterGridAdapter && list.adapter!!.itemCount >= 10_000 }
+        val total = main { list.adapter!!.itemCount }
+        val span = main { (list.layoutManager as androidx.recyclerview.widget.GridLayoutManager).spanCount }
+        fun position(): Int = focused()?.let { list.findContainingViewHolder(it)?.bindingAdapterPosition } ?: -1
+        await("full Movies grid first") { position() == 0 && valid() }
+        val rows = (total - 1) / span
+        repeat(rows) { row ->
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 12)
+            await("full Movies row=${row + 1}", 1_500) { valid() && position() == (row + 1) * span }
+        }
+        val lastRowStart = rows * span
+        repeat(total - 1 - lastRowStart) { offset ->
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 12)
+            await("last Movies column=$offset", 1_500) { valid() && position() == lastRowStart + offset + 1 }
+        }
+        val lastTitle = main { title(focused()) }
+        check(lastTitle?.startsWith("QA ") == true)
+        capture("movies-full-grid-last")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("last Movies Details") { activity.isContentDetailVisible && valid() }
+        press(KeyEvent.KEYCODE_BACK)
+        await("last Movies Details restores final index") { !activity.isContentDetailVisible && valid() && position() == total - 1 && title(focused()) == lastTitle }
+        press(KeyEvent.KEYCODE_BACK)
+        await("large grid Back restores header") { valid() && list.adapter is ShelfAdapter && focused()?.id == R.id.shelfSeeAllButton && shelfPosition(list) == target }
+        mark("Large Movies grid=$total span=$span downRows=$rows finalTitle=$lastTitle exactDetailsBack=true headerBack=true headerReachability=NOT_RUN")
+    }
+
+    private fun largeLive() {
+        val list = activity.findViewById<RecyclerView>(R.id.liveShelves)
+        setup(R.id.tabLive)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("large Live selected") { list.isShown && list.adapter is ShelfAdapter && (valid() || activity.liveTabMenu?.isShowing == true) }
+        if (main { activity.liveTabMenu?.isShowing == true }) {
+            press(KeyEvent.KEYCODE_BACK)
+            await("Live popup closed") { activity.liveTabMenu?.isShowing != true && valid() }
+        }
+        if (!main { within(focused(), list) && title(focused()) != null }) press(KeyEvent.KEYCODE_DPAD_DOWN)
+        await("large Live initial card") { valid() && shelfPosition(list) >= 0 && cardPosition(list) == 0 }
+        val shelf = main { shelfPosition(list) }
+        val items = main { (list.adapter as ShelfAdapter).currentList[shelf].items }
+        check(items.size >= 800 && items.all { it.name.startsWith("QA Live Channel ") })
+        val original = main { title(focused()) }
+        repeat(items.size - 1) { offset ->
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 12)
+            await("large Live RIGHT index=${offset + 1}", 1_500) { valid() && shelfPosition(list) == shelf && cardPosition(list) == offset + 1 }
+        }
+        check(main { title(focused()) } == items.last().name)
+        capture("live-large-shelf-last")
+        repeat(items.size - 1) { offset ->
+            press(KeyEvent.KEYCODE_DPAD_LEFT, 12)
+            await("large Live LEFT index=${items.size - 2 - offset}", 1_500) { valid() && shelfPosition(list) == shelf && cardPosition(list) == items.size - 2 - offset }
+        }
+        check(main { title(focused()) } == original)
+        mark("Large Live shelfItems=${items.size} finalTitle=${items.last().name} allRightLeftIndicesVerified=true returnsOriginal=true noChannelActivated=true")
+    }
     fun run(mode: String): String {
         when (mode) {
+            "largevod" -> largeVod()
+            "largelive" -> largeLive()
             "movies" -> catalog(false)
             "series" -> catalog(true)
             "search" -> search()
@@ -463,6 +751,9 @@ internal class Issue20ExperienceAudit(
             }
             "captionlayout" -> captionLayout()
             "playback" -> playback()
+            "playercontrols" -> playerControls()
+            "playertracks" -> playerTracks()
+            "playerstress" -> playerStress()
             "lifecycle" -> lifecycle()
             "empty" -> empty()
             else -> error("Unknown experience mode $mode")

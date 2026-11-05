@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('home','live','movies','series','search','earlysearch','playback','lifecycle','settings','secondary','tls','captionlayout')]
+    [ValidateSet('home','live','movies','series','search','earlysearch','playback','playercontrols','playertracks','playerstress','lifecycle','settings','secondary','tls','captionlayout','largevod','largelive')]
     [string[]]$Modes = @('home','live','movies','series','search','earlysearch','playback','lifecycle','settings','secondary','tls','captionlayout'),
     [string]$EvidenceDirectory = (Join-Path 'I:\codex\lumorav2-debug-backups' ('issue20-navigation-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
 )
@@ -50,7 +50,7 @@ foreach ($mode in $Modes) {
         $client = [Diagnostics.Process]::Start($info)
         $stdout = $client.StandardOutput.ReadToEndAsync()
         $stderr = $client.StandardError.ReadToEndAsync()
-        $timeout = if ($mode -eq 'playback') { 150000 } else { 90000 }
+        $timeout = if ($mode -in @('largevod','largelive')) { 240000 } elseif ($mode -eq 'playerstress') { 120000 } elseif ($mode -eq 'playback') { 150000 } else { 90000 }
         if (-not $client.WaitForExit($timeout)) {
             $client.Kill()
             [void]$client.WaitForExit(2000)

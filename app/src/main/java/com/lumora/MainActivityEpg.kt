@@ -773,6 +773,7 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     // upNextActive - leaving it set with the card gone kept every upNextActive guard in
     // onKeyDown active (the bar's keys dead) and parked the countdown.
     if (upNextActive) dismissUpNext()
+    if (binding.controlsOverlay.visibility != View.VISIBLE) playerControlsPinned = false
     binding.controlsOverlay.visibility = View.VISIBLE
     // Cheap re-link (~10 children) each reveal, so the row is never navigated with a chain
     // left stale by a button that changed visibility since setup.
@@ -785,11 +786,21 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     // back to play/pause from whatever button the user had walked to (or had just
     // clicked - btnRewind/btnFastForward call showControls() themselves).
     if (takeFocus && !binding.controlsOverlay.hasFocus()) binding.btnPlayPause.requestFocus()
+    refreshPlayerControlsTimeout()
+}
+
+/** Idle fullscreen reveals disappear, but paused playback and deliberate D-pad navigation
+ *  stay visible. Explicit Back closes the bar so controls never obstruct video indefinitely. */
+internal fun MainActivity.refreshPlayerControlsTimeout() {
     mainHandler.removeCallbacks(hideControlsRunnable)
-    mainHandler.postDelayed(hideControlsRunnable, 4000)
+    if (isPlayerVisible && binding.controlsOverlay.visibility == View.VISIBLE &&
+        !playerControlsPinned && playerManager.playWhenReady
+    ) mainHandler.postDelayed(hideControlsRunnable, 12_000L)
 }
 
 internal fun MainActivity.hideControls() {
+    mainHandler.removeCallbacks(hideControlsRunnable)
+    playerControlsPinned = false
     binding.controlsOverlay.visibility = View.GONE
     // Bar gone - Up Next can come back, and its countdown resumes where it paused
     // (removeCallbacks first so a resume can never double-schedule the tick).

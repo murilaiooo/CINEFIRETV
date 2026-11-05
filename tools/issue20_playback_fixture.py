@@ -64,6 +64,19 @@ def generate_media(out: pathlib.Path, ffmpeg: str) -> None:
         ]
         subprocess.run(cmd, check=True)
 
+    # Extra local-only fixture: two AAC language tracks inside one MP4. Keep it out of
+    # the playlist so the 10,002-item catalog acceptance fixture remains unchanged.
+    dual_audio = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
+        "-i", str(out / VIDEOS[0][0]), "-i", str(out / VIDEOS[1][0]),
+        "-map", "0:v:0", "-map", "0:a:0", "-map", "1:a:0", "-map", "0:s:0",
+        "-c", "copy", "-metadata:s:a:0", "language=eng",
+        "-metadata:s:a:1", "language=por", "-metadata:s:s:0", "language=por",
+        "-metadata", "title=QA Dual Audio Tracks", "-movflags", "+faststart",
+        str(out / "qa_dual_audio.mp4"),
+    ]
+    subprocess.run(dual_audio, check=True)
+
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
@@ -73,7 +86,7 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=False)
     generate_media(args.output_dir, args.ffmpeg)
     write_playlist(args.output_dir / "qa_playback.m3u", DEBUG_FILES)
-    print("Created 2 synthetic playable videos and private debug-only playlist")
+    print("Created 2 playlist videos, 1 dual-audio test video, and private debug-only playlist")
     return 0
 
 

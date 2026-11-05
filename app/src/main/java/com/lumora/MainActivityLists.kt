@@ -1941,7 +1941,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
                 if (which != current) switchJellyfinAudioStream(streams[which].index)
             }
             .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+            .let(::showControlsDialog)
         return
     }
     // Same story on the Plex side: a transcode carries the one track the server picked, and
@@ -1958,7 +1958,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
                 if (which != current) switchPlexAudioStream(streams[which].id)
             }
             .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+            .let(::showControlsDialog)
         return
     }
     val tracks = if (isAudio) trackController.audioTracks(player) else trackController.subtitleTracks(player)
@@ -2020,7 +2020,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
             dialog.dismiss()
         }
         .setNegativeButton(getString(R.string.cancel), null)
-        .show()
+        .let(::showControlsDialog)
 }
 
 /** In-manifest video rendition picker (DASH AdaptationSets / HLS variants): Auto (adaptive,
@@ -2055,7 +2055,7 @@ internal fun MainActivity.showVideoQualityPicker() {
             dialog.dismiss()
         }
         .setNegativeButton(getString(R.string.cancel), null)
-        .show()
+        .let(::showControlsDialog)
 }
 
 // ── Toolbar ────────────────────────────────────
