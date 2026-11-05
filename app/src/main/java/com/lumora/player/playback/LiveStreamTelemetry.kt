@@ -52,6 +52,21 @@ class LiveStreamTelemetry {
         return true
     }
 
+    /**
+     * Media3 can report the previous stream's first frame during a fast retune.
+     * A matching current media period and a newly installed media item are both
+     * required before that event is attributed to this attempt.
+     */
+    fun firstFrameForPeriod(
+        eventSequence: Long?,
+        currentSequence: Long?,
+        mediaItemChanged: Boolean
+    ): Boolean {
+        if (!mediaItemChanged || eventSequence == null || currentSequence == null ||
+            eventSequence != currentSequence) return false
+        return firstFrame()
+    }
+
     fun fail(code: String) {
         phase = Phase.ERROR
         // This is a Media3 code name, never a server error body or URL.

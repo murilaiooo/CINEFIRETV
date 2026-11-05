@@ -34,6 +34,18 @@ class LiveStreamTelemetryTest {
         assertFalse(t.snapshot(10_001, 0).timedOutWithoutFrame)
     }
 
+    @Test fun staleVideoEventsCannotCertifyTheNewStream() {
+        val t = LiveStreamTelemetry()
+        t.reset(0)
+        assertFalse(t.firstFrameForPeriod(44, 45, true))
+        assertFalse(t.firstFrameForPeriod(45, 45, false))
+        assertFalse(t.firstFrameForPeriod(null, 45, true))
+        assertFalse(t.snapshot(10_000, 0).firstFrameReceived)
+        assertTrue(t.firstFrameForPeriod(45, 45, true))
+        assertTrue(t.snapshot(10_001, 0).firstFrameReceived)
+        assertFalse(t.firstFrameForPeriod(45, 45, true))
+    }
+
     @Test fun failureAndBufferingArePerStreamOnly() {
         val t = LiveStreamTelemetry()
         t.reset(0)

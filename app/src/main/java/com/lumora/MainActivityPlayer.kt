@@ -666,6 +666,8 @@ internal fun MainActivity.setupPlayerControls() {
             bitrateEstimate: Long
         ) {
             if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+            if (eventTime.mediaPeriodId == null ||
+                eventTime.mediaPeriodId != eventTime.currentMediaPeriodId) return
             liveStreamTelemetry.networkSample(
                 totalBytesLoaded,
                 totalLoadTimeMs,
@@ -680,7 +682,12 @@ internal fun MainActivity.setupPlayerControls() {
             renderTimeMs: Long
         ) {
             if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
-            if (liveStreamTelemetry.firstFrame()) {
+            if (liveStreamTelemetry.firstFrameForPeriod(
+                    eventTime.mediaPeriodId?.windowSequenceNumber,
+                    eventTime.currentMediaPeriodId?.windowSequenceNumber,
+                    playerManager.getExoPlayer().currentMediaItem !== liveTelemetryPreviousMediaItem
+                )
+            ) {
                 // Unambiguous per-attempt evidence for the emulator's fast Live QA.
                 // The session logger redacts URLs and stores only the channel title.
                 com.lumora.diagnostics.SessionLog.event(
@@ -2319,6 +2326,7 @@ internal fun MainActivity.beginStreamAttempt() {
     currentStreamStartMs = System.currentTimeMillis()
     mainHandler.removeCallbacks(liveTelemetryTick)
     if (nowPlayingChannel?.mediaType == MediaType.LIVE) {
+        liveTelemetryPreviousMediaItem = playerManager.getExoPlayer().currentMediaItem
         liveStreamTelemetry.reset(SystemClock.elapsedRealtime())
         binding.liveTelemetryText.visibility = View.VISIBLE
         mainHandler.post(liveTelemetryTick)

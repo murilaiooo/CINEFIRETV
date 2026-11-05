@@ -421,6 +421,8 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var binding: ActivityMainBinding
     internal lateinit var playerManager: PlayerManager
     internal val liveStreamTelemetry = LiveStreamTelemetry()
+    /** Item being replaced, used to reject late first-frame events from that stream. */
+    internal var liveTelemetryPreviousMediaItem: androidx.media3.common.MediaItem? = null
     internal lateinit var castManager: com.lumora.player.CastManager
     /** `::castManager.isInitialized` reads the backing field, which only the declaring class
      *  can do - sibling files (MainActivityPlayer) go through this instead. */
