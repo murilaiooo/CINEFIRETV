@@ -482,6 +482,7 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var speedController: com.lumora.player.playback.PlaybackSpeedController
     internal lateinit var sleepTimer: com.lumora.player.playback.SleepTimer
     internal val trackController = PlayerTrackController()
+    internal var subtitleViewportListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
     internal val qrManager by lazy { QrPairingManager(this) }
     internal var activeSettingsOverlay: FullScreenOverlay? = null
     /** The file browser (SMB/WebDAV shares or local storage) while it is open. It stacks
@@ -508,6 +509,8 @@ class MainActivity : AppCompatActivity() {
      *  closed and reopened. */
     internal var refreshScraperSettings: () -> Unit = {}
     internal var activeSearchOverlay: FullScreenOverlay? = null
+    /** Re-run the visible query when asynchronously derived catalog data arrives. */
+    internal var refreshSearchCatalog: (() -> Unit)? = null
     /** The Live TV tab's dropdown (Live TV / Catch Up) while it is open, so a pane switch
      *  or a second press on the tab can close it instead of leaving it hanging over the
      *  screen it no longer belongs to. */
@@ -959,6 +962,9 @@ class MainActivity : AppCompatActivity() {
      *  failed, so without dismissing it here, the stream can end up playing fine underneath a
      *  dialog still telling the user it couldn't. */
     internal var externalPlayerDialog: AlertDialog? = null
+    /** Terminal failure choices are owned by the current playback attempt. Never leave a
+     *  non-playing player behind a vanished toast when no external player is installed. */
+    internal var playbackFailureDialog: AlertDialog? = null
     /** The projected-display disclaimer window, if it owns input right now. */
     private var carDisclaimerDialog: AlertDialog? = null
     /** Center-button release after a down event that already dismissed the disclaimer. */
@@ -1370,6 +1376,8 @@ class MainActivity : AppCompatActivity() {
         onEventClick = { event -> onSportsEventClick(event) },
         onGuideEventClick = { channel -> playItem(channel) }
     )
+    /** A viewer navigating the track/transport controls keeps them open until Back. */
+    internal var playerControlsPinned = false
     internal val hideControlsRunnable = Runnable { hideControls() }
     internal val progressRunnable = object : Runnable {
         override fun run() {
@@ -2114,6 +2122,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // The two-parameter system callback does not exist below API 26.
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (isInPictureInPictureMode) {
@@ -2158,6 +2168,10 @@ class MainActivity : AppCompatActivity() {
             it.setOnKeyListener(null)
             it.dismiss()
         }
+        subtitleViewportListener?.let {
+            if (binding.root.viewTreeObserver.isAlive) binding.root.viewTreeObserver.removeOnGlobalLayoutListener(it)
+        }
+        subtitleViewportListener = null
         carDisclaimerDialog = null
         carDisclaimerKeyCode = android.view.KeyEvent.KEYCODE_UNKNOWN
         super.onDestroy()
@@ -2224,6 +2238,9 @@ class MainActivity : AppCompatActivity() {
         // Add mode unwinds to the grid it came from: Back is the "never mind" gesture,
         // while the dropdown's tab choices are what abandon the session outright.
         else if (isMultiviewAddMode) { cancelMultiviewAddMode() }
+        // A TV viewer reading track, subtitle or version controls should be able to
+        // dismiss just that chrome. The following Back exits playback as before.
+        else if (isPlayerVisible && binding.controlsOverlay.visibility == View.VISIBLE) { hideControls() }
         else if (isPlayerVisible) { hidePlayer(); restoreSearchIfPending() }
         // The person page is the topmost content screen when it is up, whether it covers the
         // title it was opened from or a credit's detail page took that slot over.
@@ -2633,6 +2650,19 @@ class MainActivity : AppCompatActivity() {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) showControls()
             return true
         }
+        // Once a viewer starts navigating the transport/track bar, keep it on screen
+        // until Back. A focused seek bar can consume arrows before onKeyDown sees them,
+        // so this must run before dispatch reaches the focused child.
+        if (isPlayerVisible && !isPlayerSideMenuOpen() &&
+            binding.controlsOverlay.visibility == View.VISIBLE && binding.controlsOverlay.hasFocus() &&
+            event.action == android.view.KeyEvent.ACTION_DOWN && event.keyCode in intArrayOf(
+                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            )
+        ) {
+            playerControlsPinned = true
+            mainHandler.removeCallbacks(hideControlsRunnable)
+        }
         // Focus stranded on the window root (it is focusable so it can absorb focus while panes
         // swap - and the screensaver handing the window back can leave it there): its rect is
         // the whole screen, so no arrow can find anything beyond it and the remote goes dead.
@@ -2916,9 +2946,8 @@ class MainActivity : AppCompatActivity() {
             // Controls are already up and this key is about to move focus between their
             // buttons (transport row -> seek bar -> Speed/Sleep/Cast/...) - refresh the
             // auto-hide timer so navigating around inside them doesn't get cut off by the
-            // same 4s countdown that started when they first appeared.
-            mainHandler.removeCallbacks(hideControlsRunnable)
-            mainHandler.postDelayed(hideControlsRunnable, 4000)
+            // idle countdown that started when they first appeared (D-pad activity pins the bar).
+            refreshPlayerControlsTimeout()
         }
         return super.onKeyDown(keyCode, event)
     }

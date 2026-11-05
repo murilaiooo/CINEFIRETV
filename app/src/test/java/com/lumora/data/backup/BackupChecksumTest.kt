@@ -22,6 +22,21 @@ class BackupChecksumTest {
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     @Test
+    fun `checksum range captures only the root value with numeric groups`() {
+        val json = """
+            {
+              "checksum": "a1b2c3",
+              "nested": {"checksum": "decoy"}
+            }
+        """.trimIndent()
+        val range = backupChecksumValueRange(json)
+        assertEquals("a1b2c3", range?.let { json.substring(it) })
+        assertEquals(json.indexOf("a1b2c3"), range?.first)
+        val blank = json.replace("a1b2c3", "")
+        assertEquals("", backupChecksumValueRange(blank)?.let { blank.substring(it) })
+    }
+
+    @Test
     fun `raw checksum verifies a regular export`() {
         val data = BackupManager.BackupData(
             iptvProviders = listOf(

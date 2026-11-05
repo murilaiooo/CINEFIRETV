@@ -3,6 +3,9 @@ package com.lumora.plugin.stremio
 
 import com.google.gson.JsonParser
 import com.lumora.model.MediaType
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,6 +37,43 @@ class StremioCatalogClientTest {
         assertEquals("TMDB", found.first().addonName)
         assertTrue(found.first().supportsSkip)
         assertFalse(found[1].supportsSkip)
+    }
+
+    @Test fun everyCompatibleCatalogFromLargeManifestRemainsAvailable() {
+        val definitions = (1..40).joinToString(",") { number ->
+            val type = if (number % 2 == 0) "series" else "movie"
+            """{"type":"$type","id":"catalog.$number","name":"Shelf $number"}"""
+        }
+        val manifest = JsonParser.parseString("""{"catalogs":[$definitions]}""").asJsonObject
+
+        val result = StremioCatalogClient.catalogs(manifest, addon)
+
+        assertEquals(40, result.size)
+        assertEquals("catalog.1", result.first().id)
+        assertEquals("catalog.40", result.last().id)
+        assertEquals(20, result.count { it.type == MediaType.MOVIE })
+        assertEquals(20, result.count { it.type == MediaType.SERIES })
+    }
+
+    @Test fun largeCatalogFetchesNeverRunMoreThanThreeAtOnce() {
+        val active = AtomicInteger()
+        val peak = AtomicInteger()
+        val result = runBlocking {
+            StremioCatalogClient.boundedCatalogMap((0 until 24).toList()) { value ->
+                val simultaneous = active.incrementAndGet()
+                peak.updateAndGet { maxOf(it, simultaneous) }
+                try {
+                    delay(15)
+                    value * 2
+                } finally {
+                    active.decrementAndGet()
+                }
+            }
+        }
+
+        assertEquals((0 until 24).map { it * 2 }, result)
+        assertTrue("Expected parallel work with at most 3 requests, peak=${peak.get()}", peak.get() in 2..3)
+        assertEquals(0, active.get())
     }
 
     @Test fun catalogItemsHaveNoPlayableUrlAndPreserveTmdbMetadata() {
@@ -149,5 +189,31 @@ class StremioCatalogClientTest {
         assertNull(videos.first().thumbnail)
         assertEquals("Pilot", videos[2].title)
         assertTrue(StremioCatalogClient.parseVideos("{broken").isEmpty())
+    }
+
+    @Test
+    fun `Stremio series metadata exposes every episode after the old two thousand limit`() {
+        for (count in listOf(0, 1, 19, 20, 21, 30, 31, 100, 1000, 2000, 2001, 10000)) {
+            val entries = (1..count).joinToString(",") { """{"season":1,"episode":$it,"title":"Episode $it"}""" }
+            val parsed = StremioCatalogClient.parseVideos("""{"meta":{"videos":[$entries]}}""")
+            assertEquals("series episode count $count", count, parsed.size)
+            assertEquals(count, parsed.map { it.season to it.episode }.distinct().size)
+            if (count > 0) assertEquals(count, parsed.last().episode)
+        }
+    }
+
+    @Test
+    fun `complete unpaged Stremio responses are not capped at one hundred items`() {
+        val catalog = StremioCatalogClient.Catalog(
+            "tmdb-addon", "TMDB", "https://example.org/manifest.json",
+            MediaType.MOVIE, "tmdb.top", "Popular", supportsSkip = false
+        )
+        for (count in listOf(0, 1, 19, 20, 21, 30, 31, 100, 101, 1000, 10000)) {
+            val metas = (1..count).joinToString(",") { """{"id":"tt$it","name":"Movie $it"}""" }
+            val items = StremioCatalogClient.parseItems("""{"metas":[$metas]}""", catalog)
+            assertEquals("response item count $count", count, items.size)
+            assertEquals(count, items.map { it.id }.distinct().size)
+            if (count > 0) assertEquals("Movie $count", items.last().name)
+        }
     }
 }

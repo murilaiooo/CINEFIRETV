@@ -67,7 +67,8 @@ import java.util.*
  *  Only the root object's members sit at exactly that indent - a nested object indents its own
  *  members deeper - so the anchor picks the file's own checksum and not a member of the same
  *  name somewhere inside it. */
-private val BACKUP_CHECKSUM_MEMBER_REGEX = Regex("""(?m)^ {2}"checksum"\s*:\s*"(?<value>[^"]*)"""")
+// Named regex captures are unavailable on Android API 25; the first numbered group is portable.
+private val BACKUP_CHECKSUM_MEMBER_REGEX = Regex("""(?m)^ {2}"checksum"\s*:\s*"([^"]*)"""")
 
 /** Matches a "checksum": "..." pair anywhere in the text. The value is always hex (see
  *  [backupMd5]), so no content can make this over-match the *value*; it is the fallback for a
@@ -96,7 +97,7 @@ private val BACKUP_CHECKSUM_FIELD_REGEX = Regex(""""checksum"\s*:\s*"[^"]*"""")
  * two-pass serialisation.
  */
 internal fun backupChecksumValueRange(blankJson: String): IntRange? =
-    BACKUP_CHECKSUM_MEMBER_REGEX.find(blankJson)?.groups?.get("value")?.range
+    BACKUP_CHECKSUM_MEMBER_REGEX.find(blankJson)?.groups?.get(1)?.range
 
 /**
  * Writes [blankJson] to [out] with [checksum] in the checksum member's place - the bytes the

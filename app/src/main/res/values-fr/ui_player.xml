@@ -35,6 +35,10 @@
     <string name="play_record_for_2_hours">Enregistrer pendant 2 heures</string>
     <string name="play_recording_scheduled">Enregistrement programmé</string>
     <string name="play_playback_error">Erreur de lecture</string>
+    <string name="play_retry_failed_stream">Réessayer</string>
+    <string name="play_source_network_unavailable">Impossible de joindre la source. Vérifiez la connexion ou réessayez plus tard.</string>
+    <string name="play_source_unavailable">Cette source ne peut pas être lue. Réessayez ou revenez à la navigation.</string>
+    <string name="play_return_to_browse">Retour à la navigation</string>
     <string name="play_stream_error_reason">CINEFIRETV n\'a pas pu lire ce flux (%1$s).</string>
     <string name="play_aspect_zoom">Zoom</string>
     <string name="play_aspect_stretch">Étirer</string>

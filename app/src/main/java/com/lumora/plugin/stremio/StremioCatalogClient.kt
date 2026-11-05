@@ -33,11 +33,9 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         val supportsSkip: Boolean = false
     )
 
-    suspend fun load(addons: List<StremioAddon>): List<Page> = coroutineScope {
+    suspend fun load(addons: List<StremioAddon>): List<Page> {
         exhaustedCatalogs.clear()
-        availableCatalogs(addons).map { request ->
-            async(Dispatchers.IO) { fetch(request) }
-        }.awaitAll().filterNotNull()
+        return boundedCatalogMap(availableCatalogs(addons)) { fetch(it) }.filterNotNull()
     }
 
     /**
@@ -164,14 +162,24 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
     }
 
     companion object {
+        /**
+         * Concurrent catalog requests are bounded to protect low-memory Android TV devices.
+         * Order is stable so refreshing shelves never reshuffles them due to network timing.
+         */
+        internal suspend fun <T, R> boundedCatalogMap(
+            values: List<T>, work: suspend (T) -> R
+        ): List<R> = coroutineScope {
+            val gate = Semaphore(3)
+            values.map { value ->
+                async(Dispatchers.IO) { gate.withPermit { work(value) } }
+            }.awaitAll()
+        }
+
         private const val CACHE_FILE = "stremio_catalogs_last_good.json"
         private const val MAX_CACHE_BYTES = 8L * 1024 * 1024
         private const val MAX_BYTES = 2L * 1024 * 1024
-        private const val MAX_ITEMS_PER_PAGE = 100
-        private const val MAX_CATALOGS_PER_ADDON = 16
 
         private const val CARD_PREFIX = "stremio-catalog:"
-        private const val MAX_VIDEOS = 2000
 
         internal data class CardRef(val addonId: String, val type: MediaType, val metaId: String)
 
@@ -195,7 +203,7 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
             val videos = runCatching {
                 JsonParser.parseString(body).asJsonObject.getAsJsonObject("meta").getAsJsonArray("videos")
             }.getOrNull() ?: return emptyList()
-            return videos.take(MAX_VIDEOS).mapNotNull { value ->
+            return videos.mapNotNull { value ->
                 val v = value.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
                 fun string(key: String) = v.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.takeIf(String::isNotBlank)
                 fun int(key: String) = string(key)?.toDoubleOrNull()?.toInt()
@@ -258,13 +266,13 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
                     obj.get("name")?.asString ?: id,
                     supportsSkip = extra?.any { it.isJsonObject &&
                         it.asJsonObject.get("name")?.asString == "skip" } == true)
-            }.take(MAX_CATALOGS_PER_ADDON)
+            }
         }
 
         internal fun parseItems(body: String, catalog: Catalog): List<Channel> {
             val metas = runCatching { JsonParser.parseString(body).asJsonObject.getAsJsonArray("metas") }
                 .getOrNull() ?: return emptyList()
-            return metas.take(MAX_ITEMS_PER_PAGE).mapNotNull { value ->
+            return metas.mapNotNull { value ->
                 val m = value.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
                 val id = m.get("id")?.asString?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val name = m.get("name")?.asString?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

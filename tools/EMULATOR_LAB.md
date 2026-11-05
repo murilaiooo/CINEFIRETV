@@ -10,7 +10,7 @@ This toolkit operates **only** on the named Android TV emulator. It refuses phys
 | OS | Android TV 9, API 28, x86 | Fire OS 7, Android 9, API 28 |
 | UI | 1920 x 1080, 320 dpi | 1920 x 1080 override, 320 dpi |
 | Memory | 1792 MiB configured | ~1695 MiB reported by /proc/meminfo |
-| App | `com.lumora` 5.8-cinefire.1 (5812), observed on emulator 2026-11-04 | Physical TV installed build unverified in this audit |
+| App | `com.lumora` release 5813; isolated `com.lumora.debug` remains separate | Physical Hisense `com.lumora` 5813 verified in a separate same-signer in-place upgrade; emulator lab remains emulator-only |
 
 The emulator is useful for layouts, focus, providers, subtitles, navigation and regression tests. It cannot reproduce Amazon's launcher, ARM decoders, HDCP/DRM, HDMI interactions, network route, or Fire TV hardware performance. Retest playback-sensitive changes on the physical TV.
 
@@ -21,6 +21,9 @@ Run from the repository root in PowerShell (the script discovers the emulator au
 ```powershell
 python tools/lumora-emulator.py doctor
 python tools/lumora-emulator.py launch
+python tools/lumora-emulator.py --package com.lumora.debug doctor
+python tools/lumora-emulator.py --package com.lumora.debug launch
+python tools/issue20_empty_focus_smoke.py
 python tools/lumora-emulator.py key DOWN RIGHT OK BACK
 python tools/lumora-emulator.py click "Filmes"
 python tools/lumora-emulator.py tap 900 95
@@ -33,10 +36,10 @@ Use `--serial emulator-5554` **before** the subcommand when needed. The script v
 
 ## Evidence collection
 
-- Each snapshot captures a full-resolution PNG and the current Android accessibility/UI Automator hierarchy.
+- Each snapshot captures a full-resolution PNG. It also records the Android accessibility/UI Automator hierarchy when the platform makes it available. If Android returns no idle/root state, a **private** capture still succeeds with `hierarchy_status=UNAVAILABLE`, null focus/count fields and the exact error; this is **not** a navigation PASS.
 - It records counts, focused control metadata and, when `--metrics` is set, Android `gfxinfo` and the recent logcat.
 - XML, JSON, logs and performance evidence go to the sibling private directory `I:\\codex\\lumorav2-debug-backups\\emulator-lab`, **never into Git**.
-- `--gallery` sends **only PNG images** to `docs/screenshots/`. Review them before committing, especially provider management, account, API-key, backup and network screens.
+- `--gallery` sends **only PNG images** to `docs/screenshots/` and refuses a capture without a verified hierarchy. Review images before committing, especially provider management, account, API-key, backup and network screens.
 - App data and personal backups remain installed in the emulator or in the private sibling backup directory. They are never exported by this script.
 
 The gallery flow is editable JSON. Its actions are `launch`, `key`, `tap`, `click_text`, `wait_text` and `capture`. `click_text` uses text/content-description and the Android node bounds instead of fixed screen coordinates. `wait_text` polls the accessibility hierarchy with a timeout rather than assuming a fixed load time. For screenshots of a changing catalog, inspect the resulting image and repeat after it stabilizes if necessary.
@@ -51,11 +54,12 @@ The gallery flow is editable JSON. Its actions are `launch`, `key`, `tap`, `clic
 6. Run unit/instrumentation tests; report failures honestly.
 7. Verify signed release updates and 4K playback on the physical Fire TV separately.
 
-Never uninstall, clear data, inject new credentials, accept third-party terms, or reset either device as an incidental part of an audit. If a flow fails, inspect the newly generated private hierarchy instead of clicking blindly.
+Never uninstall, clear data, inject new credentials, accept third-party terms, or reset either device as an incidental part of an audit. If a flow fails, inspect the private hierarchy when available, plus the private screenshot and capture-status JSON. In particular, Search's onscreen keyboard may never yield a UIAutomator idle state, so focus testing there is not proven by screenshots alone.
 
 ## Related files
 
-- `tools/lumora-emulator.py`: emulator-safe CLI, interaction and evidence capture.
+- `tools/lumora-emulator.py`: emulator-safe CLI, interaction and evidence capture. `--package` accepts only `com.lumora` or `com.lumora.debug`; the actual Activity class remains `com.lumora.MainActivity` for both.
+- `tools/issue20_empty_focus_smoke.py`: isolated debug first-run focus regression. It restarts only the debug process, never clears user data or presses OK, and asserts that DPAD_DOWN reaches a visible setup action.
 - `tools/emulator-gallery-flow.json`: reproducible gallery itinerary.
 - `tools/tv-audit.py`: older privacy-first **debug TV** capture utility, preserved separately.
 - `docs/EMULATOR_VALIDATION_2026-11-04.md`: recorded installation/import and validation facts.

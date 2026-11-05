@@ -54,6 +54,7 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
     seriesList = derived.seriesList
     seriesVersions = derived.seriesVersions
     seriesShelves = derived.seriesShelves
+    refreshSearchCatalog?.invoke()
 
     // A Trakt pull that ran before this catalog had loaded (both race off app launch) could
     // not match its titles against anything - retry now that allChannels is current. Cheap
@@ -176,7 +177,8 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
             // this is the first paint, and it is where the app opens.
             val start = takeStartScreen()
             when {
-                showingHome -> selectHome()
+                // Content arriving on an already-open Home must not steal D-pad focus.
+                showingHome -> selectHome(takeFocus = false)
                 showingDiscover -> selectDiscover()
                 showingSports -> refreshSportsBoard()
                 canApplyStartScreen(start) -> when (start) {
@@ -199,6 +201,7 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
 internal fun MainActivity.classifyAndShowLiveFirst() {
     scope.launch {
         withContext(Dispatchers.Default) { deriveLiveHalf(allChannels) }
+        refreshSearchCatalog?.invoke()
         // Mirror of classifyAndShow()'s first-paint bind block, live side only - the
         // other tabs' adapters and shelves belong to their own render path.
         val hasContent = allChannels.isNotEmpty() || hasProviderlessSource()
@@ -226,7 +229,8 @@ internal fun MainActivity.classifyAndShowLiveFirst() {
                 // The user's own move wins: they can tap a tab while the first paint is
                 // still loading, and the app's "no provider, land on Discover" is set
                 // before that first paint.
-                showingHome -> selectHome()
+                // Content arriving on an already-open Home must not steal D-pad focus.
+                showingHome -> selectHome(takeFocus = false)
                 showingDiscover -> selectDiscover()
                 canApplyStartScreen(start) -> when (start) {
                     START_SCREEN_HOME -> selectHome()
@@ -267,8 +271,19 @@ internal fun MainActivity.deriveFilmsSeries() {
             seriesList = result.seriesList
             seriesVersions = result.seriesVersions
             seriesShelves = result.seriesShelves
+            refreshSearchCatalog?.invoke()
             cachedSeriesCategoryRows = result.seriesCategoryRows
             cachedFilmCategoryRows = result.filmCategoryRows
+            // A user may open Movies/Series before this asynchronous pass completes.
+            // selectTab then displays the empty note for the old empty shelves. Publishing
+            // real shelves must also refresh that note, without changing tabs or focus.
+            // A See All grid and overlays own their own current content; leave them alone.
+            when {
+                binding.seriesContent.isShown && binding.seriesContent.adapter === seriesShelfAdapter ->
+                    showBrowseEmpty(1, seriesShelves.isEmpty())
+                binding.filmsContent.isShown && binding.filmsContent.adapter === filmsShelfAdapter ->
+                    showBrowseEmpty(2, filmShelves.isEmpty())
+            }
             // Mirror of classifyAndShow()'s shelf submits for the films/series shelves.
             seriesShelfAdapter.submitList(seriesShelves)
             filmsShelfAdapter.submitList(filmShelves)
@@ -304,6 +319,7 @@ internal fun MainActivity.renderLivePartial() {
         if (liveRenderJob?.isActive == true) return
         liveRenderJob = scope.launch {
             withContext(Dispatchers.Default) { deriveLiveHalf(allChannels) }
+            refreshSearchCatalog?.invoke()
             // Channel shelves: rebuild the rows the shelves come from and resubmit; each
             // shelf keeps its own offset across the diff.
             if (isShelfBrowse()) {

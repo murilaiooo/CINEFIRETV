@@ -35,6 +35,10 @@
     <string name="play_record_for_2_hours">Record for 2 hours</string>
     <string name="play_recording_scheduled">Recording scheduled</string>
     <string name="play_playback_error">Playback error</string>
+    <string name="play_retry_failed_stream">Try again</string>
+    <string name="play_source_network_unavailable">The source could not be reached. Check the connection or try again later.</string>
+    <string name="play_source_unavailable">This source could not be played. Try again or return to browsing.</string>
+    <string name="play_return_to_browse">Back to browsing</string>
     <string name="play_stream_error_reason">CINEFIRETV couldn\'t play this stream (%1$s).</string>
     <string name="play_aspect_zoom">Zoom</string>
     <string name="play_aspect_stretch">Stretch</string>

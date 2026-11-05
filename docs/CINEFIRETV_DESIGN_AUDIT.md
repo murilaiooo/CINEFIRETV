@@ -61,3 +61,10 @@ The following additional screens were inspected at 1920 × 1080 with the importe
 5. Run device-level frame timing, memory and D-pad focus traversal on the physical class of Fire TV hardware **only when separately authorized**. This audit modified the emulator only.
 
 Do not present this work as a completed full-screen redesign. Preserve private data, use explicit `adb -s emulator-5554`, keep screenshots outside Git, and maintain accurate verification evidence.
+
+
+## Issue #20 experience stabilization, 2026-11-04
+
+[Windows-local experience evidence](qa/ISSUE20_EXPERIENCE_STABILIZATION.md) extends the native D-pad audit to Live, Movies, Series, Search, Player and Settings. Private captures exposed a stale empty-state message over populated VOD cards; a failing assertion reproduced it, and post-fix captures verify its removal. Search during startup also required a real catalog-publication refresh. No visual redesign or physical-TV acceptance is claimed; licensing and full release gates remain open.
+
+Final continuation also reproduced and fixed asynchronous Home focus theft and caption/control overlap. The 7-key Home and 13-key caption viewport regressions PASS; private captures verify captions above controls and full-height captions after auto-hide. Fourteen Settings sections each received actual D-pad content entry. All-state, additional-layout and physical-device acceptance remain PARTIAL.

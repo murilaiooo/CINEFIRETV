@@ -150,6 +150,15 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         mainHandler.postDelayed(runnable, 200)
     }
 
+    refreshSearchCatalog = {
+        if (activeSearchOverlay?.view === searchView) {
+            val query = input.text.toString().trim()
+            // Preserve the typed query/filter/focus. Reuse debounce and run-id guards
+            // so an older pre-catalog search cannot overwrite the refreshed results.
+            if (query.length >= 2) scheduleSearch(query)
+        }
+    }
+
     // P2-4: media-type filter chips. EPG results are only shown under All/Live.
     fun applyFilterChip(selected: View) {
         for (id in listOf(R.id.searchFilterAll, R.id.searchFilterLive, R.id.searchFilterFilms, R.id.searchFilterSeries)) {
@@ -333,6 +342,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         // Invalidate in-flight async search (EPG fetches can outlive the overlay).
         searchRunId++
         searchKeyHandler = null
+        refreshSearchCatalog = null
         focusFirstResultOnNextPublish = false
         activeSearchOverlay = null
         if (tabBarWasVisible) binding.tabBar.visibility = View.VISIBLE

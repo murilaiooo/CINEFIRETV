@@ -44,8 +44,11 @@ android {
         applicationId = "com.lumora"
         minSdk = 25
         targetSdk = 36
-        versionCode = 5812
-        versionName = "5.8-cinefire.1"
+        versionCode = 5813
+        versionName = "5.8-cinefire.2"
+        // In-process view-focus stress avoids the Android 9 UIAutomator idle-state failure.
+        // Only the debug AndroidTest APK declares this runner; release remains unchanged.
+        testInstrumentationRunner = "com.lumora.qa.Issue20ViewStressInstrumentation"
         buildConfigField("boolean", "PERSONAL_UPDATES_DISABLED", "true")
 
         ksp {
@@ -132,6 +135,13 @@ android {
             // label override lives in src/debug/res/values/strings.xml.
             applicationIdSuffix = ".debug"
         }
+        // Opt-in, independently sandboxed QA app for destructive backup round-trip tests.
+        // Neither the user's release nor the existing synthetic debug app is affected.
+        create("qa") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".qa"
+            matchingFallbacks += listOf("debug")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(
@@ -143,6 +153,11 @@ android {
             }
         }
     }
+
+    // Android Gradle Plugin generates instrumentation for one build type at a time.
+    // Keep normal debug AndroidTest/CI unchanged; opt in to the separate QA app only
+    // with -Pissue20IsolatedQa=true when explicitly testing synthetic backup restore.
+    testBuildType = if (providers.gradleProperty("issue20IsolatedQa").orNull == "true") "qa" else "debug"
 
     buildFeatures {
         viewBinding = true

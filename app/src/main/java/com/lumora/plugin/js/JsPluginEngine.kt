@@ -39,6 +39,10 @@ class JsPluginEngine(
     // manager/feature, and each private one meant its own connection pool whose connections
     // were never reused by anything else.
     private val httpClient: OkHttpClient = sharedHttpClient,
+    // Android builds load their packaged JNI library. JVM integration tests inject a
+    // no-op after loading the pinned desktop JNI wrapper explicitly; that wrapper uses
+    // a different library name and cannot be loaded through Android's QuickJSLoader.
+    private val loadQuickJsLibrary: () -> Unit = { com.whl.quickjs.android.QuickJSLoader.init() },
 ) {
 
     /**
@@ -345,7 +349,7 @@ class JsPluginEngine(
         if (nativeLibraryLoaded) return
         synchronized(nativeLibraryLock) {
             if (nativeLibraryLoaded) return
-            com.whl.quickjs.android.QuickJSLoader.init()
+            loadQuickJsLibrary()
             nativeLibraryLoaded = true
         }
     }

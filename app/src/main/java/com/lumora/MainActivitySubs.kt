@@ -102,6 +102,30 @@ internal fun MainActivity.applySubtitleStyle() {
     }
 }
 
+/** Reserve the controls panel's actual screen area, including cues with embedded positions.
+ *  Padding changes only the caption viewport; saved style/position preferences stay intact. */
+internal fun MainActivity.updateSubtitleViewportForControls() {
+    val subtitles = binding.root.findViewById<View>(R.id.playerSubtitleView)
+    var bottomInset = 0
+    if (isPlayerVisible && subtitles.isShown && binding.controlsOverlay.isShown) {
+        var panel: View = binding.playerLogoBox
+        while (panel.parent is View && panel.parent !== binding.controlsOverlay) {
+            panel = panel.parent as View
+        }
+        if (panel.parent === binding.controlsOverlay) {
+            val subtitlePoint = IntArray(2)
+            val panelPoint = IntArray(2)
+            subtitles.getLocationOnScreen(subtitlePoint)
+            panel.getLocationOnScreen(panelPoint)
+            bottomInset = (subtitlePoint[1] + subtitles.height - panelPoint[1])
+                .coerceIn(0, subtitles.height)
+        }
+    }
+    if (subtitles.paddingBottom != bottomInset) {
+        subtitles.setPadding(subtitles.paddingLeft, subtitles.paddingTop, subtitles.paddingRight, bottomInset)
+    }
+}
+
 /** One Appearance row: its label, the option labels, and the pref it writes. */
 private class SubtitleAppearanceRow(val title: Int, val key: String, val options: List<Int>, val default: Int = 0)
 

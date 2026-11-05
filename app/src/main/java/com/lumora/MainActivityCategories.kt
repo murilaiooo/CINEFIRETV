@@ -1672,7 +1672,7 @@ internal fun MainActivity.setupTabs() {
     applyChromeWrap()
 }
 
-internal fun MainActivity.updateTabStyles(selected: View) {
+internal fun MainActivity.updateTabStyles(selected: View, takeFocus: Boolean = true) {
     for (tv in listOf(binding.tabHome, binding.tabLive, binding.tabSports, binding.tabSeries, binding.tabFilms, binding.tabDiscover, binding.tabDownloads)) {
         val isSelected = tv === selected
         tv.isSelected = isSelected
@@ -1701,10 +1701,10 @@ internal fun MainActivity.updateTabStyles(selected: View) {
         )
         indicator?.visibility = if (isSelected) View.VISIBLE else View.GONE
     }
-    selected.requestFocus()
+    if (takeFocus) selected.requestFocus()
 }
 
-internal fun MainActivity.selectHome() {
+internal fun MainActivity.selectHome(takeFocus: Boolean = true) {
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     showingHome = true
@@ -1722,7 +1722,7 @@ internal fun MainActivity.selectHome() {
     // the empty first screen.
     binding.homeSearchBar.visibility = if (showsHomeSearchPill()) View.VISIBLE else View.GONE
     applyPanelWidth(binding.homeSearchBar, R.dimen.home_search_bar_width)
-    updateTabStyles(binding.tabHome)
+    updateTabStyles(binding.tabHome, takeFocus = takeFocus)
     homeShelfAdapter.submitList(buildHomeShelves())
     updateCatchupTabVisibility()
     applyStatus()

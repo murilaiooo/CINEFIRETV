@@ -2,7 +2,7 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Development status, 2026-11-04:** The CINEFIRETV rebrand and first visual-quality batch are in progress. The Android 9 emulator is the current test target. This repository is not yet a verified final TV release.
+> **Private TV validation, 2026-11-04:** Signed CINEFIRETV 5.8-cinefire.2 (5813) was installed in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7), upgrading 5811 without uninstalling. A private backup taken before installation and another after were checksum-verified; all 12 compared user-data sections matched exactly, including 8 IPTV providers and 2 saved series. Startup and catalog browsing were observed on the physical TV. This is **not public-release clearance**: full player/4K testing, QuickJS host tests, full lint and licensing remain open.
 
 ## What it does
 
@@ -30,6 +30,20 @@ The new **Midnight Sapphire** design uses a near-black navy canvas, soft sapphir
 
 See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
+## Screenshots (Android TV emulator, release 5813)
+
+Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These show the current CINEFIRETV UI, not mockups or the user's private TV credentials. Some example streams may be unavailable in the emulator.
+
+| Home | Live TV |
+| --- | --- |
+| ![CINEFIRETV home and watch history](docs/screenshots/01-home-5813.png) | ![Live TV channel shelves](docs/screenshots/02-live-tv-5813.png) |
+| Movies | Series |
+| ![Movies by genre](docs/screenshots/03-movies-5813.png) | ![Series by genre](docs/screenshots/04-series-5813.png) |
+| Sports | Settings |
+| ![Sports fixtures](docs/screenshots/05-sports-5813.png) | ![TV settings and configured public sample providers](docs/screenshots/06-settings-5813.png) |
+
+**Player controls:** [view the D-pad overlay, including subtitles, audio, quality and versions](docs/screenshots/07-player-5813.png). The video surface is black because this emulator capture does not prove a working stream.
+
 ## Compatibility-first rebrand
 
 The visible name is **CINEFIRETV**. The internal Android package remains `com.lumora` deliberately. This preserves the app's existing data directory, exported backup compatibility, provider authorities and in-place update path. Debug builds use `com.lumora.debug` and are isolated from the release installation.
@@ -56,6 +70,12 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 | --- | --- |
 | [GitHub workboard](docs/GITHUB_WORKBOARD_2026-11-04.md) | Active issue/PR triage, integrated state and ordered acceptance gates |
 | [Navigation stress audit](docs/CINEFIRETV_NAVIGATION_STRESS.md) | Remote-key routes, fixes and pending verification |
+| [Issue #20 QA matrix](docs/qa/CINEFIRETV_TEST_MATRIX.md) | Verified build, catalog, D-pad, subtitles and recovery status with explicit remaining gates |
+| [In-process D-pad stress](docs/qa/ISSUE20_INPROCESS_NAVIGATION_STRESS.md) | Android 9 View-focus instrumentation and reproducible stress commands |
+| [Isolated backup/restore proof](docs/qa/ISSUE20_BACKUP_RESTORE.md) | Separate synthetic QA app, verified restore, conflict gate and checksum tamper rejection |
+| [Screenshot regression decision](docs/qa/ISSUE20_SCREENSHOT_TEST_DECISION.md) | Roborazzi vs Paparazzi evaluation, compatibility constraints and staged proof-of-concept plan |
+| [Release-gate audit](docs/qa/ISSUE20_RELEASE_GATE_AUDIT.md) | Toolchain, provenance, signing, backup and physical-device blockers |
+| [Private signed 5813 candidate](docs/qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md) | Verified local APK, signing continuity, privacy and safe TV installation checklist |
 | [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
 | [Reference atlas and quality runbook](docs/research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | Curated Android engineering patterns and test/release plan |
 | [Emulator lab](tools/EMULATOR_LAB.md) | Emulator-safe diagnostics and screenshot procedures |
@@ -68,10 +88,10 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 | [Design master spec](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | Historical design brief, superseded where the new design system differs |
 | [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | Source lineage and privacy constraints |
 
-Private screenshots, the user's playlists, plugins with credentials, signing material and imported backup files are deliberately excluded from Git.
+Only the reviewed, non-credential emulator screenshots above are tracked. Private TV captures, the user's playlists, plugins with credentials, signing material, signed test APK and imported backup files remain outside Git.
 
 ## Source and attribution
 
 This independent repository is a source-based derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). The original upstream authorship and source copyright notices are retained. The CINEFIRETV name, monogram, palette and derivative visual treatment are developed separately.
 
-The repository's upstream licensing terms and distribution permissions should be reviewed before publishing a public branded release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.
+The tracked root `LICENSE` is currently empty; original source headers refer to a noncommercial upstream license. Licensing, derivative-brand permissions and third-party notices must be reconciled before any public or signed release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.

@@ -18,6 +18,7 @@ PRIVATE = REPO.parent / "lumorav2-debug-backups" / "emulator-lab"
 GALLERY = REPO / "docs" / "screenshots"
 AVD_NAME = "Lumora_FireTV7_API28"
 PACKAGE = "com.lumora"
+ALLOWED_PACKAGES = frozenset((PACKAGE, PACKAGE + ".debug"))
 KEYS = {
     "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT",
     "RIGHT": "DPAD_RIGHT", "OK": "DPAD_CENTER", "CENTER": "DPAD_CENTER",
@@ -34,16 +35,21 @@ class LabError(RuntimeError):
     pass
 
 
-def command(args: list[str], *, timeout: int = 45) -> bytes:
+def command(args: list[str], *, timeout: int = 45, include_stderr: bool = False) -> bytes:
     result = subprocess.run(args, capture_output=True, timeout=timeout)
     if result.returncode:
         err = (result.stderr or result.stdout).decode("utf-8", "replace").strip()
         raise LabError(f"Command failed ({result.returncode}): {err[:500]}")
-    return result.stdout
+    # Android uiautomator can report failure on stderr while returning exit code zero.
+    return result.stdout + (result.stderr if include_stderr else b"")
 
 
 class Emulator:
-    def __init__(self, adb: str = "adb", serial: str | None = None):
+    def __init__(self, adb: str = "adb", serial: str | None = None,
+                 package: str = PACKAGE):
+        if package not in ALLOWED_PACKAGES:
+            raise LabError(f"Unsupported application package: {package!r}")
+        self.package = package
         self.adb = adb
         lines = command([adb, "devices", "-l"]).decode("utf-8", "replace").splitlines()
         connected = [parts[0] for line in lines if (parts := line.split()) and len(parts) > 1 and parts[1] == "device"]
@@ -63,22 +69,24 @@ class Emulator:
                            "Physical TVs are never selected as a fallback.")
         self.serial = matching[0]
 
-    def call(self, *args: str, timeout: int = 45) -> bytes:
-        return command([self.adb, "-s", self.serial, *args], timeout=timeout)
+    def call(self, *args: str, timeout: int = 45, include_stderr: bool = False) -> bytes:
+        return command([self.adb, "-s", self.serial, *args],
+                       timeout=timeout, include_stderr=include_stderr)
 
-    def shell(self, *args: str, timeout: int = 45) -> str:
-        return self.call("shell", *args, timeout=timeout).decode("utf-8", "replace")
+    def shell(self, *args: str, timeout: int = 45, include_stderr: bool = False) -> str:
+        return self.call("shell", *args, timeout=timeout,
+                         include_stderr=include_stderr).decode("utf-8", "replace")
 
     def doctor(self) -> dict:
         api = self.shell("getprop", "ro.build.version.sdk").strip()
         size = self.shell("wm", "size").strip()
         density = self.shell("wm", "density").strip()
-        package = self.shell("dumpsys", "package", PACKAGE)
+        package = self.shell("dumpsys", "package", self.package)
         foreground = self.shell("dumpsys", "window", "windows")
         result = {
             "serial": self.serial, "avd": AVD_NAME, "api": api,
             "size": size, "density": density,
-            "installed": f"Package [{PACKAGE}]" in package,
+            "installed": f"Package [{self.package}]" in package,
             "foreground": next((s.strip() for s in foreground.splitlines()
                                 if "mCurrentFocus=" in s), ""),
         }
@@ -87,7 +95,11 @@ class Emulator:
         return result
 
     def launch(self) -> None:
-        self.shell("am", "start", "-n", f"{PACKAGE}/.MainActivity")
+        # The manifest Activity class stays com.lumora.MainActivity even when the
+        # Gradle debug applicationId is suffixed with ".debug".
+        result = self.shell("am", "start", "-n", f"{self.package}/com.lumora.MainActivity")
+        if "Error type" in result or "Error: Activity" in result:
+            raise LabError(f"Android could not launch {self.package}: {result.strip()[:300]}")
 
     def press(self, key: str) -> None:
         normalized = key.upper().removeprefix("KEYCODE_")
@@ -105,9 +117,13 @@ class Emulator:
         output.parent.mkdir(parents=True, exist_ok=True)
         remote = "/sdcard/Download/lumora-lab-hierarchy.xml"
         last_error = ""
-        for attempt in range(3):
+        # Android 9's accessibility bridge can transiently return no root while the
+        # Activity remains focused and alive. Allow two extra bounded reads; never
+        # accept a stale XML file as proof of current focus.
+        max_attempts = 5
+        for attempt in range(max_attempts):
             try:
-                result = self.shell("uiautomator", "dump", remote, timeout=35)
+                result = self.shell("uiautomator", "dump", remote, timeout=35, include_stderr=True)
                 if "dumped to:" in result:
                     self.call("pull", remote, str(output))
                     return ET.parse(output).getroot()
@@ -115,7 +131,7 @@ class Emulator:
             except (LabError, ET.ParseError) as exc:
                 last_error = str(exc)
             time.sleep(0.4 * (attempt + 1))
-        raise LabError(f"UI Automator failed after 3 attempts: {last_error[:500]}")
+        raise LabError(f"UI Automator failed after {max_attempts} attempts: {last_error[:500]}")
 
     @staticmethod
     def match_node(root: ET.Element, text: str) -> ET.Element | None:
@@ -157,28 +173,40 @@ class Emulator:
         destination = GALLERY if gallery else PRIVATE
         destination.mkdir(parents=True, exist_ok=True)
         xml_file = PRIVATE / f"{name}.xml"
-        root = self.hierarchy(xml_file)
+        root = None
+        hierarchy_error = None
+        try:
+            root = self.hierarchy(xml_file)
+        except (LabError, ET.ParseError) as exc:
+            hierarchy_error = str(exc)
+            if gallery:
+                raise LabError("Public gallery capture requires a verified accessibility hierarchy: "
+                               + hierarchy_error[:300])
         remote_png = "/sdcard/Download/lumora-lab-screen.png"
         self.shell("screencap", "-p", remote_png)
         screenshot = destination / f"{name}.png"
         self.call("pull", remote_png, str(screenshot))
         if not screenshot.read_bytes().startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])):
             raise LabError(f"Screenshot is not a valid PNG: {screenshot}")
-        nodes = list(root.iter("node"))
+        nodes = list(root.iter("node")) if root is not None else []
         focused = [node.attrib for node in nodes if node.get("focused") == "true"]
         summary = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "serial": self.serial, "package": PACKAGE,
-            "screenshot": str(screenshot), "hierarchy": str(xml_file),
-            "node_count": len(nodes),
-            "clickable_count": sum(n.get("clickable") == "true" for n in nodes),
+            "serial": self.serial, "package": self.package,
+            "screenshot": str(screenshot),
+            "hierarchy": str(xml_file) if root is not None else None,
+            "hierarchy_status": "CAPTURED" if root is not None else "UNAVAILABLE",
+            "hierarchy_error": hierarchy_error,
+            "node_count": len(nodes) if root is not None else None,
+            "clickable_count": sum(n.get("clickable") == "true" for n in nodes)
+                               if root is not None else None,
             "focused": focused[:3],
             "public_gallery": gallery,
         }
         # Keep XML, diagnostics and metadata PRIVATE even when publishing a screenshot.
         if metrics:
             (PRIVATE / f"{name}.gfxinfo.txt").write_text(
-                self.shell("dumpsys", "gfxinfo", PACKAGE), encoding="utf-8")
+                self.shell("dumpsys", "gfxinfo", self.package), encoding="utf-8")
             (PRIVATE / f"{name}.logcat.txt").write_text(
                 self.call("logcat", "-d", "-t", "200").decode("utf-8", "replace"),
                 encoding="utf-8")
@@ -216,6 +244,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adb", default="adb", help="Path to adb.exe")
     parser.add_argument("--serial", help="Explicit emulator serial; still verifies AVD identity")
+    parser.add_argument("--package", choices=sorted(ALLOWED_PACKAGES), default=PACKAGE,
+                        help="Explicitly target the installed release or isolated debug app")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor")
     sub.add_parser("launch")
@@ -237,12 +267,12 @@ def main() -> int:
     flow.add_argument("--gallery", action="store_true")
     arguments = parser.parse_args()
     try:
-        emulator = Emulator(arguments.adb, arguments.serial)
+        emulator = Emulator(arguments.adb, arguments.serial, arguments.package)
         if arguments.action == "doctor":
             result = emulator.doctor()
         elif arguments.action == "launch":
             emulator.launch()
-            result = {"launched": PACKAGE}
+            result = {"launched": emulator.package}
         elif arguments.action == "snapshot":
             result = emulator.snapshot(arguments.name, gallery=arguments.gallery,
                                        metrics=arguments.metrics)

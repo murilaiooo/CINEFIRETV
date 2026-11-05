@@ -106,7 +106,9 @@ class AppUpdateInstaller(private val context: Context) {
         )
         cursor.use {
             if (!it.moveToFirst()) return false
-            val status = it.getInt(it.getColumnIndex(DownloadManager.COLUMN_STATUS))
+            val statusColumn = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            if (statusColumn < 0) return false
+            val status = it.getInt(statusColumn)
             return status == DownloadManager.STATUS_SUCCESSFUL
         }
     }
@@ -120,7 +122,9 @@ class AppUpdateInstaller(private val context: Context) {
         )
         cursor.use {
             if (!it.moveToFirst()) return true
-            val status = it.getInt(it.getColumnIndex(DownloadManager.COLUMN_STATUS))
+            val statusColumn = it.getColumnIndex(DownloadManager.COLUMN_STATUS)
+            if (statusColumn < 0) return true
+            val status = it.getInt(statusColumn)
             return status == DownloadManager.STATUS_FAILED
         }
     }
@@ -135,7 +139,9 @@ class AppUpdateInstaller(private val context: Context) {
         )
         cursor.use {
             if (!it.moveToFirst()) return null
-            val localUri = it.getString(it.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI))
+            val uriColumn = it.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+            if (uriColumn < 0) return null
+            val localUri = it.getString(uriColumn)
             return localUri?.let { Uri.parse(it).path }
         }
     }
