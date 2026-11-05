@@ -28,7 +28,8 @@ class LiveStreamTelemetryTest {
         t.reset(0)
         t.setPhase(LiveStreamTelemetry.Phase.READY)
         assertTrue(t.snapshot(10_000, 0).timedOutWithoutFrame)
-        t.firstFrame()
+        assertTrue(t.firstFrame())
+        assertFalse(t.firstFrame())
         assertTrue(t.snapshot(10_001, 0).firstFrameReceived)
         assertFalse(t.snapshot(10_001, 0).timedOutWithoutFrame)
     }

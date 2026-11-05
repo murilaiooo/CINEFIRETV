@@ -45,8 +45,11 @@ class LiveStreamTelemetry {
         lastSampleAtMs = nowMs
     }
 
-    fun firstFrame() {
+    /** True only for the first frame of this attempt, including after a retune. */
+    fun firstFrame(): Boolean {
+        if (firstFrameReceived) return false
         firstFrameReceived = true
+        return true
     }
 
     fun fail(code: String) {

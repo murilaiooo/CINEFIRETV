@@ -680,7 +680,14 @@ internal fun MainActivity.setupPlayerControls() {
             renderTimeMs: Long
         ) {
             if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
-            liveStreamTelemetry.firstFrame()
+            if (liveStreamTelemetry.firstFrame()) {
+                // Unambiguous per-attempt evidence for the emulator's fast Live QA.
+                // The session logger redacts URLs and stores only the channel title.
+                com.lumora.diagnostics.SessionLog.event(
+                    "video",
+                    "first frame ${nowPlayingChannel?.name.orEmpty()}"
+                )
+            }
             updateLiveTelemetryOverlay()
         }
     })
