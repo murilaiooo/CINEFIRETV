@@ -12,6 +12,7 @@ import com.lumora.plugin.TorrentResult
 import com.whl.quickjs.wrapper.JSObject
 import com.whl.quickjs.wrapper.QuickJSContext
 import com.lumora.BaseApplication
+import com.lumora.isAllowedNonTorrentDirectUrl
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -218,7 +219,7 @@ class JsPluginEngine(
             is ScriptOutcome.Success -> {
                 val resolved = outcome.result as? ResolvedStream
                 val url = resolved?.url
-                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                if (url != null && isAllowedNonTorrentDirectUrl(url)) {
                     ResolveResult.Ready(url, resolved.headers, resolved.subtitles, resolved.audio)
                 } else {
                     ResolveResult.Failed("Plugin returned an invalid stream URL")

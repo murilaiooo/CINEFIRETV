@@ -209,6 +209,11 @@ internal class StreamResolver(
             // user backed out, and playing now would resurrect what they cancelled. Only the
             // single-source path can land here - the search path arms nothing until it plays.
             if (onlySource != null && !dialog.isShowing) return
+            // Dynamic search sources must not hand magnets or torrent payloads to Media3.
+            if (!isAllowedNonTorrentDirectUrl(url)) {
+                advance?.invoke()
+                return
+            }
             playbackStarted = true
             prefs.edit().putString(KEY_LAST_GOOD, source.key()).apply()
             dialog.dismiss()
@@ -684,7 +689,8 @@ internal val FoundSource.isTorrent: Boolean
     get() = when (this) {
         is FoundSource.FromSite -> false
         is FoundSource.FromPlugin -> plugin.resolvesNatively
-        is FoundSource.FromStremio -> stream.url == null
+        // Even an HTTP URL bundled with an infoHash is torrent-derived metadata.
+        is FoundSource.FromStremio -> stream.infoHash != null || stream.url == null
     }
 
 /**
