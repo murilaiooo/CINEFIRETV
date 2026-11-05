@@ -58,7 +58,7 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 - Earlier backups counted eight IPTV providers and fifteen EPG sources in an October 22 snapshot, but changes afterward mean these counts are not current facts.
 - The user's IPTV/provider sources and subtitles are configured on the TV, not checked into Git.
 - The third-party dumbtv launcher supplies HOME and HDMI behavior outside the Lumora application. Never alter system navigation as a consequence of UI redesign.
-- The October 24 baseline had 16 failures in 378 JVM tests. November 4 began with 14 QuickJS/JNI native-load failures on Windows; on the isolated PR #22 branch, the pinned Linux desktop JNI was built and the **entire 449-test JVM task passed** in [CI run 41861528658](https://github.com/murilaiooo/lumorav2/actions/runs/41861528658). Windows desktop JNI remains unconfigured locally, so this does not assert local Windows JVM success.
+- The October 24 baseline had 16 failures in 378 JVM tests. November 4 began with 14 QuickJS/JNI native-load failures on Windows; on the isolated PR #22 branch, the pinned Linux desktop JNI was built and the **entire 449-test JVM task passed** in [CI run 41861528658](https://github.com/murilaiooo/CINEFIRETV/actions/runs/41861528658). Windows desktop JNI remains unconfigured locally, so this does not assert local Windows JVM success.
 
 ## How to continue work
 
@@ -68,9 +68,9 @@ Start with the [GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md), then `PROJECT
 
 The Engineering Reference Atlas, Final Quality Activation Runbook and test-first plan are **research and acceptance references**. Execution began in the November 4 emulator design/navigation audit. Specific fixes and screenshots are documented in `CINEFIRETV_DESIGN_AUDIT.md`, `CINEFIRETV_NAVIGATION_STRESS.md` and the `docs/qa/` acceptance files. Synthetic EN/PT playback and terminal network-recovery paths are now verified on Android 9. They do **not** prove arbitrary provider reliability, full 45–60-minute stress, 4K decoding, end-of-catalog browsing or physical-TV release gates.
 
-The newer requirements in [#15](https://github.com/murilaiooo/lumorav2/issues/15), [#16](https://github.com/murilaiooo/lumorav2/issues/16), [#17](https://github.com/murilaiooo/lumorav2/issues/17) and [#18](https://github.com/murilaiooo/lumorav2/issues/18) supersede sidebar/EPG-grid VOD layouts. Live, Movies and Series now use full-width category shelves in development source. The complete reachable catalogs and strict LIVE/VOD classification need continued validation.
+The newer requirements in [#15](https://github.com/murilaiooo/CINEFIRETV/issues/15), [#16](https://github.com/murilaiooo/CINEFIRETV/issues/16), [#17](https://github.com/murilaiooo/CINEFIRETV/issues/17) and [#18](https://github.com/murilaiooo/CINEFIRETV/issues/18) supersede sidebar/EPG-grid VOD layouts. Live, Movies and Series now use full-width category shelves in development source. The complete reachable catalogs and strict LIVE/VOD classification need continued validation.
 
-The current task tracker is [issue #20](https://github.com/murilaiooo/lumorav2/issues/20); see [the November 4 GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md) for issue triage, PR dispositions, launch blockers and sequential next steps. No private provider captures, credentials, signed APKs or emulator data should enter Git.
+The current task tracker is [issue #20](https://github.com/murilaiooo/CINEFIRETV/issues/20); see [the November 4 GitHub Workboard](GITHUB_WORKBOARD_2026-11-04.md) for issue triage, PR dispositions, launch blockers and sequential next steps. No private provider captures, credentials, signed APKs or emulator data should enter Git.
 
 ## November 4 Windows-local quality continuation
 

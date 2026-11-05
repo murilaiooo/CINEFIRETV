@@ -2,9 +2,9 @@
 
 **Snapshot:** 2026-11-04 (America/Phoenix)
 
-**Repository:** `murilaiooo/lumorav2`
+**Repository:** `murilaiooo/CINEFIRETV`
 
-**Integrated PR:** [#21](https://github.com/murilaiooo/lumorav2/pull/21), merge commit `1eab60e`
+**Integrated PR:** [#21](https://github.com/murilaiooo/CINEFIRETV/pull/21), merge commit `1eab60e`
 
 **GitHub state after November 4 integration:** PRs #9, #14, #19, #21 and the quality checkpoint **#22 are merged**; historical #10/#11 remain closed without merge. **Nine acceptance issues remain open (#1, #7, #12, #13, #15–#18, #20)**. The signed private 5813 test candidate is installed on the physical Hisense with verified data continuity. Merging tested development source into `main` does **not** grant public release approval: full device playback/4K, Windows QuickJS, lint and provenance gates remain open.
 
@@ -83,3 +83,11 @@ Issues #2–#6 were already closed historically. Their implementation is present
 - **Physical installation verified:** Hisense `AFTHA001` / Fire OS 7 API 28 was 5811; signed 5813 was installed successfully via exact-target ADB `install -r`. The old signed APK and pre/post checksummed backups were archived privately. Twelve user-data sections matched exactly across both exports (8 IPTV providers and 2 favorite series), no data reset, no embedded personal playlist/credential APK.
 - [Issue #20 private TV candidate and install proof](qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md) records APK SHA-256, device and the data-parity test. The 5813 [README gallery](../README.md#screenshots-android-tv-emulator-release-5813) includes six UI surfaces plus a player-controls capture. The QA matrix and release-gate audit remain authoritative; the release is **NO-GO for broad distribution**.
 - Fresh Windows 5813 JVM suite: 450 executed, 436 PASS / 14 FAIL, exactly the known QuickJS desktop-native initializer failure category; build exit 1. Full Android lint, source-license and physical Fire OS/4K checks remain tracked. Do not close #20/#7 or infer approval from a successful signed build.
+
+## November 5: repository rename, parser fix and emulator-only follow-up
+
+- **Canonical GitHub repository:** `murilaiooo/CINEFIRETV` (renamed from `murilaiooo/lumorav2`). The local `origin` was updated. Historical provenance records still refer to the repository's previous name when describing its creation.
+- [PR #24](https://github.com/murilaiooo/CINEFIRETV/pull/24) was merged as a targeted source-policy guard for issue #13; exhaustive plugin/Stremio/debrid security acceptance is still open.
+- [PR #25](https://github.com/murilaiooo/CINEFIRETV/pull/25) was merged into `main` (`4a22ac2`, `[skip ci]`): classify Xtream-style M3U streams by actual path, not `/movie/`, `/series/` or `/live/` occurrences in query, fragment, Kodi headers or unrelated URL segments. Three reproducible regressions failed before the fix. All 67 targeted parser/Xtream tests passed afterward; `:app:assembleDebug` passed locally on Windows.
+- Installed the new debug APK **only** on the local Android 9/API 28 emulator `emulator-5554`. Automated Movies, Series and Search navigation passed 68 D-pad events. Live and long Live navigation passed another 1,606 events, traversing an 800-item shelf right and left, restoring exact initial focus without auto-play. Evidence remains in private local QA folders and issue #16's thread.
+- **Still open:** #1, #7, #12, #13, #15, #16, #17, #18, #20. Partial evidence is not full acceptance. Do not use the physical TV for further test runs unless the user explicitly changes this instruction.
