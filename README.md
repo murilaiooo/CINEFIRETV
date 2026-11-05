@@ -2,7 +2,7 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Private test status, 2026-11-04:** A single signed CINEFIRETV 5.8-cinefire.2 (5813) APK was built and verified locally for a planned Hisense test. It has **not** been installed on the TV. Real-device QA, data-backup confirmation and public-release gates remain open.
+> **Private TV validation, 2026-11-04:** Signed CINEFIRETV 5.8-cinefire.2 (5813) was installed in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7), upgrading 5811 without uninstalling. A private backup taken before installation and another after were checksum-verified; all 12 compared user-data sections matched exactly, including 8 IPTV providers and 2 saved series. Startup and catalog browsing were observed on the physical TV. This is **not public-release clearance**: full player/4K testing, QuickJS host tests, full lint and licensing remain open.
 
 ## What it does
 
@@ -29,6 +29,20 @@ The new **Midnight Sapphire** design uses a near-black navy canvas, soft sapphir
 | Live status | `#F06472` |
 
 See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
+
+## Screenshots (Android TV emulator, release 5813)
+
+Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These show the current CINEFIRETV UI, not mockups or the user's private TV credentials. Some example streams may be unavailable in the emulator.
+
+| Home | Live TV |
+| --- | --- |
+| ![CINEFIRETV home and watch history](docs/screenshots/01-home-5813.png) | ![Live TV channel shelves](docs/screenshots/02-live-tv-5813.png) |
+| Movies | Series |
+| ![Movies by genre](docs/screenshots/03-movies-5813.png) | ![Series by genre](docs/screenshots/04-series-5813.png) |
+| Sports | Settings |
+| ![Sports fixtures](docs/screenshots/05-sports-5813.png) | ![TV settings and configured public sample providers](docs/screenshots/06-settings-5813.png) |
+
+**Player controls:** [view the D-pad overlay, including subtitles, audio, quality and versions](docs/screenshots/07-player-5813.png). The video surface is black because this emulator capture does not prove a working stream.
 
 ## Compatibility-first rebrand
 
@@ -74,7 +88,7 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 | [Design master spec](docs/LUMORA_CINEJOY_TV_REDESIGN_MASTER_SPEC.md) | Historical design brief, superseded where the new design system differs |
 | [Security and provenance](docs/SECURITY_AND_PROVENANCE.md) | Source lineage and privacy constraints |
 
-Private screenshots, the user's playlists, plugins with credentials, signing material and imported backup files are deliberately excluded from Git.
+Only the reviewed, non-credential emulator screenshots above are tracked. Private TV captures, the user's playlists, plugins with credentials, signing material, signed test APK and imported backup files remain outside Git.
 
 ## Source and attribution
 

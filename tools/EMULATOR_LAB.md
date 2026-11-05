@@ -10,7 +10,7 @@ This toolkit operates **only** on the named Android TV emulator. It refuses phys
 | OS | Android TV 9, API 28, x86 | Fire OS 7, Android 9, API 28 |
 | UI | 1920 x 1080, 320 dpi | 1920 x 1080 override, 320 dpi |
 | Memory | 1792 MiB configured | ~1695 MiB reported by /proc/meminfo |
-| App | `com.lumora` release 5812; isolated `com.lumora.debug` can be updated without replacing release | Physical TV installed build unverified in this audit |
+| App | `com.lumora` release 5813; isolated `com.lumora.debug` remains separate | Physical Hisense `com.lumora` 5813 verified in a separate same-signer in-place upgrade; emulator lab remains emulator-only |
 
 The emulator is useful for layouts, focus, providers, subtitles, navigation and regression tests. It cannot reproduce Amazon's launcher, ARM decoders, HDCP/DRM, HDMI interactions, network route, or Fire TV hardware performance. Retest playback-sensitive changes on the physical TV.
 
