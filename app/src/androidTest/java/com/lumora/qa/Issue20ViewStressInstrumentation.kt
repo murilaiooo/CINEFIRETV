@@ -48,15 +48,15 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         var resultCode = Activity.RESULT_CANCELED
         try {
             val mode = options.getString("testMode", "navigation")
-            check(mode == "navigation" || mode == "backup") { "Unsupported testMode: $mode" }
-            val expectedPackage = if (mode == "backup") "com.lumora.qa" else "com.lumora.debug"
+            check(mode == "navigation" || mode == "backup" || mode in FOCUS_MODES) { "Unsupported testMode: $mode" }
+            val expectedPackage = if (mode == "backup" || mode == "empty") "com.lumora.qa" else "com.lumora.debug"
             check(targetContext.packageName == expectedPackage) {
                 "Unsafe target: expected isolated package $expectedPackage"
             }
             check(Build.VERSION.SDK_INT == 28 && Build.HARDWARE == "ranchu") {
                 "Unsafe device: requires the Android 9 ranchu emulator"
             }
-            // Both probes use the one runner declared in the corresponding test APK.
+            // QA probes share the runner declared in the corresponding test APK.
             // Backup mode can run only against the separate com.lumora.qa app sandbox.
             if (mode == "backup") {
                 val summary = Issue20BackupRestoreProbe.run(this)
@@ -75,6 +75,16 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
             val activity = startActivitySync(intent)
+            if (mode in FOCUS_MODES) {
+                val summary = if (mode == "home") Issue20HomeFocusAudit.run(this, activity)
+                    else if (mode == "live") Issue20LiveFocusAudit.run(this, activity)
+                    else if (mode == "tls") Issue20TlsAudit.run(this)
+                    else Issue20ExperienceAudit(this, activity as com.lumora.MainActivity).run(mode)
+                Log.i(TAG, summary)
+                result.putString("summary", summary)
+                resultCode = Activity.RESULT_OK
+                return
+            }
             navigateToSyntheticMovie(activity)
             val started = SystemClock.elapsedRealtime()
             val deadline = started + seconds * 1000L
@@ -119,7 +129,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
             result.putString("summary", summary)
             resultCode = Activity.RESULT_OK
         } catch (failure: Throwable) {
-            val message = "FAIL keys=$keyCount: ${failure.message ?: failure.javaClass.simpleName}"
+            val message = "FAIL navigationKeys=$keyCount: ${failure.message ?: failure.javaClass.simpleName}"
             Log.e(TAG, message, failure)
             result.putString("summary", message)
         } finally {
@@ -204,5 +214,9 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
 
     companion object {
         private const val TAG = "Issue20ViewStress"
+        private val FOCUS_MODES = setOf(
+            "home", "live", "movies", "series", "search", "earlysearch",
+            "playback", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout",
+        )
     }
 }

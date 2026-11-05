@@ -19,7 +19,6 @@ import java.security.SecureRandom
 import java.security.cert.CertificateFactory
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import com.lumora.scraper.ScraperApp
@@ -68,18 +67,8 @@ object NetworkClient {
     val systemDns: OkHttpClient by lazy { buildClient(Dns.SYSTEM) }
     val noRedirects: OkHttpClient by lazy { buildClient(DnsResolver.doh) { it.followRedirects(false).followSslRedirects(false) } }
 
-    val trustAll: OkHttpClient by lazy {
-        val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
-            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
-        })
-        val sslContext = SSLContext.getInstance("TLS").apply { init(null, trustAllCerts, SecureRandom()) }
-        buildClient(DnsResolver.doh) {
-            it.sslSocketFactory(sslContext.socketFactory, trustAllCerts[0] as X509TrustManager)
-              .hostnameVerifier { _, _ -> true }
-        }
-    }
+    /** Legacy call-site alias. Compatibility retries must still validate TLS chains and hosts. */
+    val trustAll: OkHttpClient get() = default
 
     /**
      * Factory for per-provider clients. Builds on [buildClient] (default headers, cookie jar,

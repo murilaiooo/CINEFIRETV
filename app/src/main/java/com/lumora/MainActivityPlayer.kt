@@ -172,6 +172,10 @@ internal fun MainActivity.setupPlayerControls() {
     // Persisted subtitle text size (Small/Medium/Large, see MainActivitySubs) - applied at
     // setup so the very first subtitle this session renders at the chosen size.
     applySubtitleStyle()
+    // Recalculate after layout, visibility and orientation changes; no decoder work.
+    subtitleViewportListener = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+        updateSubtitleViewportForControls()
+    }.also { binding.root.viewTreeObserver.addOnGlobalLayoutListener(it) }
     binding.btnLiveVersions.setOnClickListener { showVersionPicker() }
     binding.btnRewind.setOnClickListener { playerManager.seekBy(-15_000); showControls() }
     binding.btnFastForward.setOnClickListener { playerManager.seekBy(30_000); showControls() }

@@ -482,6 +482,7 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var speedController: com.lumora.player.playback.PlaybackSpeedController
     internal lateinit var sleepTimer: com.lumora.player.playback.SleepTimer
     internal val trackController = PlayerTrackController()
+    internal var subtitleViewportListener: android.view.ViewTreeObserver.OnGlobalLayoutListener? = null
     internal val qrManager by lazy { QrPairingManager(this) }
     internal var activeSettingsOverlay: FullScreenOverlay? = null
     /** The file browser (SMB/WebDAV shares or local storage) while it is open. It stacks
@@ -508,6 +509,8 @@ class MainActivity : AppCompatActivity() {
      *  closed and reopened. */
     internal var refreshScraperSettings: () -> Unit = {}
     internal var activeSearchOverlay: FullScreenOverlay? = null
+    /** Re-run the visible query when asynchronously derived catalog data arrives. */
+    internal var refreshSearchCatalog: (() -> Unit)? = null
     /** The Live TV tab's dropdown (Live TV / Catch Up) while it is open, so a pane switch
      *  or a second press on the tab can close it instead of leaving it hanging over the
      *  screen it no longer belongs to. */
@@ -2163,6 +2166,10 @@ class MainActivity : AppCompatActivity() {
             it.setOnKeyListener(null)
             it.dismiss()
         }
+        subtitleViewportListener?.let {
+            if (binding.root.viewTreeObserver.isAlive) binding.root.viewTreeObserver.removeOnGlobalLayoutListener(it)
+        }
+        subtitleViewportListener = null
         carDisclaimerDialog = null
         carDisclaimerKeyCode = android.view.KeyEvent.KEYCODE_UNKNOWN
         super.onDestroy()
