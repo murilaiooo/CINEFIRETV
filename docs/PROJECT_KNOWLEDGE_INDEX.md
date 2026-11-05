@@ -28,6 +28,7 @@ Compiled 2026-10-24. This is curated technical history and design decisions, not
 | qa/ISSUE20_SYNTHETIC_PLAYBACK_QA.md | Reproducible offline EN/PT media, one Portuguese subtitle layer, dubbing and network failure evidence |
 | qa/ISSUE20_INPROCESS_NAVIGATION_STRESS.md | No-dependency Android 9 in-process View-focus stress runner and real D-pad acceptance procedure |
 | qa/ISSUE20_RELEASE_GATE_AUDIT.md | No-go release audit: toolchain, license, secrets, backup and physical TV gates |
+| qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md | Locally signed private test APK 5813, certificate/hash and pre-install safety checks; TV not yet touched |
 | CURRENT_TV_BASELINE.md | Imported source baseline, remaining TV parity checks |
 | PROJECT_DECISIONS.md | Important nonnegotiable requirements |
 | HISTORICAL_RELEASES.md | 5.8 personal version chronology and migration history |

@@ -2,7 +2,7 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Development status, 2026-11-04:** The CINEFIRETV rebrand and first visual-quality batch are in progress. The Android 9 emulator is the current test target. This repository is not yet a verified final TV release.
+> **Private test status, 2026-11-04:** A single signed CINEFIRETV 5.8-cinefire.2 (5813) APK was built and verified locally for a planned Hisense test. It has **not** been installed on the TV. Real-device QA, data-backup confirmation and public-release gates remain open.
 
 ## What it does
 
@@ -61,6 +61,7 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 | [Isolated backup/restore proof](docs/qa/ISSUE20_BACKUP_RESTORE.md) | Separate synthetic QA app, verified restore, conflict gate and checksum tamper rejection |
 | [Screenshot regression decision](docs/qa/ISSUE20_SCREENSHOT_TEST_DECISION.md) | Roborazzi vs Paparazzi evaluation, compatibility constraints and staged proof-of-concept plan |
 | [Release-gate audit](docs/qa/ISSUE20_RELEASE_GATE_AUDIT.md) | Toolchain, provenance, signing, backup and physical-device blockers |
+| [Private signed 5813 candidate](docs/qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md) | Verified local APK, signing continuity, privacy and safe TV installation checklist |
 | [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
 | [Reference atlas and quality runbook](docs/research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | Curated Android engineering patterns and test/release plan |
 | [Emulator lab](tools/EMULATOR_LAB.md) | Emulator-safe diagnostics and screenshot procedures |

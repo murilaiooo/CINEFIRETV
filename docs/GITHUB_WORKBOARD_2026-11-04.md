@@ -6,7 +6,7 @@
 
 **Integrated PR:** [#21](https://github.com/murilaiooo/lumorav2/pull/21), merge commit `1eab60e`
 
-**Status:** GitHub reconciliation complete: **0 open PRs, 9 open issues** as of this snapshot. Development code is on `main`; **final release approval remains blocked**.
+**Historical reconciliation snapshot:** 0 open PRs and 9 open issues at the earlier cleanup checkpoint. **Current follow-up:** PR #22 is open for Issue #20 quality work, with a private signed 5813 test candidate; **final release approval remains blocked**.
 
 ## Authoritative order
 
@@ -72,3 +72,13 @@ Issues #2–#6 were already closed historically. Their implementation is present
 7. **P0 release gate:** resolve source provenance, CI/native tests, backup/restore, secret scan, package/signature, device-specific acceptance and explicit user approval. Only then consider a signed physical-TV update.
 
 **Evidence protocol:** Every completed checklist item must include commit/build, target device/package, method, expected/actual result and sanitized evidence. Mark unrun tests **NOT RUN**, never PASS.
+
+
+## November 4: private signed TV-test candidate (Issue #20 / PR #22)
+
+- Source: `codex/issue20-quality-20261104`, based on integrated `main` and containing the tested catalog, navigation, caption, player-control and recovery changes. PR #22 remains open for review; no merge or public GitHub Release has been performed.
+- Version bump: `com.lumora`, `5.8-cinefire.2` / `5813`, retaining the TV's Android data identity and CINEFIRETV visible branding.
+- Windows-only signed release build **PASS** with R8 and lintVital; APK Signature Scheme v2 fingerprint matches preserved locally signed APKs. The APK is stored privately on the authorized Windows PC and must not be uploaded to GitHub.
+- The intended migration is a matching-signer, higher-version in-place install preserving the current TV data; **not** a credential/playlist-preloaded APK. The TV is not connected and its current version, certificate, real backup and data persistence have yet to be verified.
+- The separate private build report, SHA-256, safety checks and remaining gates are in [Issue #20 private TV candidate](qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md). The QA matrix and release-gate audit remain authoritative for pass/fail status; the release is still **NO-GO for broad distribution**.
+- Fresh Windows 5813 JVM suite: 450 executed, 436 PASS / 14 FAIL, exactly the known QuickJS desktop-native initializer failure category; build exit 1. Full Android lint, source-license and physical Fire OS/4K checks remain tracked. Do not close #20/#7 or infer approval from a successful signed build.
