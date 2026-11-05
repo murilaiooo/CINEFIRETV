@@ -71,6 +71,48 @@ class M3uParserClassificationTest {
         )
     }
 
+    // ── URL path versus untrusted query, fragment and Kodi header hints ──
+
+    @Test
+    fun `query fragment and header xtream words do not retype live streams`() {
+        assertEquals(MediaType.LIVE, classify(
+            """group-title="Movies",Linear Film Channel""",
+            "https://cdn.ex.com/play/channel.m3u8?redirect=/movie/u/p/123.mkv"
+        ))
+        assertEquals(MediaType.LIVE, classify(
+            """group-title="Series",Linear Drama Channel""",
+            "https://cdn.ex.com/play/channel.ts#next=/series/u/p/123.mkv"
+        ))
+        assertEquals(MediaType.LIVE, classify(
+            """group-title="Movies",TV News""",
+            "https://cdn.ex.com/play/channel.m3u8|Referer=https://panel.ex.com/movie/u/p/123.mkv"
+        ))
+    }
+
+    @Test
+    fun `a single movie folder is not an xtream endpoint`() {
+        assertEquals(MediaType.LIVE, classify(
+            """group-title="News",News Channel""",
+            "https://cdn.ex.com/movie/channel/live.ts"
+        ))
+    }
+
+    @Test
+    fun `real xtream endpoint still wins with unrelated query markers`() {
+        assertEquals(MediaType.MOVIE, classify(
+            """group-title="General",Feature Film""",
+            "https://panel.ex.com/movie/u/p/123.mkv?fallback=/live/u/p/55.ts"
+        ))
+        assertEquals(MediaType.SERIES, classify(
+            """group-title="General",Episode 1""",
+            "https://panel.ex.com/prefix/series/u/p/88.mkv?next=/movie/u/p/33.mp4"
+        ))
+        assertEquals(MediaType.LIVE, classify(
+            """group-title="Movies",Linear Movie Channel""",
+            "https://panel.ex.com/live/u/p/55.ts?poster=/movie/u/p/33.mp4"
+        ))
+    }
+
     // ── Group keywords, series before movies ──
 
     @Test
