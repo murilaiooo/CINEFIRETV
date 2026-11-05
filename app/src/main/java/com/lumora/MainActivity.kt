@@ -2739,6 +2739,20 @@ class MainActivity : AppCompatActivity() {
 
     /** DPAD up/down channel-surfs while fullscreen on a live channel, without needing the on-screen controls. */
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        // Emulator-only QA control: PROG_RED hides precisely the currently selected
+        // LIVE stream after a verified 10-second no-image timeout. Never ships enabled
+        // in release, never disables its provider, and never touches VOD.
+        if (BuildConfig.DEBUG && keyCode == android.view.KeyEvent.KEYCODE_PROG_RED &&
+            isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE
+        ) {
+            nowPlayingChannel?.let { channel ->
+                if (com.lumora.data.LiveChannelHideStore.key(channel) != null) {
+                    com.lumora.data.LiveChannelHideStore.hide(prefs, channel)
+                    com.lumora.diagnostics.SessionLog.event("audit", "hidden exact LIVE ${channel.name}")
+                }
+            }
+            return true
+        }
         // Multiview owns the D-pad while the grid is up: arrows move between panes and the
         // action bar, media keys drive the selected pane. Claimed here, ahead of every
         // single-player branch below (channel surf, controls reveal, LEFT = side menu) -

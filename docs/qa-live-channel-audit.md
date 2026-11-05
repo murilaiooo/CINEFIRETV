@@ -40,6 +40,12 @@ name only if it identifies **one unique provider-scoped LIVE stream**.
 Ambiguous and unavailable names remain pending. Applied names are archived
 locally; the full exclusion set is reversible through the hide store.
 
+For an active channel on the **debug emulator only**, Android TV remote key
+`KEYCODE_PROG_RED` (ADB keyevent `183`) hides exactly the currently selected
+provider-scoped LIVE entry. The audit driver uses this only after a confirmed
+`NO_IMAGE_10S` result, never for a visible picture or an inconclusive result.
+It is disabled in release builds.
+
 ## Limits
 
 A ten-second timeout means *no visible image during this attempt*, not proof
