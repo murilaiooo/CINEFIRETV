@@ -24,4 +24,4 @@ This is a privately maintained, noncommercial Android TV derivative. Upstream Lu
 
 ## Repository
 
-Writable intended remote: `https://github.com/murilaiooo/lumorav2`. The original `LumoraPlayer/Lumora` is upstream historical attribution only, not a writable mirror. CI is validation-only, and no automatic release should be enabled without a separate security review.
+Writable intended remote: `https://github.com/murilaiooo/CINEFIRETV`. The original `LumoraPlayer/Lumora` is upstream historical attribution only, not a writable mirror. CI is validation-only, and no automatic release should be enabled without a separate security review.

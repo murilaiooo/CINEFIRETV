@@ -97,7 +97,7 @@ The engine now accepts an injected native-library bootstrap for tests; real
 Android callers retain the default Android JNI loader, while the JVM tests
 inject a no-op **after loading and using the genuine desktop wrapper**. This
 makes production startup behavior unchanged and tests actual JavaScript.
-CI run [41861528658](https://github.com/murilaiooo/lumorav2/actions/runs/41861528658)
+CI run [41861528658](https://github.com/murilaiooo/CINEFIRETV/actions/runs/41861528658)
 compiled the pinned native desktop wrapper and reported **BUILD SUCCESSFUL**
 for the entire `:app:testDebugUnitTest` task, with no ignored tests. Its
 separate debug build job also completed successfully. CI preserves JUnit XML

@@ -2,7 +2,7 @@
 
 **Status:** Research and planning only. No dependency, UI, playback, CI, or release changes are authorized by this document alone.
 **Prepared:** 2026-11-03 (America/Phoenix)
-**Repository:** https://github.com/murilaiooo/lumorav2
+**Repository:** https://github.com/murilaiooo/CINEFIRETV
 **Target:** Hisense 58U6HF, Fire OS 7 / Android 9 (API 28), with a native Kotlin Android Views/XML interface and Media3/ExoPlayer.
 **Companion execution document:** [Final Quality Activation Runbook](CINEFIRETV_FINAL_QUALITY_ACTIVATION_RUNBOOK.md)
 
@@ -26,11 +26,11 @@ Never mark tests as passed merely because a third-party project demonstrates a t
 - The GitHub README, old roadmap, and historical validation records describe an October 24 state. They are not evidence that the November local emulator/TV code is unchanged.
 - The developer should compare the Windows working tree with GitHub before pulling, rebasing, or writing over any user changes. Preserve all uncommitted work.
 - The newer November 3 GitHub issues supersede obsolete October layout proposals:
-  - [#16 Live TV](https://github.com/murilaiooo/lumorav2/issues/16): full-width horizontal channel-category shelves, no normal-screen left sidebar or EPG grid/preview. Preserve EPG data, recording, reminder, catch-up, and provider configuration rather than deleting it.
-  - [#17 Movies](https://github.com/murilaiooo/lumorav2/issues/17): VOD films only, full-width genre/category shelves, no hard first-page cap, lazily reachable complete catalog, playable-source honesty.
-  - [#18 Series](https://github.com/murilaiooo/lumorav2/issues/18): actual VOD series/episodes, all available seasons, progressive loading, focus restoration, no linear channels masquerading as series.
-  - [#15 Classification](https://github.com/murilaiooo/lumorav2/issues/15): separate LIVE channels from VOD at ingestion and search.
-- Existing [#2 Navigation](https://github.com/murilaiooo/lumorav2/issues/2), [#7 Release validation](https://github.com/murilaiooo/lumorav2/issues/7), [#6 Subtitles](https://github.com/murilaiooo/lumorav2/issues/6), and [#1 Baseline safety](https://github.com/murilaiooo/lumorav2/issues/1) remain relevant; their older visual details must be reconciled against newer user decisions.
+  - [#16 Live TV](https://github.com/murilaiooo/CINEFIRETV/issues/16): full-width horizontal channel-category shelves, no normal-screen left sidebar or EPG grid/preview. Preserve EPG data, recording, reminder, catch-up, and provider configuration rather than deleting it.
+  - [#17 Movies](https://github.com/murilaiooo/CINEFIRETV/issues/17): VOD films only, full-width genre/category shelves, no hard first-page cap, lazily reachable complete catalog, playable-source honesty.
+  - [#18 Series](https://github.com/murilaiooo/CINEFIRETV/issues/18): actual VOD series/episodes, all available seasons, progressive loading, focus restoration, no linear channels masquerading as series.
+  - [#15 Classification](https://github.com/murilaiooo/CINEFIRETV/issues/15): separate LIVE channels from VOD at ingestion and search.
+- Existing [#2 Navigation](https://github.com/murilaiooo/CINEFIRETV/issues/2), [#7 Release validation](https://github.com/murilaiooo/CINEFIRETV/issues/7), [#6 Subtitles](https://github.com/murilaiooo/CINEFIRETV/issues/6), and [#1 Baseline safety](https://github.com/murilaiooo/CINEFIRETV/issues/1) remain relevant; their older visual details must be reconciled against newer user decisions.
 - The user specifically wants Home polished screen by screen, complete D-pad navigation tested throughout the app, and stress tests recording problems before a consolidated correction pass.
 - Search and Play are separate actions on a movie/series detail screen: manual source discovery versus immediate best-available-source playback, as required by current user instructions. Auto-switching sources must be bounded and observable.
 - Portuguese captions should be searched/selected when the audio is not dubbed in Portuguese; avoid automatic captions when suitable Portuguese dubbing is used. Never render multiple caption layers.

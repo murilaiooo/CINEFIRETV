@@ -4,7 +4,7 @@
 >
 > Prepared 2026-11-03 (America/Phoenix). Product: CINEFIRETV, formerly Lumora V2. Verify actual package, signature and current branding before executing.
 
-**Companion:** [Engineering Reference Atlas](CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | [Project Index](../PROJECT_KNOWLEDGE_INDEX.md) | [Open Issues](https://github.com/murilaiooo/lumorav2/issues)
+**Companion:** [Engineering Reference Atlas](CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | [Project Index](../PROJECT_KNOWLEDGE_INDEX.md) | [Open Issues](https://github.com/murilaiooo/CINEFIRETV/issues)
 
 ## 1. Goal and operating rules
 
@@ -23,14 +23,14 @@ When requirements conflict, defer to the latest explicit user instruction and ac
 
 | Issue | Required contract | Prohibited regression |
 |---|---|---|
-| [#15](https://github.com/murilaiooo/lumorav2/issues/15) | Correct Live versus VOD classification | Live entries inside VOD shelves |
-| [#16](https://github.com/murilaiooo/lumorav2/issues/16) | Live TV with full-width horizontal category/channel shelves | Visible sidebar, EPG grid, docked preview; underlying EPG/catchup/DVR data may remain |
-| [#17](https://github.com/murilaiooo/lumorav2/issues/17) | Movies: VOD only, genre shelves, complete progressively loaded catalog | Artificial 20/30 item cap; primary grouping by provider |
-| [#18](https://github.com/murilaiooo/lumorav2/issues/18) | Series: VOD only, seasons/episodes complete, horizontally navigable shelves | Live channels mixed with series; truncated episodes |
-| [#2](https://github.com/murilaiooo/lumorav2/issues/2) | D-pad focus and reliable Back/OK semantics | Lost, clipped or trapped focus |
-| [#6](https://github.com/murilaiooo/lumorav2/issues/6) | One subtitle rendering layer | Double captions / mixed languages |
-| [#7](https://github.com/murilaiooo/lumorav2/issues/7) | Measurable performance and production-readiness checks | Assuming success based on visual impression |
-| [#1](https://github.com/murilaiooo/lumorav2/issues/1) | Safe backups and state preservation | Destructive migration without recovery |
+| [#15](https://github.com/murilaiooo/CINEFIRETV/issues/15) | Correct Live versus VOD classification | Live entries inside VOD shelves |
+| [#16](https://github.com/murilaiooo/CINEFIRETV/issues/16) | Live TV with full-width horizontal category/channel shelves | Visible sidebar, EPG grid, docked preview; underlying EPG/catchup/DVR data may remain |
+| [#17](https://github.com/murilaiooo/CINEFIRETV/issues/17) | Movies: VOD only, genre shelves, complete progressively loaded catalog | Artificial 20/30 item cap; primary grouping by provider |
+| [#18](https://github.com/murilaiooo/CINEFIRETV/issues/18) | Series: VOD only, seasons/episodes complete, horizontally navigable shelves | Live channels mixed with series; truncated episodes |
+| [#2](https://github.com/murilaiooo/CINEFIRETV/issues/2) | D-pad focus and reliable Back/OK semantics | Lost, clipped or trapped focus |
+| [#6](https://github.com/murilaiooo/CINEFIRETV/issues/6) | One subtitle rendering layer | Double captions / mixed languages |
+| [#7](https://github.com/murilaiooo/CINEFIRETV/issues/7) | Measurable performance and production-readiness checks | Assuming success based on visual impression |
+| [#1](https://github.com/murilaiooo/CINEFIRETV/issues/1) | Safe backups and state preservation | Destructive migration without recovery |
 
 Additional user-facing rules: separate **Search providers** from **Play automatically** in movie/episode details; Play chooses the strongest verified candidate or shows a recoverable failure. If actual selected audio is non-Portuguese, search for and prefer suitable Portuguese subtitles automatically. Portuguese-dubbed audio should not force subtitles by default. Do not display two subtitle layers.
 
