@@ -73,6 +73,29 @@ class LiveChannelHideStoreTest {
             LiveChannelHideStore.filterVisible(listOf(channel, movie), LiveChannelHideStore.getHidden(prefs)))
     }
 
+    @Test fun bulkHideUpdatesOnlyRequestedStreams() {
+        val prefs = InMemoryLiveAuditPrefs()
+        val failed1 = live("p1", "https://example.com/failed1", id = "1")
+        val failed2 = live("p2", "https://example.com/failed2", id = "2")
+        val working = live("p2", "https://example.com/working", id = "3")
+        assertEquals(2, LiveChannelHideStore.hideMany(prefs, listOf(failed1, failed2, failed1)))
+        assertEquals(listOf(working), LiveChannelHideStore.filterVisible(
+            listOf(failed1, working, failed2), LiveChannelHideStore.getHidden(prefs)
+        ))
+    }
+
+    @Test fun auditImportByNameMustMatchOneProviderScopedVersion() {
+        val a = live("one", "https://example.com/a", id = "1")
+        val aDuplicate = a.copy()
+        val b = live("two", "https://example.com/b", id = "2")
+        val vod = live("three", "https://example.com/c", id = "3", type = MediaType.MOVIE)
+
+        assertEquals(a, LiveChannelHideStore.uniqueMatchByName(listOf(a, aDuplicate), "Same title"))
+        assertNull(LiveChannelHideStore.uniqueMatchByName(listOf(a, b), "Same title"))
+        assertEquals(a, LiveChannelHideStore.uniqueMatchByName(listOf(vod, a), "Same title"))
+        assertNull(LiveChannelHideStore.uniqueMatchByName(listOf(a), "Another channel"))
+    }
+
     @Test fun unknownProviderOrEmptyStreamNeverGetsHidden() {
         val prefs = InMemoryLiveAuditPrefs()
         val unknown = live(null, "https://example.com/live/1")
