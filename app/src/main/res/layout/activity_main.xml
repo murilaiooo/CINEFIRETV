@@ -2761,6 +2761,28 @@
             android:indeterminateTint="@color/primary"
             android:visibility="gone" />
 
+        <!-- Passive LIVE connection monitor, independent of disappearing player controls.
+             It never takes TV D-pad focus or claims a stream failed solely because
+             the network meter has not provided a sample. -->
+        <TextView
+            android:id="@+id/liveTelemetryText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="22dp"
+            android:layout_marginEnd="24dp"
+            android:background="@drawable/bg_live_telemetry"
+            android:clickable="false"
+            android:focusable="false"
+            android:fontFamily="@font/inter_medium"
+            android:gravity="start"
+            android:maxWidth="390dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="11dp"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <!-- Numeric channel entry overlay - anchored top-center, deliberately clear of
              bufferingSpinner (dead center) so keying in a channel while the previous one
              is still buffering doesn't render both stacked on top of each other. -->

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_stats_connecting">Connecting</string>
+    <string name="live_stats_buffering">Buffering</string>
+    <string name="live_stats_ready">Waiting for video</string>
+    <string name="live_stats_playing">Video received</string>
+    <string name="live_stats_ended">Stream ended</string>
+    <string name="live_stats_timeout">No video after 10 s</string>
+    <string name="live_stats_error">Playback error (%1$s)</string>
+    <string name="live_stats_no_sample">no sample</string>
+    <string name="live_stats_yes">yes</string>
+    <string name="live_stats_no">no</string>
+    <string name="live_stats_content">%1$s\nNetwork: %2$s | Buffer: %3$d s | Video: %4$s</string>
+</resources>
