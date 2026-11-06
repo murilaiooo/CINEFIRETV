@@ -2143,6 +2143,7 @@ class MainActivity : AppCompatActivity() {
         if (isInPictureInPictureMode) {
             mainHandler.removeCallbacks(hideControlsRunnable)
             binding.controlsOverlay.visibility = View.GONE
+            syncLiveTelemetryVisibility()
         } else if (isPlayerVisible) {
             showControls()
         }

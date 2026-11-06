@@ -866,6 +866,7 @@ internal fun MainActivity.showPlayerFor(
     // cancelled, so don't rely on the auto-hide to dismiss it here.
     mainHandler.removeCallbacks(hideControlsRunnable)
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // A refusal belongs to the episode that was playing: the next one - or a re-play of this
     // one - gets its own offer (see upNextDismissed's kdoc).
     upNextDismissed = false
@@ -2343,11 +2344,9 @@ internal fun MainActivity.beginStreamAttempt() {
     if (nowPlayingChannel?.mediaType == MediaType.LIVE) {
         liveTelemetryPreviousMediaItem = playerManager.getExoPlayer().currentMediaItem
         liveStreamTelemetry.reset(SystemClock.elapsedRealtime())
-        binding.liveTelemetryText.visibility = View.VISIBLE
         mainHandler.post(liveTelemetryTick)
-    } else {
-        binding.liveTelemetryText.visibility = View.GONE
     }
+    syncLiveTelemetryVisibility()
     currentStreamPlayed = false
     externalPlayerSuggestedForStream = false
     // Whatever this dialog was about belongs to the attempt that just ended, not the one
@@ -2811,7 +2810,16 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     restoreTabFocus()
 }
 
-/** Persistent, non-focusable overlay used while auditing an individual live stream. */
+/** Keep the live meter tied to the player chrome, never to the playback timer. */
+internal fun MainActivity.syncLiveTelemetryVisibility() {
+    binding.liveTelemetryText.visibility = if (com.lumora.player.playback.LiveTelemetryUiPolicy.shouldShow(
+            playerVisible = isPlayerVisible,
+            isLive = nowPlayingChannel?.mediaType == MediaType.LIVE,
+            controlsVisible = binding.controlsOverlay.visibility == View.VISIBLE
+        )) View.VISIBLE else View.GONE
+}
+
+/** Refreshes the live telemetry values, even while the meter is hidden. */
 internal fun MainActivity.updateLiveTelemetryOverlay() {
     if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
     val snapshot = liveStreamTelemetry.snapshot(

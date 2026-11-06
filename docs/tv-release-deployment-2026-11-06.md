@@ -32,3 +32,11 @@
 - Existing P0 Android 9 emulator native ART/GC crash investigation remains open in issue #30; the physical-TV smoke test did not reproduce it.
 - Some episode metadata displays repeated season/episode suffixes. Review separately; do not conflate it with the successful backup import.
 - Deployment used the QA branch; evaluate further QA and the outstanding native-crash issue before declaring a globally stable release or merging all changes into `main`.
+
+## 2026-11-06: Live telemetry visibility correction
+
+- Root cause: the live buffer/network speed TextView was independently made visible when a stream started, outside the player-controls overlay lifecycle. Consequently the meter remained on fullscreen video after the controls auto-hid.
+- Fix: `LiveTelemetryUiPolicy` makes the meter visible only when playback is visible, the selected item is live, and player controls are visible. Player controls show/hide and related transitions now synchronize meter visibility; collection of throughput/buffer samples continues while hidden.
+- Local validation: test-first reproduction and fix; 4 new policy tests passed, 24 targeted player tests passed. Complete debug unit suite reported 500 tests with 14 existing QuickJS native wrapper failures in the Windows test environment, unrelated to this change. Release APK built successfully on the user's PC with Microsoft OpenJDK 17.
+- Physical TV: exported and verified pre-update backup (9 IPTV providers, 2,374 hidden live IDs, 20 plugin files, 15 EPG sources), retained previous release APK for rollback, and updated release in place via ADB `install -r --no-streaming` (`Success`). App reopened successfully. User confirmed the corrected player behavior on TV.
+- Corrected APK SHA-256: `112216f2fb6df402fc457a1bae960ecf267e11144b7362c0be5548f5ef06624b`. No credentials or user content included in Git.

@@ -1784,6 +1784,7 @@ internal fun MainActivity.openSideMenu() {
     // The menu stays put until the user dismisses it - no auto-hide countdown.
     mainHandler.removeCallbacks(hideControlsRunnable)
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // Slide in from the left edge. translationX starts a full panel-width off-screen
     // (width is 0 while GONE, so the shared dimen keeps the code and layout in sync),
     // then the visibility flip can't flash the panel in place.
