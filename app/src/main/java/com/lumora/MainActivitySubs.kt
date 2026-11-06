@@ -13,6 +13,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.player.PlayerManager
 import com.lumora.subtitles.SubtitleFiles
 import com.lumora.subtitles.SubtitleHit
@@ -239,7 +240,7 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         }
     }
     autoSubtitleAttempted = session
-    val playKey = channel.id.ifBlank { channel.url }
+    val playKey = channel.playbackSourceIdentity()
     autoSubtitleJob = scope.launch {
         // Late HLS/DASH text groups may arrive shortly after the audio becomes ready.
         // A short grace period prevents duplicate sidecars without delaying search for seconds.
@@ -262,7 +263,7 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         fun stillPlaying(): Boolean {
             val active = nowPlayingChannel
             return isPlayerVisible && autoSubtitleSession == session &&
-                active != null && active.id.ifBlank { active.url } == playKey &&
+                active != null && active.playbackSourceIdentity() == playKey &&
                 downloadedSubtitle == null
         }
         if (!stillPlaying()) return@launch
@@ -404,7 +405,7 @@ internal fun MainActivity.showSubtitleSearchDialog() {
     dialog.setOnDismissListener { if (isPlayerVisible) showControls() }
     dialog.show()
 
-    val playKey = channel.id.ifBlank { channel.url }
+    val playKey = channel.playbackSourceIdentity()
     scope.launch {
         val identity = resolveSubtitleIdentity(channel)
         val hits = runCatching {
@@ -422,7 +423,7 @@ internal fun MainActivity.showSubtitleSearchDialog() {
         // The player moved on (or closed) while the search ran - the picker would apply a
         // subtitle to the wrong title.
         val playing = nowPlayingChannel ?: return@launch
-        if (playing.id.ifBlank { playing.url } != playKey) return@launch
+        if (playing.playbackSourceIdentity() != playKey) return@launch
         if (!dialog.isShowing) return@launch
         if (hits.isEmpty()) {
             status.text = getString(R.string.subs_none_found)
@@ -493,7 +494,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
         .create()
     progress.show()
 
-    val playKey = nowPlayingChannel?.id?.ifBlank { nowPlayingChannel?.url.orEmpty() }.orEmpty()
+    val playKey = nowPlayingChannel?.playbackSourceIdentity()
     val job = scope.launch {
         val directory = SubtitleFiles.directory(this@applySubtitleHit)
         val file = withContext(Dispatchers.IO) {
@@ -508,7 +509,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
         // was opened over (a failover, a version switch), and pinning a subtitle then would
         // put it on the wrong title.
         val playing = nowPlayingChannel ?: return@launch
-        if (playing.id.ifBlank { playing.url } != playKey) return@launch
+        if (playing.playbackSourceIdentity() != playKey) return@launch
 
         val session = DownloadedSubtitle(
             original = file,

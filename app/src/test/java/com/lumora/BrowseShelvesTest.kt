@@ -6,6 +6,7 @@ import com.lumora.adapter.isShelfEdgeKey
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.playbackSourceIdentity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,6 +76,22 @@ class BrowseShelvesTest {
     }
 
     @Test
+    fun `same numeric id from separate providers retains both category cards`() {
+        val first = ch("42").copy(name = "First film", sourceProviderId = "source-a")
+        val second = ch("42").copy(name = "Second film", sourceProviderId = "source-b")
+        val shelves = assembleBrowseShelves(
+            lead = emptyList(),
+            categories = listOf(
+                ContentShelf("Action", listOf(first)),
+                ContentShelf("Action", listOf(second))
+            ),
+            allTitle = "All movies",
+            all = listOf(first, second)
+        )
+        assertEquals(listOf(first, second), shelves.first().items)
+    }
+
+    @Test
     fun `an empty catalog yields no All shelf`() {
         assertTrue(assembleBrowseShelves(emptyList(), emptyList(), "All series", emptyList()).isEmpty())
     }
@@ -113,5 +130,15 @@ class BrowseShelvesTest {
     fun `a recycled or hidden card does not take the focus back`() {
         assertFalse(canReturnFocusTo("film-2", onScreen = true, expectedId = "film-1"))
         assertFalse(canReturnFocusTo("film-1", onScreen = false, expectedId = "film-1"))
+    }
+
+    @Test
+    fun `BACK cannot restore focus to a recycled card from another provider with the same id`() {
+        val original = ch("42").copy(sourceProviderId = "panel-a")
+        val recycled = ch("42").copy(sourceProviderId = "panel-b")
+        assertFalse(canReturnFocusTo(recycled.playbackSourceIdentity(), true,
+            original.playbackSourceIdentity()))
+        assertTrue(canReturnFocusTo(original.playbackSourceIdentity(), true,
+            original.playbackSourceIdentity()))
     }
 }

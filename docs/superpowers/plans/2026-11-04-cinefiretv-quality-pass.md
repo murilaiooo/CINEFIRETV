@@ -16,7 +16,7 @@
 - Preserve `com.lumora`, installed certificate, plugins, providers, imported settings, backup compatibility, and private data.
 - User-facing brand `CINEFIRETV`; English repository docs; existing localized UI strings.
 - Preserve all unrelated dirty worktree files, including live-edit audit and emulator toolkit files.
-- Use private screenshots in `I:\codex\cinefiretv-audit-private\2026-11-04\`; never stage them.
+- Use private screenshots in `I:\codex\CINEFIRETV\private\audit\2026-11-04\`; never stage them.
 - A compile or successful screenshot never proves playback, focus, or subtitle behavior.
 
 ## Review Focus
@@ -77,4 +77,4 @@
 - Verified one authorized imported Live TV source decoded video frames and Back returned to the channel shelves; long playback and automatic Portuguese subtitles remain unverified.
 - Built release offline, verified the original signing SHA-256 `fbf069e50804dcfb593d30bea13ded523edf0581f1fe3db2353f390fd58b78e3`, installed in place on `emulator-5554` only and preserved the imported catalog.
 - Final full JVM run: **434 tests, 14 failures**, all in the pre-existing QuickJS native-loader suite (`UnsatisfiedLinkError` and dependent initialization failures). The new targeted TV input, Sports notices and end-time tests passed. Full suite is not green.
-- Private before/after evidence stays outside Git under `I:\codex\cinefiretv-audit-private\2026-11-04\`. See `docs/CINEFIRETV_DESIGN_AUDIT.md` for per-screen status and outstanding acceptance criteria.
+- Private before/after evidence stays outside Git under `I:\codex\CINEFIRETV\private\audit\2026-11-04\`. See `docs/CINEFIRETV_DESIGN_AUDIT.md` for per-screen status and outstanding acceptance criteria.

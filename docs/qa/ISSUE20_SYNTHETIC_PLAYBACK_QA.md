@@ -9,7 +9,7 @@ From the repo root, with Python 3 and FFmpeg/libx264 available:
 
 ```powershell
 python -m unittest tools/test_issue20_playback_fixture.py
-python tools/issue20_playback_fixture.py "I:\codex\cinefiretv-audit-private\2026-11-04\issue20_qa_playback"
+python tools/issue20_playback_fixture.py "I:\codex\CINEFIRETV\private\audit\2026-11-04\issue20_qa_playback"
 ```
 
 The destination **must not exist**. The tool refuses to overwrite it. Outputs:
@@ -22,8 +22,8 @@ The destination **must not exist**. The tool refuses to overwrite it. Outputs:
 Verify stream tags before testing; do not infer languages from filenames:
 
 ```powershell
-ffprobe -v error -show_entries stream=index,codec_name,codec_type:stream_tags=language -of json "I:\codex\cinefiretv-audit-private\2026-11-04\issue20_qa_playback\qa_english_audio.mp4"
-ffprobe -v error -show_entries stream=index,codec_name,codec_type:stream_tags=language -of json "I:\codex\cinefiretv-audit-private\2026-11-04\issue20_qa_playback\qa_portuguese_audio.mp4"
+ffprobe -v error -show_entries stream=index,codec_name,codec_type:stream_tags=language -of json "I:\codex\CINEFIRETV\private\audit\2026-11-04\issue20_qa_playback\qa_english_audio.mp4"
+ffprobe -v error -show_entries stream=index,codec_name,codec_type:stream_tags=language -of json "I:\codex\CINEFIRETV\private\audit\2026-11-04\issue20_qa_playback\qa_portuguese_audio.mp4"
 ```
 
 Observed: both carry H.264 video, AAC audio and mov_text Portuguese subtitles; audio language is `eng` vs `por`. The generated MP4s are ~2 MB each.

@@ -53,4 +53,4 @@
 
 ## Private evidence locator
 
-On the authorized Windows machine: `I:\codex\lumorav2-debug-backups\emulator-lab\` (screenshots/hierarchies) and `I:\codex\cinefiretv-audit-private\2026-11-04\` (graphics/memory dumps). These are **not** public repository artifacts.
+On the authorized Windows machine: `I:\codex\CINEFIRETV\private\debug-history\emulator-lab\` (screenshots/hierarchies) and `I:\codex\CINEFIRETV\private\audit\2026-11-04\` (graphics/memory dumps). These are **not** public repository artifacts.

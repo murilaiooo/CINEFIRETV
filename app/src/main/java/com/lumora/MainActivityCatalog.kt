@@ -7,10 +7,12 @@ import com.lumora.adapter.DYNAMIC_BUCKET_ID_PREFIX
 import com.lumora.cache.DerivedCache
 import com.lumora.cache.FavoritesStore
 import com.lumora.data.IptvProviderStore
+import com.lumora.data.LiveChannelHideStore
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.catalogIdentityKey
 import com.lumora.util.newestByDate
 import com.lumora.util.releaseDateSortKey
 import com.lumora.util.isAdultCategory
@@ -383,11 +385,13 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
     val hideAdult = prefs.getBoolean(PREF_HIDE_ADULT, true)
     val useClassic = prefs.getBoolean(PREF_CLASSIC_CATEGORY_LAYOUT, false)
     val groupChannels = prefs.getBoolean(PREF_GROUP_CHANNELS, true)
+    applyLocalLiveAuditHides(list)
+    val hiddenLiveKeys = LiveChannelHideStore.getHidden(prefs)
     val backupIds = backupSourceIds()
 
     // Same catalogue, same prefs, same answer - restore last time's grouping instead of
     // re-running it (see DerivedCache).
-    val fingerprint = liveDerivedFingerprint(list, hideAdult, useClassic, groupChannels)
+    val fingerprint = liveDerivedFingerprint(list, hideAdult, useClassic, groupChannels, hiddenLiveKeys)
     DerivedCache.loadLive(this, fingerprint, list)?.let { snapshot ->
         liveChannels = snapshot.channels
         liveVersions = snapshot.versions
@@ -398,7 +402,8 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
     val rawLive = list.filter { ch ->
         ch.mediaType == MediaType.LIVE &&
             !ch.name.contains("##") &&
-            !(hideAdult && isAdultCategory(ch.categoryName, ch.group))
+            !(hideAdult && isAdultCategory(ch.categoryName, ch.group)) &&
+            (hiddenLiveKeys.isEmpty() || LiveChannelHideStore.key(ch)?.let { it in hiddenLiveKeys } != true)
     }
     if (useClassic || !groupChannels) {
         // Classic: no quality version merging — show every channel as-is from the provider.
@@ -415,14 +420,15 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
 }
 
 /** Cache key for the live derive: the catalogue itself, plus every pref that changes what
- *  the pass produces. Anything not listed here (categorize, pinned/hidden, favourites)
- *  feeds the category rows, which are still built fresh on every load. */
+ *  the pass produces, including the live-only hidden stream keys. Categorization,
+ *  pinned shelves and favourites feed category rows that are built separately. */
 internal fun MainActivity.liveDerivedFingerprint(
     list: List<Channel>,
     hideAdult: Boolean,
     useClassic: Boolean,
-    groupChannels: Boolean
-): String = DerivedCache.catalogFingerprint(list, "live:$hideAdult:$useClassic:$groupChannels")
+    groupChannels: Boolean,
+    hiddenLiveKeys: Set<String>
+): String = DerivedCache.catalogFingerprint(list, "live:$hideAdult:$useClassic:$groupChannels:hidden:${hiddenLiveKeys.sorted().joinToString(",")}")
 
 /** Cache key for the films/series derive - see [liveDerivedFingerprint]. */
 internal fun MainActivity.vodDerivedFingerprint(
@@ -430,7 +436,7 @@ internal fun MainActivity.vodDerivedFingerprint(
     hideAdult: Boolean,
     hideNonEnglish: Boolean,
     groupChannels: Boolean
-): String = DerivedCache.catalogFingerprint(list, "vod:$hideAdult:$hideNonEnglish:$groupChannels")
+): String = DerivedCache.catalogFingerprint(list, "vod:provider-scoped-versions-v2:$hideAdult:$hideNonEnglish:$groupChannels")
 
 /** One cold-start budget line per pass (adb logcat -s LumoraPerf). Cheap enough to
  *  leave in a release build - a handful of calls per load - and the only way to tell
@@ -500,7 +506,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     )
     // The old buildShelves() count-sorting is gone - shelf order IS the sidebar's row
     // order. Films keeps its single "Newest" prepend, exactly as before.
-    val filmShelfItems = (films + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
+    val filmShelfItems = (films + stremioFilmShelves.flatMap { it.items })
+        .distinctBy { it.catalogIdentityKey() ?: it }
     val filmShelvesLocal = buildVodGenreShelves(filmShelfItems)
         .let { shelves -> if (newestFilms.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestFilms, categoryId = NEWEST_CATEGORY_ID)) + shelves }
         // One merged Continue Watching row leads the poster, mirroring the Series tab's
@@ -564,7 +571,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     // shelves, and one merged Continue Watching row leads the lot - Continue Watching, Up
     // Next and Favourites are a single shelf here rather than the three separate rows the
     // sidebar keeps (see seriesPosterLeadShelfItems).
-    val seriesShelfItems = (series + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
+    val seriesShelfItems = (series + stremioSeriesShelves.flatMap { it.items })
+        .distinctBy { it.catalogIdentityKey() ?: it }
     val seriesShelvesLocal = buildVodGenreShelves(seriesShelfItems)
         .let { shelves ->
             (if (newestSeries.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestSeries, categoryId = NEWEST_CATEGORY_ID)) + shelves)

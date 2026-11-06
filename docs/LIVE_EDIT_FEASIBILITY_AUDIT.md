@@ -20,7 +20,7 @@ Audit date: 2026-11-04 UTC (Windows PC local date 2026-11-03). Target: `I:\codex
 5. Deleted only the temporary overlay created for the test. Rebuilt in **1.9 s** and reinstalled in **1.3 s**. The restored screenshot was **byte-identical** to the initial screenshot (matching SHA-256).
 6. The `com.lumora` release package was never uninstalled, updated, launched by these steps, or cleared. Existing unrelated untracked files were left alone. No production app code or resources remain changed by the experiment.
 
-Private evidence: `I:\codex\cinefiretv-audit-private\live-edit-2026-11-04\`. Do not commit these screenshots.
+Private evidence: `I:\codex\CINEFIRETV\private\audit\live-edit-2026-11-04\`. Do not commit these screenshots.
 
 ## Recommended iteration loop
 
@@ -29,7 +29,7 @@ Private evidence: `I:\codex\cinefiretv-audit-private\live-edit-2026-11-04\`. Do 
 Use the new `tools/dev-ui-loop.ps1` from PowerShell:
 
 ```powershell
-cd I:\codex\lumorav2
+cd I:\codex\CINEFIRETV
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\dev-ui-loop.ps1 -Capture
 ```
 
@@ -39,7 +39,7 @@ For source edits, prioritize existing color/dimen/layout resources and small Kot
 
 ### B. Android Studio Apply Changes (officially compatible, not yet tested locally)
 
-1. Install the current stable Android Studio from the official Android Developers site. Open `I:\codex\lumorav2`; let Gradle sync, selecting a compatible JDK (17 or newer) and required SDK platforms. Keep AGP/Kotlin versions unchanged until baseline sync works.
+1. Install the current stable Android Studio from the official Android Developers site. Open `I:\codex\CINEFIRETV`; let Gradle sync, selecting a compatible JDK (17 or newer) and required SDK platforms. Keep AGP/Kotlin versions unchanged until baseline sync works.
 2. Select the `app` configuration and **debug** build variant. Select the existing `Lumora_FireTV7_API28` AVD by name; do not select the network-connected Fire TV.
 3. Click **Run** once to install/launch `com.lumora.debug` and attach the IDE. Stay in this running session.
 4. For edits inside existing Kotlin method bodies, press **Ctrl+F10** (Apply Code Changes, no activity restart when supported).

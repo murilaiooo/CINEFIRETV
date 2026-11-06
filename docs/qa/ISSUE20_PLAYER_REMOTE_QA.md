@@ -11,7 +11,7 @@ The custom controls overlay used an unconditional **4-second** hide timer. A vie
 A new bounded `playercontrols` instrumentation case reproduced the defect before any production change:
 
 - **RED:** `INSTRUMENTATION_RESULT: summary=FAIL`, `INSTRUMENTATION_CODE: 0`; "Player controls disappeared after 5 seconds while paused".
-- Private failure evidence: `I:\codex\lumorav2-debug-backups\issue20-player-controls-red`.
+- Private failure evidence: `I:\codex\CINEFIRETV\private\debug-history\issue20-player-controls-red`.
 - The runner deliberately sends real D-pad/media-key events, rather than calling button click handlers to claim navigation.
 
 Current interaction contract:
@@ -35,7 +35,7 @@ Changes are localized to `MainActivity.kt`, `MainActivityEpg.kt`, `MainActivityP
 | `playback` | **PASS, 42 real keys** | English audio selects PT captions; PT dub does not force them; manual PT caption opt-in gives one cue; remote Pause and Details/Back work; invalid-LIVE terminal error Back recovers. |
 | `playerstress` | **PASS, 187 real keys** | 160 D-pad LEFT/RIGHT moves between Subtitle and Audio, then 10 picker-open/Back cycles. Overlay and button focus survived every assertion; PSS 143279→139662 KiB; playback stayed paused. |
 
-Prior four-mode regression: **PASS**, 137.57 seconds, `I:\codex\lumorav2-debug-backups\issue20-player-regression-final`. Latest three-mode rerun with extended ON/OFF subtitle and bidirectional audio checks, plus stress: **PASS**, 53.20 seconds, `I:\codex\lumorav2-debug-backups\issue20-player-stress-final`. All seven mode executions returned `INSTRUMENTATION_CODE: -1`; both host runners confirmed PASS summaries and exit 0. Android debug and AndroidTest builds PASS with isolated Temurin 17, Gradle 8.12, AGP 8.10.1, offline dependencies and Kotlin compiler in-process. Existing Kotlin warnings are not classified as gate success.
+Prior four-mode regression: **PASS**, 137.57 seconds, `I:\codex\CINEFIRETV\private\debug-history\issue20-player-regression-final`. Latest three-mode rerun with extended ON/OFF subtitle and bidirectional audio checks, plus stress: **PASS**, 53.20 seconds, `I:\codex\CINEFIRETV\private\debug-history\issue20-player-stress-final`. All seven mode executions returned `INSTRUMENTATION_CODE: -1`; both host runners confirmed PASS summaries and exit 0. Android debug and AndroidTest builds PASS with isolated Temurin 17, Gradle 8.12, AGP 8.10.1, offline dependencies and Kotlin compiler in-process. Existing Kotlin warnings are not classified as gate success.
 
 The separate additional synthetic file `qa_dual_audio.mp4` was remuxed from two original copyright-free 12-second QA videos without re-encoding. `ffprobe` confirmed H.264 video, two AAC language tags (`eng`, `por`) and one `por` mov_text subtitle. It was copied only into the `com.lumora.debug` emulator sandbox. The fixture-generator source can reproduce it; the original two-item M3U was deliberately unchanged, preserving the 10,002-item catalog count. The three Python fixture-contract unit tests PASS. A clean Windows-local regeneration into a separate private folder also completed with exit 0 and generated all three media files.
 

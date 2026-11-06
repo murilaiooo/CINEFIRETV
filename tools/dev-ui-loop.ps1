@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Failed to launch com.lumora.debug.' }
 
 if ($Capture) {
     Start-Sleep -Seconds 2
-    $privateDir = Join-Path (Split-Path -Parent $repoRoot) 'cinefiretv-audit-private\dev-ui-loop'
+    $privateDir = Join-Path $repoRoot 'private\audit\dev-ui-loop'
     [void](New-Item -ItemType Directory -Path $privateDir -Force)
     $pngPath = Join-Path $privateDir ("debug-{0}.png" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
     $psi = New-Object Diagnostics.ProcessStartInfo

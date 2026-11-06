@@ -9,7 +9,7 @@ Date: 2026-11-04 (America/Phoenix). Source branch: `codex/issue20-quality-202611
 - Android identity: package `com.lumora`, displayed label `CINEFIRETV`, versionCode **5813**, versionName `5.8-cinefire.2`, minSdk 25, targetSdk 36.
 - APK Signature Scheme v2 verified by Android SDK `apksigner` (exit 0). Signing certificate SHA-256: `fbf069e50804dcfb593d30bea13ded523edf0581f1fe3db2353f390fd58b78e3`.
 - That certificate matches the signed **5811 APK pulled from the physical Hisense before upgrade** and the historical locally signed release APKs. The TV's installed signer/version were checked before the upgrade.
-- Private APK: `I:\codex\lumorav2-release\CINEFIRETV-5.8-cinefire.2-5813-private-TV-test.apk`, 12,929,229 bytes.
+- Private APK: `I:\codex\CINEFIRETV\private\release-history\CINEFIRETV-5.8-cinefire.2-5813-private-TV-test.apk`, 12,929,229 bytes.
 - APK SHA-256: `18E35AE0A1F8C7F3EBE33229B1B63A2E6325F6D6F535D66A1E1423E0EE7E7476`. The staged copy matched the build output exactly.
 - Signing configuration and local API properties were supplied temporarily from the user's existing ignored Windows configuration. Neither the APK nor private keys/backups are committed or uploaded to GitHub.
 

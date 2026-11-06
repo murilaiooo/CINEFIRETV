@@ -8,6 +8,8 @@ import com.lumora.adapter.ShelfAdapter
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
+import com.lumora.model.catalogIdentityKey
+import com.lumora.model.playbackSourceIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
@@ -24,15 +26,20 @@ internal fun MainActivity.isShelfBrowse(): Boolean = !isPortraitPhone()
 
 /** Remembers the card under focus as the one to come back to - see browseReturnFocus. */
 internal fun MainActivity.rememberBrowseFocus() {
-    browseReturnFocus = currentFocus?.let { WeakReference(it) }
+    val focused = currentFocus
+    browseReturnFocus = focused?.let { WeakReference(it) }
+    browseReturnFocusIdentity = focused?.tag
 }
 
 /** Focuses the remembered card when it is still on screen and still showing [channelId]
  *  (null skips the identity check). Returns false when there is nothing valid to go back to,
  *  so the caller can fall back. */
-internal fun MainActivity.restoreBrowseFocus(channelId: String?): Boolean {
+internal fun MainActivity.restoreBrowseFocus(channelId: Any?): Boolean {
     val view = browseReturnFocus?.get() ?: return false
-    if (!canReturnFocusTo(view.tag, view.isAttachedToWindow && view.isShown, channelId)) return false
+    // A player return has no explicit channel argument. Preserve the original binding
+    // identity so a recycled holder cannot steal focus for another provider's id twin.
+    val expected = channelId ?: browseReturnFocusIdentity
+    if (!canReturnFocusTo(view.tag, view.isAttachedToWindow && view.isShown, expected)) return false
     view.post { view.requestFocus() }
     return true
 }
@@ -40,7 +47,7 @@ internal fun MainActivity.restoreBrowseFocus(channelId: String?): Boolean {
 /** Whether a remembered card may take focus back: it must still be on screen, and - when the
  *  caller knows which title it expects - still bound to that title. A recycled card rebound
  *  to another item while the overlay was up must not steal the return. */
-internal fun canReturnFocusTo(cardTag: Any?, onScreen: Boolean, expectedId: String?): Boolean =
+internal fun canReturnFocusTo(cardTag: Any?, onScreen: Boolean, expectedId: Any?): Boolean =
     onScreen && (expectedId == null || cardTag == expectedId)
 
 /** Shows the live shelves or the legacy guide column, and keeps the preview pane away in
@@ -107,8 +114,12 @@ internal fun assembleBrowseShelves(
         if (shelf.items.isEmpty()) continue
         val existing = out[shelf.title]
         out[shelf.title] = if (existing == null) shelf else {
-            val seen = existing.items.mapTo(HashSet()) { it.id }
-            existing.copy(items = existing.items + shelf.items.filter { seen.add(it.id) })
+            // Numeric Xtream IDs are provider-scoped. Merge same-named shelves,
+            // but retain different films/series from different providers.
+            val seen = existing.items.mapTo(HashSet<Any>()) { it.catalogIdentityKey() ?: it }
+            existing.copy(items = existing.items + shelf.items.filter {
+                seen.add(it.catalogIdentityKey() ?: it)
+            })
         }
     }
     if (all.isNotEmpty() && allTitle !in out) out[allTitle] = ContentShelf(allTitle, all, categoryId = ALL_SHELF_CATEGORY_ID)
@@ -147,7 +158,7 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
 internal fun MainActivity.focusLiveShelfCard(channel: Channel?) {
     val list = binding.liveShelves
     list.post {
-        val target = channel?.let { list.findItemViewByChannelId(it.id) }
+        val target = channel?.let { list.findItemViewByCatalogIdentity(it.playbackSourceIdentity()) }
         if (target?.requestFocus() != true) focusFirstShelfCard(list)
     }
 }
@@ -188,7 +199,7 @@ internal fun MainActivity.showLiveChannelActions(channel: Channel) {
     AlertDialog.Builder(this)
         .setTitle(channel.name)
         .setItems(labels.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-        .setOnDismissListener { restoreBrowseFocus(channel.id) }
+        .setOnDismissListener { restoreBrowseFocus(channel.playbackSourceIdentity()) }
         .show()
 }
 

@@ -257,6 +257,7 @@ internal fun MainActivity.returnToMultiviewGrid(addChannel: Channel?) {
     binding.playerLayout.visibility = View.VISIBLE
     binding.playerLayout.keepScreenOn = true
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // The single-video chrome retreats; the grid has its own bar and per-pane badges.
     binding.playerAspectContainer.visibility = View.GONE
     binding.playerSubtitleView.visibility = View.GONE

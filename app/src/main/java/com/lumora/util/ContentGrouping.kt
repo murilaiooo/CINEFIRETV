@@ -4,6 +4,8 @@ package com.lumora.util
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.catalogIdentityKey
+import com.lumora.model.sameCatalogIdentity
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
@@ -202,9 +204,36 @@ fun extractLeadingTag(name: String): String? =
     leadingTagMatch(name)?.trimEnd('-', ' ')?.trim()
 
 /**
+ * Keep version groups distinct even when separate providers reuse an Xtream id.
+ * Preserve the historical bare-id key where it is unambiguous, and assign an
+ * opaque stable suffix to collisions. Callers must resolve members by full
+ * provider-scoped identity, never by id alone.
+ */
+private fun MutableMap<String, List<Channel>>.rememberVersionGroup(
+    representative: Channel,
+    versions: List<Channel>
+) {
+    if (versions.size <= 1) return
+    val base = representative.id
+    if (base !in this) {
+        this[base] = versions
+        return
+    }
+    val suffix = (representative.catalogIdentityKey()?.hashCode()
+        ?: representative.name.hashCode()).toUInt().toString(16)
+    var key = "$base@$suffix"
+    var next = 2
+    while (key in this) {
+        key = "$base@$suffix-$next"
+        next++
+    }
+    this[key] = versions
+}
+
+/**
  * Groups movies that are really the same title reposted under different
  * source tags/qualities. Returns one representative Channel per group (for
- * display) plus a map from that representative's id to every version.
+ * display) plus a map to every version.
  */
 fun groupDuplicateMovies(
     movies: List<Channel>,
@@ -224,7 +253,7 @@ fun groupDuplicateMovies(
         val versions = bestQualityFirst(group, backupIds)
         val representative = pickRepresentative(versions, backupIds)
         representatives.add(representative)
-        if (versions.size > 1) versionsById[representative.id] = versions
+        versionsById.rememberVersionGroup(representative, versions)
     }
     return representatives to versionsById
 }
@@ -304,7 +333,7 @@ fun groupDuplicateSeries(
         val versions = bestQualityFirst(group, backupIds)
         val representative = pickRepresentative(versions, backupIds)
         representatives.add(representative)
-        if (versions.size > 1) versionsById[representative.id] = versions
+        versionsById.rememberVersionGroup(representative, versions)
     }
     return representatives to versionsById
 }
@@ -591,6 +620,13 @@ private val QUALITY_SD_REGEX = wordTagRegex("SD")
 // of those collapse into one entry the same way movie titles do.
 private val LIVE_LEADING_TAG_REGEX = Regex("""(?i)^(?:[a-z0-9+]{1,8}[|:]\s*)+""")
 
+// VOD names are actual work titles. The broad Live prefix matcher erased real
+// words before colons ("Avatar: Seven Havens" -> "Seven Havens"), so only
+// established provider, region or quality prefixes may be removed here.
+private val VOD_LEADING_SOURCE_PREFIX_REGEX = Regex(
+    """(?i)^(?:(?:PRIME|NETFLIX|HBO|DISNEY|AMZ|UK|US|BR|PT|EN|ES|FR|DE|JP|KR|FHD|UHD|4K)[|:]\s*)+"""
+)
+
 /** Strips leading source tags ("UK:", "VIP:", "NOW|") and quality/codec noise ("HEVC",
  *  "4K", "UHD", "RAW", pixel-resolution tags...) for display - keeps original casing,
  *  unlike normalizeLiveChannelName/Key which lowercase and light-stem for matching. */
@@ -686,7 +722,7 @@ fun normalizeLiveChannelKey(name: String): String = liveChannelKeyMemo.memoize(n
 fun cleanVodTitle(name: String): String {
     var s = deSuperscript(name).trim()
     // "PRIME:", "UK|" - live-style prefixes that leak onto VOD names too.
-    s = LIVE_LEADING_TAG_REGEX.replace(s, "")
+    s = VOD_LEADING_SOURCE_PREFIX_REGEX.replace(s, "")
     // "4K-AMZ - ", "D+ - ", "EN - " - every hyphen-joined token must look like a tag
     // (short / digit / "+" / known word) or the prefix is a real title word, kept.
     leadingTagMatch(s)?.let { s = s.removePrefix(it) }
@@ -695,7 +731,8 @@ fun cleanVodTitle(name: String): String {
     s = TAG_CHAIN_REGEX.replace(s) { m ->
         val tokens = m.groupValues[1].split('-').filter { it.isNotBlank() }
         val strip = tokens.isNotEmpty() &&
-            tokens.none { it.all(Char::isDigit) && it.length > 2 } &&
+            // A plain digit is a sequel/part number, never a source badge.
+            tokens.none { it.all(Char::isDigit) } &&
             tokens.all(::isSourceTagToken)
         if (strip) " " else m.value
     }
@@ -825,7 +862,7 @@ internal fun List<Channel>.withoutBackupOnlyGroups(
 ): List<Channel> {
     if (backupIds.isEmpty()) return this
     return filter { rep ->
-        val copies = versions[rep.id] ?: return@filter rep.sourceProviderId !in backupIds
+        val copies = versionGroupContaining(versions, rep) ?: return@filter rep.sourceProviderId !in backupIds
         copies.any { it.sourceProviderId !in backupIds }
     }
 }
@@ -1152,6 +1189,25 @@ fun groupSeriesFilmCategories(leaves: List<CategoryFilter>): List<CategoryGroup>
  * switch budget) read the key itself, and a member key would change under them on every swap.
  * One pass per user action against a map of titles is not what costs anything here.
  */
+fun versionGroupEntryContaining(
+    groups: Map<String, List<Channel>>, channel: Channel
+): Pair<String, List<Channel>>? {
+    // Most representatives have an unambiguous id. Keep this path O(1) so category
+    // construction does not scan every duplicate group for every card.
+    val direct = groups[channel.id]
+    if (direct != null && direct.any { it.sameCatalogIdentity(channel) }) {
+        return channel.id to direct
+    }
+    return groups.entries.firstOrNull { entry ->
+        entry.value.any { it.sameCatalogIdentity(channel) }
+    }?.let { it.key to it.value }
+}
+
+/** Provider-scoped membership: numeric ids are not globally unique. */
+fun versionGroupContaining(groups: Map<String, List<Channel>>, channel: Channel): List<Channel>? =
+    versionGroupEntryContaining(groups, channel)?.second
+
+/** Legacy id-only lookup for callers that truly lack source provenance. */
 fun versionGroupContaining(groups: Map<String, List<Channel>>, id: String): List<Channel>? =
     groups[id] ?: groups.values.firstOrNull { group -> group.any { it.id == id } }
 

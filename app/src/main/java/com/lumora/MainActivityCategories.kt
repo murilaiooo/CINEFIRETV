@@ -38,6 +38,7 @@ import com.lumora.util.cleanVodCategoryLabel
 import com.lumora.util.isAdultCategory
 import com.lumora.util.groupLiveQualityVersions
 import com.lumora.util.withoutBackupOnlyGroups
+import com.lumora.util.versionGroupContaining
 import kotlinx.coroutines.*
 
 // ── Category rail, tabs & side-menu drill-down ──
@@ -1064,10 +1065,10 @@ internal fun MainActivity.buildCategoryRows(
         val servers = mediaServers()
         fun ownedByJellyfin(ch: Channel): Boolean =
             mediaServerOwner(ch, servers)?.isJellyfin == true ||
-                versionsById[ch.id]?.any { mediaServerOwner(it, servers)?.isJellyfin == true } == true
+                versionGroupContaining(versionsById, ch)?.any { mediaServerOwner(it, servers)?.isJellyfin == true } == true
         fun ownedBySilo(ch: Channel): Boolean =
             mediaServerOwner(ch, servers)?.isSilo == true ||
-                versionsById[ch.id]?.any { mediaServerOwner(it, servers)?.isSilo == true } == true
+                versionGroupContaining(versionsById, ch)?.any { mediaServerOwner(it, servers)?.isSilo == true } == true
         if (tab != 0 && JELLYFIN_CATEGORY_ID !in hiddenIds) {
             // A title the Jellyfin library *and* an IPTV provider both carry is one
             // deduped card, and the representative that wins the card is whichever copy
@@ -1109,7 +1110,7 @@ internal fun MainActivity.buildCategoryRows(
         // "own library" row.
         if (tab != 0 && PLEX_CATEGORY_ID !in hiddenIds) {
             val plexIds = list.filter { ch ->
-                ch.isPlex || versionsById[ch.id]?.any { it.isPlex } == true
+                ch.isPlex || versionGroupContaining(versionsById, ch)?.any { it.isPlex } == true
             }.map { it.id }.toSet()
             if (plexIds.isNotEmpty()) {
                 result.add(
@@ -1143,7 +1144,7 @@ internal fun MainActivity.buildCategoryRows(
             val animeRepById = HashMap<String, String>()
             for (ch in list) {
                 if (ch.id.startsWith(AnimeCatalogClient.ID_PREFIX)) animeRepById[ch.id] = ch.id
-                versionsById[ch.id]?.forEach { version ->
+                versionGroupContaining(versionsById, ch)?.forEach { version ->
                     if (version.id.startsWith(AnimeCatalogClient.ID_PREFIX)) {
                         animeRepById[version.id] = ch.id
                     }
@@ -1783,6 +1784,7 @@ internal fun MainActivity.openSideMenu() {
     // The menu stays put until the user dismisses it - no auto-hide countdown.
     mainHandler.removeCallbacks(hideControlsRunnable)
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // Slide in from the left edge. translationX starts a full panel-width off-screen
     // (width is 0 while GONE, so the shared dimen keeps the code and layout in sync),
     // then the visibility flip can't flash the panel in place.

@@ -38,9 +38,9 @@ Use `--serial emulator-5554` **before** the subcommand when needed. The script v
 
 - Each snapshot captures a full-resolution PNG. It also records the Android accessibility/UI Automator hierarchy when the platform makes it available. If Android returns no idle/root state, a **private** capture still succeeds with `hierarchy_status=UNAVAILABLE`, null focus/count fields and the exact error; this is **not** a navigation PASS.
 - It records counts, focused control metadata and, when `--metrics` is set, Android `gfxinfo` and the recent logcat.
-- XML, JSON, logs and performance evidence go to the sibling private directory `I:\\codex\\lumorav2-debug-backups\\emulator-lab`, **never into Git**.
+- XML, JSON, logs and performance evidence go to the Git-ignored directory `I:\\codex\\CINEFIRETV\\private\\debug-history\\emulator-lab`, **never into Git**.
 - `--gallery` sends **only PNG images** to `docs/screenshots/` and refuses a capture without a verified hierarchy. Review images before committing, especially provider management, account, API-key, backup and network screens.
-- App data and personal backups remain installed in the emulator or in the private sibling backup directory. They are never exported by this script.
+- App data and personal backups remain installed in the emulator or in the checkout's Git-ignored `private/` directory. They are never exported by this script.
 
 The gallery flow is editable JSON. Its actions are `launch`, `key`, `tap`, `click_text`, `wait_text` and `capture`. `click_text` uses text/content-description and the Android node bounds instead of fixed screen coordinates. `wait_text` polls the accessibility hierarchy with a timeout rather than assuming a fixed load time. For screenshots of a changing catalog, inspect the resulting image and repeat after it stabilizes if necessary.
 

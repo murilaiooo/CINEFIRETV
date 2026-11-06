@@ -386,9 +386,10 @@ internal fun MainActivity.reconcileTraktUpNextTrails() {
         if (!seenTitles.add(normalized)) continue
         val series = seriesIndex[normalized] ?: continue
         if (series.id.isBlank()) continue
-        val copyKey = "trakt|${series.id}"
+        val traktEntry = series.copy(id = "trakt|${series.id}", categoryId = series.id)
+        val copyKey = streamKey(traktEntry)
         if (PlaybackPositionStore.get(this, copyKey) != null) continue
-        PlaybackPositionStore.save(this, copyKey, 1L, 1L, series.copy(id = copyKey, categoryId = series.id))
+        PlaybackPositionStore.save(this, copyKey, 1L, 1L, traktEntry)
     }
 }
 

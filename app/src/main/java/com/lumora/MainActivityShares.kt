@@ -149,7 +149,7 @@ internal fun MainActivity.playShareEntry(config: MediaServerConfig, entry: Share
     // Resume through the same store every other VOD path uses. The channel id is stable
     // across sessions (config id + path), so a share keeps its resume point even when the
     // server moves or its credentials change.
-    val saved = PlaybackPositionStore.get(this, channel.id)
+    val saved = PlaybackPositionStore.get(this, streamKey(channel))
         ?.takeIf { !it.isNearComplete && it.positionMs > 0 }
         ?.positionMs
     showPlayerFor(channel, resumeFromMs = saved)

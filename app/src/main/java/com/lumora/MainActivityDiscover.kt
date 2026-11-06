@@ -13,6 +13,8 @@ import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.data.IptvProviderStore
 import com.lumora.model.Channel
+import com.lumora.model.playbackSourceIdentity
+import com.lumora.model.sameCatalogIdentity
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.plugin.js.PluginScript
@@ -29,6 +31,19 @@ import java.util.Locale
 // ── Discover (TMDB browse) & Home shelves ──
 //
 // Extracted from MainActivity.kt; see that file's header.
+
+/** Completed-series trails and episode queues must be scoped to their own source. */
+internal data class UpNextSeriesScope(val seriesId: String, val providerId: String?, val pluginId: String?)
+internal data class UpNextEpisodeScope(
+    val providerId: String?, val pluginId: String?, val idOrUrl: String,
+    val season: Int?, val episode: Int?
+)
+internal fun upNextSeriesScope(item: Channel): UpNextSeriesScope? =
+    item.categoryId?.takeIf { it.isNotBlank() }?.let { UpNextSeriesScope(it, item.sourceProviderId, item.pluginId) }
+internal fun upNextEpisodeScope(item: Channel): UpNextEpisodeScope? =
+    item.id.ifBlank { item.url }.takeIf { it.isNotBlank() }?.let {
+        UpNextEpisodeScope(item.sourceProviderId, item.pluginId, it, item.season, item.episodeNum)
+    }
 internal fun MainActivity.setupDiscover() {
     setGridSpan(binding.discoverGrid, discoverGridAdapter, discoverGridFocusUpTargetId())
     // setGridSpan only wires the layout manager/span; the adapter still has to be attached.
@@ -491,7 +506,7 @@ internal fun MainActivity.onDiscoverItemClick(item: Channel) {
         // The Discover tile is tagged with the TMDB id, but showContentDetail stamped
         // detailReturnItemId with the library copy's id - Back then found no tile with that
         // tag and fell back to the tab. Re-point the return id at the tile the user tapped.
-        detailReturnItemId = item.id
+        detailReturnItemId = item.playbackSourceIdentity()
     } else {
         showContentDetail(item)
     }
@@ -590,7 +605,7 @@ internal fun MainActivity.catalogVersionsFor(matches: List<Channel>): List<Chann
     for (match in matches) {
         val key = match.id.ifBlank { match.url }
         out.putIfAbsent(key, match)
-        val group = versionGroupContaining(versions, match.id)
+        val group = versionGroupContaining(versions, match)
         group?.forEach { out.putIfAbsent(it.id.ifBlank { it.url }, it) }
     }
     val backupIds = backupSourceIds()
@@ -734,10 +749,10 @@ internal fun MainActivity.playHomeEpisodeTile(channel: Channel) {
     // A lone episode has no queue behind it - nothing would auto-advance when it ends. An
     // up-next tile already had its cross-season chain built during the fetch that resolved
     // it; anything else back-fills the same chain the detail page plays from.
-    val upNextQueue = upNextQueues[channel.id.ifBlank { channel.url }]
+    val upNextQueue = upNextEpisodeScope(channel)?.let { upNextQueues[it] }
     if (upNextQueue != null) {
         val index = upNextQueue.indexOfFirst {
-            it.id.ifBlank { it.url } == channel.id.ifBlank { channel.url }
+            upNextEpisodeScope(it) == upNextEpisodeScope(channel)
         }
         currentEpisodeQueue = upNextQueue
         currentEpisodeQueueIndex = if (index >= 0) index else 0
@@ -989,7 +1004,7 @@ internal fun MainActivity.removeFromContinueWatching(item: Channel) {
     // it is matched by the same shared episode keys the position sweep above uses.
     val sharedSet = sharedKeys.toHashSet()
     fun isRemovedSibling(entry: Channel): Boolean =
-        entry.id == item.id || (sharedSet.isNotEmpty() && watchedKeysFor(entry).any { it in sharedSet })
+        entry.sameCatalogIdentity(item) || (sharedSet.isNotEmpty() && watchedKeysFor(entry).any { it in sharedSet })
     for ((serverId, items) in jellyfinResumeByServer.toMap()) {
         jellyfinResumeByServer[serverId] = items.filterNot(::isRemovedSibling)
     }
@@ -1019,7 +1034,7 @@ internal fun MainActivity.removeFromContinueWatching(item: Channel) {
     // Where the tile that is going away sat. The grid is rebuilt from scratch below, taking
     // the focused view with it, so focus has to be put somewhere deliberately afterwards -
     // and the slot the removed tile occupied is where the eye already is.
-    val removedAt = gridAdapter.currentList.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+    val removedAt = gridAdapter.currentList.indexOfFirst { it.sameCatalogIdentity(item) }.coerceAtLeast(0)
     val wasOnContinueWatching = selectedRowId == CONTINUE_WATCHING_CATEGORY_ID
     scope.launch {
         val remaining = if (activeTab == 1) seriesContinueItems() else if (activeTab == 2) movieContinueItems() else emptyList()
@@ -1134,7 +1149,7 @@ internal fun MainActivity.removeFromRecentlyPlayed(item: Channel) {
     val shelfTitle = getString(R.string.category_recently_played)
     val removedAt = homeShelfAdapter.currentList
         .firstOrNull { it.title == shelfTitle }
-        ?.items?.indexOfFirst { it.id == item.id }
+        ?.items?.indexOfFirst { it.sameCatalogIdentity(item) }
         ?.takeIf { it >= 0 } ?: 0
     RecentlyPlayedStore.remove(this, item.id)
     refreshHomeShelvesIfShowing()
@@ -1197,7 +1212,7 @@ internal fun MainActivity.focusHomeShelfPoster(shelfIndex: Int, itemPosition: In
  *  before that snapshot existed. The title check can over-match a legitimate film with
  *  "adult" in its name, which is the right way round to be wrong here. */
 internal fun MainActivity.isAdultHomeItem(item: Channel): Boolean {
-    val catalog = item.id.takeIf { it.isNotBlank() }?.let { id -> allChannels.firstOrNull { it.id == id } }
+    val catalog = allChannels.firstOrNull { it.sameCatalogIdentity(item) }
     return isAdultCategory(catalog?.categoryName ?: item.categoryName, catalog?.group ?: item.group) ||
         isAdultCategory(item.name)
 }
@@ -1246,9 +1261,9 @@ internal fun MainActivity.buildUpNextSeriesTiles(): List<Channel> {
     // since - and never reached Up Next at all. Resolving it locally costs the same one
     // episode-list call as any other series: loadSeriesContent speaks Jellyfin and Plex too.
     val serverCovered = (jellyfinNextUpItems + plexNextUpItems)
-        .mapNotNullTo(HashSet()) { it.categoryId?.takeIf { id -> id.isNotBlank() } }
+        .mapNotNullTo(HashSet()) { upNextSeriesScope(it) }
     val trails = PlaybackPositionStore.getCompletedSeriesTrails(this)
-        .filterNot { it.categoryId in serverCovered }
+        .filterNot { upNextSeriesScope(it) in serverCovered }
     // Trails of switched-off or backup sources resolve nothing visible (their series
     // left the catalog or the browse lists) and their stale memo tiles must not render -
     // see disabledSourceIds. The fetch below is skipped for them too, so a rebuild fires
@@ -1257,12 +1272,12 @@ internal fun MainActivity.buildUpNextSeriesTiles(): List<Channel> {
     val liveTrails = if (off.isEmpty()) trails
         else trails.filterNot { it.sourceProviderId != null && it.sourceProviderId in off }
     val pending = liveTrails
-        .mapNotNull { it.categoryId?.takeIf { id -> id !in upNextTiles && id !in upNextFetching } }
+        .mapNotNull { upNextSeriesScope(it)?.takeIf { key -> key !in upNextTiles && key !in upNextFetching } }
         .take(MAX_UP_NEXT_SERIES)
     if (pending.isNotEmpty()) fetchUpNextSeries(pending)
     // Trail order = most recently completed first; present the memoized tiles in that
     // order (LinkedHashMap insertion order is fetch-completion order, which is arbitrary).
-    return liveTrails.mapNotNull { t -> upNextTiles[t.categoryId] }
+    return liveTrails.mapNotNull { trail -> upNextSeriesScope(trail)?.let { upNextTiles[it] } }
 }
 
 /** Fetches the episode lists for up to [MAX_UP_NEXT_SERIES] series (one network call each,
@@ -1273,16 +1288,17 @@ internal fun MainActivity.buildUpNextSeriesTiles(): List<Channel> {
  *  Only a *resolved* "no next episode" (fully watched / genuinely empty seasons) is
  *  memoized as no-tile; catalog misses and network failures stay unresolved so the next
  *  Home rebuild retries them. */
-internal fun MainActivity.fetchUpNextSeries(seriesIds: List<String>) {
+internal fun MainActivity.fetchUpNextSeries(seriesIds: List<UpNextSeriesScope>) {
     val epoch = upNextEpoch
     upNextFetching.addAll(seriesIds)
     scope.launch {
-        val resolved = HashMap<String, Channel?>()
-        val queues = HashMap<String, List<Channel>>()
-        for (seriesId in seriesIds) {
+        val resolved = HashMap<UpNextSeriesScope, Channel?>()
+        val queues = HashMap<UpNextEpisodeScope, List<Channel>>()
+        for (seriesScope in seriesIds) {
             if (epoch != upNextEpoch) break
             val series = allChannels.firstOrNull {
-                it.mediaType == MediaType.SERIES && it.id == seriesId
+                it.mediaType == MediaType.SERIES && it.id == seriesScope.seriesId &&
+                    it.sourceProviderId == seriesScope.providerId && it.pluginId == seriesScope.pluginId
             } ?: continue // not in catalog yet - leave unresolved, retry next build
             val seasons = withContext(Dispatchers.IO) {
                 runCatching { loadSeriesContent(series).second }.getOrNull()
@@ -1290,16 +1306,16 @@ internal fun MainActivity.fetchUpNextSeries(seriesIds: List<String>) {
             val next = nextEpisodeFor(seasons)
             if (next == null) {
                 // Resolved: fully watched (or no playable episodes) - no tile, ever.
-                resolved[seriesId] = null
+                resolved[seriesScope] = null
                 continue
             }
             val chain = seasons.flatMap { (_, eps) -> eps.sortedBy { it.episodeNum ?: Int.MAX_VALUE } }
-            queues[next.id.ifBlank { next.url }] = chain
+            upNextEpisodeScope(next)?.let { queues[it] = chain }
             // Prefix the series name so a bare "S02E03 · Title" tile reads as the show
             // it belongs to - but peel any series-name occurrence already baked into the
             // episode title first (Xtream titles often read "Clarkson's Farm (2021) -
             // Tractoring"), or the series shows twice.
-            resolved[seriesId] = next.copy(name = upNextTileName(series.name, next.name))
+            resolved[seriesScope] = next.copy(name = upNextTileName(series.name, next.name))
         }
         // Commit only if no watched-state change invalidated the memo mid-fetch. No
         // upNextFetching cleanup here: the clear already wiped the set, and removing
@@ -1336,7 +1352,7 @@ internal fun MainActivity.seriesUpNextItems(): List<Channel> {
     val hidden = getHiddenUpNextSeries()
     return continueWatchingTiles(
         (server + local)
-            .distinctBy { it.id.ifBlank { it.url } }
+            .distinctBy { upNextEpisodeScope(it) ?: it.playbackSourceIdentity() }
             // Applied to both halves: a show refused here has to stay gone whether the tile
             // came from a media server's own Next Up list or from a local trail, or removing
             // it would only work until the other source answered for the same series.
@@ -1373,12 +1389,12 @@ internal fun MainActivity.removeFromUpNext(item: Channel) {
     prefs.edit().putStringSet(PREF_UP_NEXT_HIDDEN, hidden).apply()
     // The memo is what buildUpNextSeriesTiles serves from; leaving the tile in it costs a
     // pointless resolve on every rebuild even though the filter now drops it.
-    upNextTiles.remove(seriesId)
+    clearUpNextMemo()
     refreshHomeShelvesIfShowing()
     refreshSeriesShelvesIfShowing()
     if (showingHome || activeTab != 1) return
     val grid = binding.seriesContent
-    val removedAt = seriesGridAdapter.currentList.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+    val removedAt = seriesGridAdapter.currentList.indexOfFirst { it.sameCatalogIdentity(item) }.coerceAtLeast(0)
     val wasOnUpNext = selectedRowId == UP_NEXT_CATEGORY_ID
     scope.launch {
         // Same as Continue Watching: the row only exists while it has items, so emptying it

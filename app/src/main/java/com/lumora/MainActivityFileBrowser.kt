@@ -283,7 +283,7 @@ internal fun MainActivity.playLocalFile(entry: ShareEntry) {
         url = "file://${entry.path}",
         mediaType = guessShareMediaType(entry.name)
     )
-    val saved = PlaybackPositionStore.get(this, channel.id)
+    val saved = PlaybackPositionStore.get(this, streamKey(channel))
         ?.takeIf { !it.isNearComplete && it.positionMs > 0 }
         ?.positionMs
     showPlayerFor(channel, resumeFromMs = saved)

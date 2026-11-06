@@ -596,6 +596,7 @@ internal fun MainActivity.showUpNextOverlay() {
     // the bar can still be up. Take it down here or both render and its buttons compete with
     // the pill for the D-pad.
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     mainHandler.removeCallbacks(hideControlsRunnable)
     // The Skip pill is the end zone's other offer; a segment can arrive between ticks, so
     // take it down now rather than leaving both in the corner until the next one.
@@ -775,6 +776,7 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     if (upNextActive) dismissUpNext()
     if (binding.controlsOverlay.visibility != View.VISIBLE) playerControlsPinned = false
     binding.controlsOverlay.visibility = View.VISIBLE
+    syncLiveTelemetryVisibility()
     // Cheap re-link (~10 children) each reveal, so the row is never navigated with a chain
     // left stale by a button that changed visibility since setup.
     relinkPlayerButtonRowFocus()
@@ -802,6 +804,7 @@ internal fun MainActivity.hideControls() {
     mainHandler.removeCallbacks(hideControlsRunnable)
     playerControlsPinned = false
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // Bar gone - Up Next can come back, and its countdown resumes where it paused
     // (removeCallbacks first so a resume can never double-schedule the tick).
     if (upNextActive) {

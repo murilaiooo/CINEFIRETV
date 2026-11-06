@@ -6,6 +6,7 @@ import androidx.core.view.updateLayoutParams
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -16,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.lumora.adapter.SideMenuCategoryAdapter
 import com.lumora.cache.PlaybackPositionStore
@@ -26,6 +28,13 @@ import com.lumora.model.MediaType
 import com.lumora.model.Provider
 import com.lumora.model.ProviderType
 import com.lumora.model.IptvProviderConfig
+import com.lumora.model.catalogIdentityKey
+import com.lumora.model.deadStreamScopedKey
+import com.lumora.model.matchesPlaybackRequest
+import com.lumora.model.playbackSourceIdentity
+import com.lumora.model.playbackProgressKey
+import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.vodAlternativeCandidates
 import com.lumora.data.IptvProviderStore
 import com.lumora.plugin.ResolveResult
 import com.lumora.player.PlayerManager
@@ -35,11 +44,13 @@ import com.lumora.util.isAdultCategory
 import com.lumora.util.normalizeServerUrl
 import com.lumora.util.rawMediaItemId
 import com.lumora.util.versionGroupContaining
+import com.lumora.util.versionGroupEntryContaining
 import com.lumora.util.vodQualityScore
 import com.lumora.data.remote.stalker.StalkerProvider
 import kotlinx.coroutines.*
 import okhttp3.Request
 import java.lang.ref.WeakReference
+import java.util.Locale
 
 // ── Playback: controls, aspect, stream resolution, failover & overlays ──
 //
@@ -481,6 +492,17 @@ internal fun MainActivity.setupPlayerControls() {
 
     playerManager.addListener(object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
+            if (isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE) {
+                liveStreamTelemetry.setPhase(
+                    when (state) {
+                        Player.STATE_BUFFERING -> com.lumora.player.playback.LiveStreamTelemetry.Phase.BUFFERING
+                        Player.STATE_READY -> com.lumora.player.playback.LiveStreamTelemetry.Phase.READY
+                        Player.STATE_ENDED -> com.lumora.player.playback.LiveStreamTelemetry.Phase.ENDED
+                        else -> com.lumora.player.playback.LiveStreamTelemetry.Phase.CONNECTING
+                    }
+                )
+                updateLiveTelemetryOverlay()
+            }
             binding.bufferingSpinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
             if (state == Player.STATE_BUFFERING) onBufferingStarted() else onBufferingEnded()
             if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
@@ -509,13 +531,13 @@ internal fun MainActivity.setupPlayerControls() {
                 val finished = nowPlayingChannel
                 if (finished?.mediaType == MediaType.SERIES) {
                     val finishedDur = playerManager.duration
-                    val finishedKey = finished.id.ifBlank { finished.url }
+                    val finishedKey = streamKey(finished)
                     val nextIdx = currentEpisodeQueueIndex + 1
                     if (currentEpisodeQueueIndex >= 0 && nextIdx in currentEpisodeQueue.indices) {
                         val next = currentEpisodeQueue[nextIdx]
                         PlaybackPositionStore.save(
                             this@setupPlayerControls,
-                            next.id.ifBlank { next.url },
+                            streamKey(next),
                             1L,
                             finishedDur,
                             next
@@ -545,6 +567,10 @@ internal fun MainActivity.setupPlayerControls() {
             }
         }
         override fun onPlayerError(error: PlaybackException) {
+            if (isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE) {
+                liveStreamTelemetry.fail(error.errorCodeName)
+                updateLiveTelemetryOverlay()
+            }
             // Nothing recorded playback failures anywhere, so a report of "it errored" had no
             // trail at all afterwards - the code, the HTTP status behind it and which title it
             // was are the three things any diagnosis starts from.
@@ -594,7 +620,7 @@ internal fun MainActivity.setupPlayerControls() {
                     liveRetryAttempt++
                     binding.bufferingSpinner.visibility = View.VISIBLE
                     mainHandler.postDelayed({
-                        if (nowPlayingChannel?.id != liveChannel.id) return@postDelayed
+                        if (!nowPlayingChannel.matchesPlaybackRequest(liveChannel)) return@postDelayed
                         // Replayed through PlayerManager rather than rebuilt from the URL: the
                         // original call also carried per-stream headers (a hotlink Referer) and,
                         // for a Stalker live channel, the resolved create_link URL - rebuilding
@@ -636,6 +662,58 @@ internal fun MainActivity.setupPlayerControls() {
             lastVideoWidth = w
             lastVideoHeight = h
             currentStreamVideoHeight = h
+        }
+    })
+    // Media3 gives two independent signals: measured network transfer and the first
+    // rendered video frame. A READY state alone can still display a black surface.
+    playerManager.getExoPlayer().addAnalyticsListener(object : AnalyticsListener {
+        override fun onBandwidthEstimate(
+            eventTime: AnalyticsListener.EventTime,
+            totalLoadTimeMs: Int,
+            totalBytesLoaded: Long,
+            bitrateEstimate: Long
+        ) {
+            if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+            if (eventTime.mediaPeriodId == null ||
+                eventTime.mediaPeriodId != eventTime.currentMediaPeriodId) return
+            liveStreamTelemetry.networkSample(
+                totalBytesLoaded,
+                totalLoadTimeMs,
+                SystemClock.elapsedRealtime()
+            )
+            updateLiveTelemetryOverlay()
+        }
+
+        override fun onRenderedFirstFrame(
+            eventTime: AnalyticsListener.EventTime,
+            output: Any,
+            renderTimeMs: Long
+        ) {
+            if (!isPlayerVisible) return
+            if (nowPlayingChannel?.mediaType != MediaType.LIVE) {
+                // READY can mean a black player. Track actual rendered VOD frames during
+                // local QA without recording provider URLs or subtitle credentials.
+                if (eventTime.mediaPeriodId != null &&
+                    eventTime.mediaPeriodId != eventTime.currentMediaPeriodId) return
+                com.lumora.diagnostics.SessionLog.event(
+                    "video", "VOD first frame ${nowPlayingChannel?.name.orEmpty()}"
+                )
+                return
+            }
+            if (liveStreamTelemetry.firstFrameForPeriod(
+                    eventTime.mediaPeriodId?.windowSequenceNumber,
+                    eventTime.currentMediaPeriodId?.windowSequenceNumber,
+                    playerManager.getExoPlayer().currentMediaItem !== liveTelemetryPreviousMediaItem
+                )
+            ) {
+                // Unambiguous per-attempt evidence for the emulator's fast Live QA.
+                // The session logger redacts URLs and stores only the channel title.
+                com.lumora.diagnostics.SessionLog.event(
+                    "video",
+                    "first frame ${nowPlayingChannel?.name.orEmpty()}"
+                )
+            }
+            updateLiveTelemetryOverlay()
         }
     })
 }
@@ -788,6 +866,7 @@ internal fun MainActivity.showPlayerFor(
     // cancelled, so don't rely on the auto-hide to dismiss it here.
     mainHandler.removeCallbacks(hideControlsRunnable)
     binding.controlsOverlay.visibility = View.GONE
+    syncLiveTelemetryVisibility()
     // A refusal belongs to the episode that was playing: the next one - or a re-play of this
     // one - gets its own offer (see upNextDismissed's kdoc).
     upNextDismissed = false
@@ -896,7 +975,7 @@ internal fun MainActivity.showPlayerFor(
                         .body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
                 }.getOrNull()
             }
-            if (bitmap != null && nowPlayingChannel?.id == channel.id) {
+            if (bitmap != null && nowPlayingChannel.matchesPlaybackRequest(channel)) {
                 binding.playerChannelLogo.setImageBitmap(bitmap)
                 binding.playerChannelLogo.visibility = View.VISIBLE
                 binding.playerChannelInitial.visibility = View.GONE
@@ -907,7 +986,7 @@ internal fun MainActivity.showPlayerFor(
     if (channel.mediaType == MediaType.LIVE && channel.id.isNotBlank()) {
         scope.launch {
             val program = runCatching { resolveCurrentProgram(channel.id) }.getOrNull()
-            if (nowPlayingChannel?.id != channel.id || program == null) return@launch
+            if (!nowPlayingChannel.matchesPlaybackRequest(channel) || program == null) return@launch
             val description = program.description?.trim()?.takeIf { it.isNotEmpty() }
             binding.playerSubtitle.text = if (description != null) {
                 "${program.title}\n$description"
@@ -978,7 +1057,7 @@ internal fun MainActivity.showPlayerFor(
     when {
         startVersion.url.isBlank() && !startVersion.stalkerCmd.isNullOrBlank() -> scope.launch {
             val resolved = resolveStalkerPlayUrl(startVersion)
-            if (nowPlayingChannel?.id != channel.id) return@launch
+            if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
             if (resolved.isNullOrBlank()) {
                 binding.bufferingSpinner.visibility = View.GONE
                 com.lumora.ui.LumoraToast.makeText(this@showPlayerFor, getString(R.string.play_couldnt_open_title), Toast.LENGTH_SHORT).show()
@@ -1023,7 +1102,7 @@ internal fun MainActivity.showPlayerFor(
                     )
                 }.getOrNull()
             }
-            if (nowPlayingChannel?.id != channel.id) return@launch
+            if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
             // A failed negotiation is not a failed play: the plain static URL is what the
             // app always used, and for most files it works - so fall back to it rather
             // than refusing to open the title.
@@ -1062,7 +1141,7 @@ internal fun MainActivity.showPlayerFor(
                     )
                 }.getOrNull()
             }
-            if (nowPlayingChannel?.id != channel.id) return@launch
+            if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
             // A failed negotiation is not a failed play: the catalogue already carries the
             // part path, so the plain file is still worth trying rather than refusing to open
             // the title.
@@ -1113,7 +1192,7 @@ internal fun MainActivity.showPlayerFor(
                     startVersion.pluginToken, null, startVersion.episodeNum
                 ) { line ->
                     runOnUiThread {
-                        if (nowPlayingChannel?.id != channel.id) return@runOnUiThread
+                        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@runOnUiThread
                         binding.playerSubtitle.text = line
                         binding.playerSubtitle.visibility = View.VISIBLE
                     }
@@ -1125,7 +1204,7 @@ internal fun MainActivity.showPlayerFor(
                     startVersion.episodeNum
                 )
             }
-            if (nowPlayingChannel?.id != channel.id) return@launch
+            if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
             binding.playerSubtitle.visibility = View.GONE
             when (resolved) {
                 is ResolveResult.Ready -> playerManager.playUrl(
@@ -1243,10 +1322,13 @@ internal fun MainActivity.providerNameFor(channel: Channel): String? = when {
     else -> channel.sourceProviderId?.let { providerNamesById[it] }?.takeIf { it.isNotBlank() }
 }
 
-internal fun MainActivity.streamKey(channel: Channel) = channel.id.ifBlank { channel.url }
+internal fun MainActivity.streamKey(channel: Channel) = channel.playbackProgressKey()
+
+/** A dead-source cooldown is per provider. Resume keys remain legacy until migrated safely. */
+internal fun MainActivity.deadStreamKey(channel: Channel) = channel.deadStreamScopedKey()
 
 internal fun MainActivity.markStreamDead(channel: Channel) {
-    deadStreamUntil[streamKey(channel)] = System.currentTimeMillis() + DEAD_STREAM_COOLDOWN_MS
+    deadStreamUntil[deadStreamKey(channel)] = System.currentTimeMillis() + DEAD_STREAM_COOLDOWN_MS
     saveDeadStreams()
 }
 
@@ -1274,9 +1356,9 @@ internal fun MainActivity.loadDeadStreams() {
 }
 
 internal fun MainActivity.isStreamDead(channel: Channel): Boolean {
-    val until = deadStreamUntil[streamKey(channel)] ?: return false
+    val until = deadStreamUntil[deadStreamKey(channel)] ?: return false
     if (System.currentTimeMillis() >= until) {
-        deadStreamUntil.remove(streamKey(channel))
+        deadStreamUntil.remove(deadStreamKey(channel))
         return false
     }
     return true
@@ -1287,7 +1369,7 @@ internal fun MainActivity.isStreamDead(channel: Channel): Boolean {
  *  already marked dead for the full hour-long cooldown; leaving that mark in place would
  *  make a future scan skip a version that just proved itself working. */
 internal fun MainActivity.clearStreamDead(channel: Channel) {
-    if (deadStreamUntil.remove(streamKey(channel)) != null) saveDeadStreams()
+    if (deadStreamUntil.remove(deadStreamKey(channel)) != null) saveDeadStreams()
 }
 
 /** Retries playback with the next-best quality version of the current live channel, if
@@ -1313,7 +1395,7 @@ internal fun MainActivity.retryJellyfinPlayback() {
                 )
             }.getOrNull()
         }
-        if (nowPlayingChannel?.id != channel.id) return@launch
+        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
         playerManager.playUrl(
             resolved?.url ?: channel.url,
             channel.streamUserAgent,
@@ -1393,7 +1475,7 @@ internal fun MainActivity.retryCurrentVodStream(channel: Channel, error: Playbac
         ?: 0L
     binding.bufferingSpinner.visibility = View.VISIBLE
     mainHandler.postDelayed({
-        if (nowPlayingChannel?.id != channel.id) return@postDelayed
+        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@postDelayed
         // Replayed through PlayerManager rather than rebuilt from the URL: the original call
         // also carried sidecar subtitles, a container MIME and (for scraper streams) a token
         // query, and a retry missing those can fail for reasons the first attempt never had.
@@ -1458,7 +1540,7 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
     if (seriesContext != null) {
         val (series, group) = seriesContext
         markStreamDead(series)
-        val target = group.firstOrNull { it.id != series.id && !isStreamDead(it) } ?: return false
+        val target = vodAlternativeCandidates(group, series).firstOrNull { !isStreamDead(it) } ?: return false
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_source), Toast.LENGTH_SHORT).show()
         binding.bufferingSpinner.visibility = View.VISIBLE
         scope.launch {
@@ -1469,9 +1551,9 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
         }
         return true
     }
-    val group = versionGroupContaining(filmVersions, playing.id) ?: return false
+    val group = versionGroupContaining(filmVersions, playing) ?: return false
     markStreamDead(playing)
-    val next = group.firstOrNull { it.id != playing.id && !isStreamDead(it) } ?: return false
+    val next = vodAlternativeCandidates(group, playing).firstOrNull { !isStreamDead(it) } ?: return false
     com.lumora.diagnostics.SessionLog.event("failover", "next source for ${playing.name}")
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_source), Toast.LENGTH_SHORT).show()
     showPlayerFor(next, resumeFromMs = resumeMs)
@@ -1502,12 +1584,12 @@ internal fun MainActivity.showPlaybackFailed(reason: String) {
         externalPlayerDialog = null
     }
     val failedAttemptStartedAt = currentStreamStartMs
-    val failedChannelId = nowPlayingChannel?.id
+    val failedChannelIdentity = nowPlayingChannel?.playbackSourceIdentity()
     val showTerminalChoices = {
         // An automatic failover or navigation may have started another stream while the
         // external-player offer was open. Never show a stale error over working playback.
         if (isPlayerVisible && currentStreamStartMs == failedAttemptStartedAt &&
-            nowPlayingChannel?.id == failedChannelId
+            nowPlayingChannel?.playbackSourceIdentity() == failedChannelIdentity
         ) showPlaybackFailureChoices(reason)
     }
     if (!suggestExternalPlayer(reason, showTerminalChoices)) showTerminalChoices()
@@ -1640,7 +1722,7 @@ internal fun MainActivity.updateVersionsButtonVisibility() {
             group.size > 1 || canFindStream(series)
         }
         else -> {
-            val group = versionGroupContaining(filmVersions, playing.id).orEmpty()
+            val group = versionGroupContaining(filmVersions, playing).orEmpty()
             group.size > 1 || canFindStream(playing)
         }
     }
@@ -1789,7 +1871,7 @@ private fun MainActivity.torrentTransportLabel(source: FoundSource): String? {
  *  representative, and the thing playing may itself be a non-representative version
  *  (picked from the detail screen's chips), so the group is found by membership. */
 internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
-    val group = versionGroupContaining(filmVersions, playing.id).orEmpty()
+    val group = versionGroupContaining(filmVersions, playing).orEmpty()
     // One copy in the library is not "no versions": searching for another source is itself a
     // version of this title, and it's the only route left when the one copy is the one that
     // just failed. So the library's versions are listed when there are any, Find & Play is
@@ -1811,7 +1893,7 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
         sources.map { versionLabelFor(it) } +
         listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }) +
         listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind })).toTypedArray()
-    val currentVersionIndex = versions.indexOfFirst { it.id == playing.id }
+    val currentVersionIndex = versions.indexOfFirst { it.sameCatalogIdentity(playing) }
     val currentSourceIndex = sources.indexOfFirst { it.key() == playingFoundSourceKey }
     val torrentMenuIndex = versions.size + sources.size
     // The radio sits on wherever the playing stream came from - a found site when that's what
@@ -1851,8 +1933,8 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
                     // A series episode can reach this picker (nothing sets the series version
                     // context on the find path), so re-searching asks for the episode the search
                     // itself was run for rather than falling back to S01E01.
-                    lastFindSeason.takeIf { lastFindSourcesFor == playing.id },
-                    lastFindEpisode.takeIf { lastFindSourcesFor == playing.id },
+                    lastFindSeason.takeIf { lastFindSourcesFor == playing.playbackSourceIdentity() },
+                    lastFindEpisode.takeIf { lastFindSourcesFor == playing.playbackSourceIdentity() },
                 )
             }
         }
@@ -1929,7 +2011,7 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
         sources.map { versionLabelFor(it) } +
         listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }) +
         listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind })).toTypedArray()
-    val currentVersionIndex = versions.indexOfFirst { it.id == series.id }
+    val currentVersionIndex = versions.indexOfFirst { it.sameCatalogIdentity(series) }
     val currentSourceIndex = sources.indexOfFirst { it.key() == playingFoundSourceKey }
     val torrentMenuIndex = versions.size + sources.size
     val currentIndex = when {
@@ -2011,7 +2093,7 @@ internal suspend fun MainActivity.switchToSeriesVersion(
     // user backed out of the player, or something else started playing, while it ran, this
     // switch no longer has a stream to replace - unconditional showPlayerFor would resurrect
     // playback of an episode the user left. Same stale-request guard every async play path uses.
-    if (!isPlayerVisible || nowPlayingChannel?.id != playing.id) return false
+    if (!isPlayerVisible || !nowPlayingChannel.matchesPlaybackRequest(playing)) return false
     // The target's own season number, taken from its episodes first (they carry the same
     // "S04E01" marker) and from the season label as the fallback, since a provider may label a
     // season anything ("Series 4", a Jellyfin custom name).
@@ -2034,10 +2116,10 @@ internal suspend fun MainActivity.switchToSeriesVersion(
             eps.firstOrNull { it.episodeNum != null && it.episodeNum == episodeNum }
         }
     } ?: return false
-    val newQueue = seasons.firstOrNull { (_, eps) -> eps.any { it.id == match.id } }?.second ?: listOf(match)
+    val newQueue = seasons.firstOrNull { (_, eps) -> eps.any { it.sameCatalogIdentity(match) } }?.second ?: listOf(match)
     showPlayerFor(match, resumeFromMs = resumeMs)
     currentEpisodeQueue = newQueue
-    currentEpisodeQueueIndex = newQueue.indexOfFirst { it.id == match.id }
+    currentEpisodeQueueIndex = newQueue.indexOfFirst { it.sameCatalogIdentity(match) }
     currentSeriesVersionContext = target to group
     updateVersionsButtonVisibility()
     return true
@@ -2117,32 +2199,25 @@ internal fun MainActivity.vodVersionGroupFor(playing: Channel): Pair<String, Lis
         // rewrites the context to the copy it landed on, and keying off that would read as a
         // different title on the next tick - resetting the switch budget the key exists to
         // enforce, so the watchdog could bounce between two copies forever.
-        return (group.firstOrNull()?.id?.ifBlank { null } ?: series.id.ifBlank { series.name }) to group
+        return "series:${group.firstOrNull()?.playbackSourceIdentity() ?: series.playbackSourceIdentity()}" to group
     }
-    filmVersions[playing.id]?.let { return playing.id to it }
-    // Membership, cached for the title being played. The scan it replaces ran every 2.5s for
-    // as long as a film played, and for a copy that is not its group's representative (a
-    // Continue Watching resume, a search hit, a chip switch) - and for a film with no
-    // duplicate at all - that meant a full pass over every duplicate group on the main thread
-    // each tick: the picture stuttered on a film with a perfectly good stream. Cached per
-    // title it costs one pass per title instead of one per tick, and keeps no index of its
-    // own in memory.
+    // Numeric ids are reused by Xtream providers. Resolve the actual provider-scoped
+    // media identity and cache it, otherwise a previous film with the same id can lend
+    // the current film a completely unrelated source/version group.
+    val playingIdentity = playing.playbackSourceIdentity()
     val cached = vodVersionGroupCache
-    if (cached != null && cached.playingId == playing.id && cached.source?.get() === filmVersions) {
+    if (cached != null && cached.playingIdentity == playingIdentity && cached.source?.get() === filmVersions) {
         return cached.group
     }
-    val found = filmVersions.entries
-        .firstOrNull { entry -> entry.value.any { it.id == playing.id } }
-        ?.let { it.key to it.value }
-    // The "no group at all" answer is cached too - that is the common case for a film with no
-    // duplicates, and it is the one that used to be re-scanned on every tick.
-    vodVersionGroupCache = VODVersionGroupCache(playing.id, WeakReference(filmVersions), found)
+    val found = versionGroupEntryContaining(filmVersions, playing)
+    // The negative result is cached too; most films have no alternate versions.
+    vodVersionGroupCache = VODVersionGroupCache(playingIdentity, WeakReference(filmVersions), found)
     return found
 }
 
 /** One resolved version group, remembered for the title it was resolved for. */
 internal class VODVersionGroupCache(
-    val playingId: String,
+    val playingIdentity: Any,
     /** The versions map it was resolved against - a new map means a new answer. Weak, so a
      *  replaced map is not kept alive by this cache. */
     val source: WeakReference<Map<String, List<Channel>>>,
@@ -2168,7 +2243,8 @@ internal fun MainActivity.attemptVodQualitySwitch(preferHigherQuality: Boolean, 
     // show, and the episode is what gets re-matched inside the copy that replaces it.
     val current = seriesContext?.first ?: playing
     val currentScore = vodQualityScore(current.name)
-    val candidates = group.filter { it.id != current.id && it.id !in vodQualityTriedIds && !isStreamDead(it) }
+    val candidates = vodAlternativeCandidates(group, current, vodQualityTriedIds)
+        .filter { !isStreamDead(it) }
     val better = if (preferHigherQuality) {
         candidates.filter { vodQualityScore(it.name) > currentScore }.maxByOrNull { vodQualityScore(it.name) }
     } else {
@@ -2178,7 +2254,7 @@ internal fun MainActivity.attemptVodQualitySwitch(preferHigherQuality: Boolean, 
         ?: candidates.firstOrNull { vodQualityScore(it.name) == currentScore }
         ?: return false
 
-    vodQualityTriedIds.add(current.id)
+    vodQualityTriedIds.add(current.playbackSourceIdentity())
     vodQualitySwitchCount++
     val resumeMs = playerManager.currentPosition.takeIf { it > 0 }
     com.lumora.ui.LumoraToast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -2264,6 +2340,13 @@ internal fun MainActivity.withinFailoverGrace(): Boolean =
 /** Marks the start of a playback attempt for failover purposes. */
 internal fun MainActivity.beginStreamAttempt() {
     currentStreamStartMs = System.currentTimeMillis()
+    mainHandler.removeCallbacks(liveTelemetryTick)
+    if (nowPlayingChannel?.mediaType == MediaType.LIVE) {
+        liveTelemetryPreviousMediaItem = playerManager.getExoPlayer().currentMediaItem
+        liveStreamTelemetry.reset(SystemClock.elapsedRealtime())
+        mainHandler.post(liveTelemetryTick)
+    }
+    syncLiveTelemetryVisibility()
     currentStreamPlayed = false
     externalPlayerSuggestedForStream = false
     // Whatever this dialog was about belongs to the attempt that just ended, not the one
@@ -2475,7 +2558,7 @@ internal fun MainActivity.maybeShowResumePrompt() {
     }
     resumePromptShown = true
     if (channel.mediaType == MediaType.LIVE) return
-    val key = channel.id.ifBlank { channel.url }
+    val key = streamKey(channel)
     val saved = PlaybackPositionStore.get(this, key) ?: return
     if (saved.isNearComplete || saved.positionMs < 5000) return
 
@@ -2546,7 +2629,7 @@ internal fun MainActivity.saveCurrentPlaybackPosition() {
     // a failed stream). Writing that would overwrite a real resume point with zero, which
     // getAllInProgress then filters out - the title silently left Continue Watching.
     if (pos == androidx.media3.common.C.TIME_UNSET || pos <= 0) return
-    val key = channel.id.ifBlank { channel.url }
+    val key = streamKey(channel)
     // Jellyfin episodes carry no series id of their own (toChannel drops it), so stamp
     // the parent series id here - the detail page sets currentSeriesVersionContext for
     // its plays - letting a later Continue Watching click resolve the series page.
@@ -2600,6 +2683,8 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     isPlayerVisible = false
     nowPlayingChannel = null
     binding.playerLayout.visibility = View.GONE
+    binding.liveTelemetryText.visibility = View.GONE
+    mainHandler.removeCallbacks(liveTelemetryTick)
     binding.mainContent.visibility = View.VISIBLE
     binding.playerLayout.keepScreenOn = false
     mainHandler.removeCallbacks(hideControlsRunnable)
@@ -2723,4 +2808,48 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
         }
     }
     restoreTabFocus()
+}
+
+/** Keep the live meter tied to the player chrome, never to the playback timer. */
+internal fun MainActivity.syncLiveTelemetryVisibility() {
+    binding.liveTelemetryText.visibility = if (com.lumora.player.playback.LiveTelemetryUiPolicy.shouldShow(
+            playerVisible = isPlayerVisible,
+            isLive = nowPlayingChannel?.mediaType == MediaType.LIVE,
+            controlsVisible = binding.controlsOverlay.visibility == View.VISIBLE
+        )) View.VISIBLE else View.GONE
+}
+
+/** Refreshes the live telemetry values, even while the meter is hidden. */
+internal fun MainActivity.updateLiveTelemetryOverlay() {
+    if (!isPlayerVisible || nowPlayingChannel?.mediaType != MediaType.LIVE) return
+    val snapshot = liveStreamTelemetry.snapshot(
+        SystemClock.elapsedRealtime(),
+        playerManager.getExoPlayer().totalBufferedDuration
+    )
+    val status = when {
+        snapshot.errorCode != null -> getString(
+            R.string.live_stats_error,
+            snapshot.errorCode.removePrefix("ERROR_CODE_").take(28)
+        )
+        snapshot.timedOutWithoutFrame -> getString(R.string.live_stats_timeout)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.BUFFERING ->
+            getString(R.string.live_stats_buffering)
+        snapshot.firstFrameReceived -> getString(R.string.live_stats_playing)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.ENDED ->
+            getString(R.string.live_stats_ended)
+        snapshot.phase == com.lumora.player.playback.LiveStreamTelemetry.Phase.READY ->
+            getString(R.string.live_stats_ready)
+        else -> getString(R.string.live_stats_connecting)
+    }
+    val throughput = snapshot.networkMbps?.let { mbps ->
+        if (mbps < 0.1) String.format(Locale.getDefault(), "%.0f kb/s", mbps * 1_000)
+        else String.format(Locale.getDefault(), "%.1f Mb/s", mbps)
+    } ?: getString(R.string.live_stats_no_sample)
+    binding.liveTelemetryText.text = getString(
+        R.string.live_stats_content,
+        status,
+        throughput,
+        snapshot.bufferedMs / 1_000,
+        getString(if (snapshot.firstFrameReceived) R.string.live_stats_yes else R.string.live_stats_no)
+    )
 }
