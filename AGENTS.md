@@ -30,5 +30,5 @@ Writable intended remote: `https://github.com/murilaiooo/CINEFIRETV`. The origin
 
 - Use only `I:\codex\CINEFIRETV` as the source checkout. Previous `lumorav2` and date-suffixed worktrees have been retired.
 - Use `private/` inside this checkout for local backups, signing materials, test artifacts, previous releases and portable build tools; it is Git-ignored. Never commit anything from `private/`.
-- Current source branch: `codex/vod-navigation-reliability-20261105`, matching the installed private Fire TV release. `main` is not yet equivalent and must not be silently treated as the deployed version.
+- Current integration branch: `main`, with the `codex/vod-navigation-reliability-20261105` source included. The physical TV still runs the earlier verified release APK; source integration does not imply a new TV installation or public release clearance.
 - Do not create additional CINEFIRETV project directories under `I:\codex`. Use ordinary Git branches in this checkout until another workflow is explicitly authorized.

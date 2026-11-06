@@ -31,7 +31,7 @@
 - This was a deployment and navigation **smoke test**, not a full 45–60-minute playback stress certification on the physical TV.
 - Existing P0 Android 9 emulator native ART/GC crash investigation remains open in issue #30; the physical-TV smoke test did not reproduce it.
 - Some episode metadata displays repeated season/episode suffixes. Review separately; do not conflate it with the successful backup import.
-- Deployment used the QA branch; evaluate further QA and the outstanding native-crash issue before declaring a globally stable release or merging all changes into `main`.
+- Deployment originally used the QA branch; that source was subsequently integrated into `main` at `74ca3b1` by explicit user request. The outstanding native-crash and full-QA gates remain open, and the TV was not reinstalled as part of the Git integration.
 
 ## 2026-11-06: Live telemetry visibility correction
 

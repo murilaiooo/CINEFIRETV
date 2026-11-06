@@ -1,6 +1,6 @@
 # CINEFIRETV engineering knowledge index
 
-Updated 2026-11-06: the only active Windows checkout is `I:\codex\CINEFIRETV`, tracking `codex/vod-navigation-reliability-20261105` (the source installed on the owner's TV). The `private/` directory holds Git-ignored backups, signing materials and test artifacts. Previous date-suffixed worktrees were retired; historical references to them describe past tests. The internal Android package `com.lumora` remains unchanged for compatibility. See `docs/tv-release-deployment-2026-11-06.md` for the TV deployment and telemetry fix, and `docs/CINEFIRETV_DESIGN_AUDIT.md` for current UI QA limitations.
+Updated 2026-11-06: the only active Windows checkout is `I:\codex\CINEFIRETV`, tracking the integrated `main` branch (which includes `codex/vod-navigation-reliability-20261105`, the source installed on the owner's TV). The `private/` directory holds Git-ignored backups, signing materials and test artifacts. Previous date-suffixed worktrees were retired; historical references to them describe past tests. The internal Android package `com.lumora` remains unchanged for compatibility. See `docs/tv-release-deployment-2026-11-06.md` for the TV deployment and telemetry fix, and `docs/CINEFIRETV_DESIGN_AUDIT.md` for current UI QA limitations.
 
 Compiled 2026-10-24. This is curated technical history and design decisions, not a dump of personal data. Consult the code and actual installed Fire TV state before declaring an old observation current.
 

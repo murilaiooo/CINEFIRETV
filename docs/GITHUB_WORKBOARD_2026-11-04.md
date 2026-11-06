@@ -1,6 +1,6 @@
 # CINEFIRETV GitHub Workboard and Integration Ledger
 
-**Snapshot:** 2026-11-04 (America/Phoenix). **2026-11-06 addendum:** the installed private TV release is tracked in `codex/vod-navigation-reliability-20261105` (commit `3ca2fba`). Local builds and 24 targeted player tests passed; 14 Windows QuickJS/JNI host tests still fail. GitHub `main` remains behind this QA branch, pending full regression gates. Current open issues also include #27 (live-stream audit), #29 (channel imports) and #30 (Android 9 emulator native crash); do not interpret the older nine-issue count below as current. The sole Windows source checkout is now `I:\codex\CINEFIRETV`, and private backups/signing artifacts reside in its ignored `private/` directory.
+**Snapshot:** 2026-11-04 (America/Phoenix). **2026-11-06 addendum:** the installed private TV release is tracked in `codex/vod-navigation-reliability-20261105` (commit `3ca2fba`). Local builds and 24 targeted player tests passed; 14 Windows QuickJS/JNI host tests still fail. GitHub `main` has now integrated this QA branch by explicit user request (merge `74ca3b1`), while the regression and public-release gates remain open. Current open issues also include #27 (live-stream audit), #29 (channel imports) and #30 (Android 9 emulator native crash); do not interpret the older nine-issue count below as current. The sole Windows source checkout is now `I:\codex\CINEFIRETV`, and private backups/signing artifacts reside in its ignored `private/` directory.
 
 **Repository:** `murilaiooo/CINEFIRETV`
 
