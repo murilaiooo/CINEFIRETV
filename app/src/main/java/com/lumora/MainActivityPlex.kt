@@ -8,6 +8,7 @@ import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.WatchedStore
 import com.lumora.data.MediaServerStore
 import com.lumora.model.Channel
+import com.lumora.model.matchesPlaybackRequest
 import com.lumora.model.MediaChapter
 import com.lumora.model.MediaServerConfig
 import com.lumora.model.Provider
@@ -236,13 +237,8 @@ internal fun MainActivity.importPlexUserState(
             // film in a large library would push out the resume points Continue Watching is
             // built from, to show a badge nothing displays.
             item.played && includePlayed -> {
-                PlaybackPositionStore.save(
-                    this,
-                    qualifiedMediaItemId(cfg.id, item.id),
-                    runtime,
-                    runtime,
-                    PlexProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
-                )
+                val savedChannel = PlexProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                PlaybackPositionStore.save(this, streamKey(savedChannel), runtime, runtime, savedChannel)
                 // Also record it against the shared title key, so an episode watched in a
                 // Plex client reads as watched on the IPTV and Jellyfin copies of the same
                 // show. Keyed from the item's own fields rather than through the catalogue -
@@ -252,7 +248,8 @@ internal fun MainActivity.importPlexUserState(
                 sharedWatchedKeysFor(item).forEach { WatchedStore.setWatched(this, it, true) }
             }
             item.resumePositionMs > 0 -> {
-                val key = qualifiedMediaItemId(cfg.id, item.id)
+                val savedChannel = PlexProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                val key = streamKey(savedChannel)
                 val local = PlaybackPositionStore.get(this, key)
                 if (local == null || item.resumePositionMs > local.positionMs) {
                     PlaybackPositionStore.save(
@@ -260,7 +257,7 @@ internal fun MainActivity.importPlexUserState(
                         key,
                         item.resumePositionMs,
                         runtime,
-                        PlexProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                        savedChannel
                     )
                 }
             }
@@ -352,7 +349,7 @@ internal fun MainActivity.switchPlexAudioStream(streamId: Long) {
         }
         // Playback moved on while the server was negotiating - this answer is for a title
         // that is no longer on screen.
-        if (nowPlayingChannel?.id != channel.id) return@launch
+        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
         if (resolved == null) {
             binding.bufferingSpinner.visibility = View.GONE
             com.lumora.ui.LumoraToast.makeText(this@switchPlexAudioStream, getString(R.string.plug_couldnt_switch_audio), Toast.LENGTH_SHORT).show()
@@ -494,7 +491,7 @@ internal fun MainActivity.retryPlexPlayback(forceTranscode: Boolean = false) {
                 )
             }.getOrNull()
         }
-        if (nowPlayingChannel?.id != channel.id) return@launch
+        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
         val url = resolved?.url ?: plexFallbackUrl(channel)
         if (url == null) {
             binding.bufferingSpinner.visibility = View.GONE

@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.cleanVodTitle
 import kotlinx.coroutines.delay
@@ -50,9 +51,9 @@ internal fun MainActivity.setupHomeSpotlight() {
 internal fun MainActivity.primeHomeSpotlight() {
     val shelves = homeShelfAdapter.currentList
     val currentShelf = shelves.firstOrNull { shelf ->
-        shelf.title == spotlightShelf?.title && shelf.items.any { it.id == spotlightItemId }
-    } ?: shelves.firstOrNull { shelf -> shelf.items.any { it.id == spotlightItemId } }
-    val current = currentShelf?.items?.firstOrNull { it.id == spotlightItemId }
+        shelf.title == spotlightShelf?.title && shelf.items.any { it.playbackSourceIdentity() == spotlightItemId }
+    } ?: shelves.firstOrNull { shelf -> shelf.items.any { it.playbackSourceIdentity() == spotlightItemId } }
+    val current = currentShelf?.items?.firstOrNull { it.playbackSourceIdentity() == spotlightItemId }
     if (current != null) {
         // Catalog/progress refreshes can fill metadata for the same title after launch.
         showHomeSpotlight(current, currentShelf, immediate = true)
@@ -84,7 +85,7 @@ private fun MainActivity.showEmptySpotlight() {
 internal fun MainActivity.showHomeSpotlight(channel: Channel, shelf: ContentShelf?, immediate: Boolean = false) {
     // A -> B -> A during the settle delay must cancel B, even while A is still shown.
     if (spotlightJob?.isActive != true && channel == spotlightItem && shelf?.title == spotlightShelf?.title) return
-    spotlightItemId = channel.id
+    spotlightItemId = channel.playbackSourceIdentity()
     spotlightJob?.cancel()
     spotlightJob = scope.launch {
         if (!immediate) delay(SPOTLIGHT_SETTLE_MS)
@@ -100,7 +101,7 @@ internal fun MainActivity.showHomeSpotlight(channel: Channel, shelf: ContentShel
         // Try poster/logo if an earlier source URL fails instead of showing an empty hero.
         for (url in HomeSpotlightUiPolicy.artworkCandidates(channel.backdropUrl, channel.posterUrl, channel.logoUrl)) {
             val bitmap = PosterLoader.getCached(url) ?: PosterLoader.fetch(url)
-            if (spotlightItemId != channel.id) return@launch
+            if (spotlightItemId != channel.playbackSourceIdentity()) return@launch
             if (bitmap == null) continue
 
             val contained = HomeSpotlightUiPolicy.shouldContainArtwork(channel.mediaType, url, channel.backdropUrl)
@@ -306,8 +307,8 @@ private fun MainActivity.primeVodSpotlight() {
 }
 
 private fun MainActivity.showVodSpotlight(channel: Channel) {
-    if (channel.id.isNotBlank() && channel.id == vodSpotlightId) return
-    vodSpotlightId = channel.id
+    if (channel.playbackSourceIdentity() == vodSpotlightId) return
+    vodSpotlightId = channel.playbackSourceIdentity()
     vodSpotlightJob?.cancel()
     vodSpotlightJob = scope.launch {
         delay(SPOTLIGHT_SETTLE_MS)
@@ -334,7 +335,7 @@ private fun MainActivity.showVodSpotlight(channel: Channel) {
             return@launch
         }
         val bitmap = PosterLoader.getCached(url) ?: PosterLoader.fetch(url)
-        if (vodSpotlightId != channel.id) return@launch
+        if (vodSpotlightId != channel.playbackSourceIdentity()) return@launch
         if (bitmap == null) {
             art.setImageDrawable(null)
             return@launch

@@ -23,6 +23,8 @@ import com.lumora.download.VodDownloader
 import com.lumora.cache.FavoritesStore
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.model.Channel
+import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.model.MediaType
 import com.lumora.anime.AnimeCatalogClient
 import com.lumora.parser.XtreamClient
@@ -825,7 +827,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
     detailFromPerson = false
     // What Back should land on when this screen closes. Set before anything else so a
     // detail re-opened on a sibling version (the chips further down) updates it too.
-    detailReturnItemId = item.id
+    detailReturnItemId = item.playbackSourceIdentity()
     binding.mainContent.visibility = View.GONE
     binding.contentDetailLayout.visibility = View.VISIBLE
     applyStatus()
@@ -1020,13 +1022,13 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
     // Before this, every duplicate but the representative was dropped at grouping time -
     // if the copy that won the card had a thin or broken episode list, the other
     // provider's was unreachable.
-    val seriesGroup = if (isSeries) versionGroup ?: versionGroupContaining(seriesVersions, item.id) else null
+    val seriesGroup = if (isSeries) versionGroup ?: versionGroupContaining(seriesVersions, item) else null
     if (seriesGroup != null && seriesGroup.size > 1) {
         versionsScroll.visibility = View.VISIBLE
-        val openedIsInGroup = seriesGroup.any { it.id == item.id }
+        val openedIsInGroup = seriesGroup.any { it.sameCatalogIdentity(item) }
         seriesGroup.forEachIndexed { index, version ->
             val chip = inflateVersionChip(versionsRow, versionChipLabel(version, index))
-            chip.isSelected = if (openedIsInGroup) version.id == item.id else index == 0
+            chip.isSelected = if (openedIsInGroup) version.sameCatalogIdentity(item) else index == 0
             chip.nextFocusUpId = playButton.id
             wireVerticalFocus(
                 chip,
@@ -1034,7 +1036,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 onDown = { selectedSeasonChip?.takeIf { it.isShown }?.requestFocus() ?: false }
             )
             chip.setOnClickListener {
-                if (version.id != item.id) showContentDetail(version, seriesGroup)
+                if (!version.sameCatalogIdentity(item)) showContentDetail(version, seriesGroup)
             }
             versionsRow.addView(chip)
         }
@@ -1430,7 +1432,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         // (across every season, not just the one currently shown): the in-progress
         // episode with the newest saved position.
         val inProgress = ordered.mapNotNull { ep ->
-            val key = ep.id.ifBlank { ep.url }
+            val key = streamKey(ep)
             if (key.isBlank()) return@mapNotNull null
             PlaybackPositionStore.get(this, key)
                 ?.takeIf { !it.isNearComplete && it.positionMs > 0 }
@@ -1448,7 +1450,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         val selection = findSeriesTargetEpisode(seasons) ?: return
         val target = selection.target
         val ordered = selection.ordered
-        val seasonPair = seasons.firstOrNull { (_, eps) -> eps.any { it.id == target.id } }
+        val seasonPair = seasons.firstOrNull { (_, eps) -> eps.any { it.sameCatalogIdentity(target) } }
         val seasonNum = seasonPair?.first?.let { Regex("""\d+""").find(it)?.value }
         // "Play"/"Resume" alone didn't say *which* episode - with several seasons in
         // play this was a guessing game before committing to it.
@@ -1597,7 +1599,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     // playback (hidePlayer re-opens the detail), so the chip follows the
                     // episode the user just finished too.
                     val targetEp = findSeriesTargetEpisode(seasons)?.target
-                    val targetSeasonIndex = seasons.indexOfFirst { (_, eps) -> eps.any { it.id == targetEp?.id } }.coerceAtLeast(0)
+                    val targetSeasonIndex = seasons.indexOfFirst { (_, eps) -> targetEp?.let { target -> eps.any { it.sameCatalogIdentity(target) } } == true }.coerceAtLeast(0)
                     showSeason(seasons, targetSeasonIndex)
                     wirePlayButton(seasons)
                 }
@@ -1629,14 +1631,14 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 if (nowShowingDetailId != requestedItemId) return@launch
                 applyDetails(details)
                 enrichDetailsFromTmdb(details, isSeries = false, requestedItemId = requestedItemId)
-                val versions = versionGroupContaining(filmVersions, item.id) ?: listOf(item)
+                val versions = versionGroupContaining(filmVersions, item) ?: listOf(item)
                 // The group is ordered best-copy-first, and that is what Play uses for a card
                 // opened from a shelf (where the opened item *is* the first). Opened from
                 // Continue Watching or a search hit, though, the item is some other copy in
                 // the group - and the resume position, the "Resume" label and the highlighted
                 // chip all belong to that copy, so playing the group's best one instead would
                 // start a different file from zero while the screen said Resume.
-                val opened = versions.firstOrNull { it.id == item.id } ?: versions.first()
+                val opened = versions.firstOrNull { it.sameCatalogIdentity(item) } ?: versions.first()
                 statusText.visibility = View.GONE
 
                 // The obvious action for a film is "play it" - a button, not a list
@@ -1644,7 +1646,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 // No episode tag to add here (that's series-only), but a part-watched
                 // film should still read "Resume" rather than "Play", same as one does
                 // in the Continue Watching shelf it was probably reached from.
-                val filmKey = item.id.ifBlank { item.url }
+                val filmKey = streamKey(item)
                 val filmProgress = filmKey.takeIf { it.isNotBlank() }
                     ?.let { PlaybackPositionStore.get(this@showContentDetail, it) }
                     ?.takeIf { !it.isNearComplete && it.positionMs > 0 }
@@ -1700,10 +1702,10 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     // Which chip reads as current: the copy the detail was opened from, or
                     // the first when the opened copy is not in the group at all (a stale
                     // Continue Watching entry, say) - resolved once rather than per chip.
-                    val openedIsInGroup = versions.any { it.id == item.id }
+                    val openedIsInGroup = versions.any { it.sameCatalogIdentity(item) }
                     versions.forEachIndexed { index, version ->
                         val chip = inflateVersionChip(versionsRow, versionChipLabel(version, index))
-                        chip.isSelected = if (openedIsInGroup) version.id == item.id else index == 0
+                        chip.isSelected = if (openedIsInGroup) version.sameCatalogIdentity(item) else index == 0
                         chip.nextFocusUpId = playButton.id
                         wireVerticalFocus(
                             chip,
@@ -1809,18 +1811,18 @@ internal fun MainActivity.hideContentDetail(restoreMain: Boolean = true) {
     val returnId = detailReturnItemId
     detailReturnItemId = null
     if (returnId != null && restoreBrowseFocus(returnId)) return
-    val target = returnId?.let { id -> binding.mainContent.findItemViewByChannelId(id) }
+    val target = returnId?.let { id -> binding.mainContent.findItemViewByCatalogIdentity(id) }
     if (target != null) target.post { target.requestFocus() } else restoreTabFocus()
 }
 
 /** Depth-first search for the poster tagged with [channelId] - see PosterGridAdapter.bind.
  *  Only laid-out views are reachable this way, which is exactly the intent: a recycled item
  *  has no view to focus and the caller falls back. */
-internal fun View.findItemViewByChannelId(channelId: String): View? {
+internal fun View.findItemViewByCatalogIdentity(channelId: Any): View? {
     if (tag == channelId && isFocusable) return this
     if (this !is ViewGroup) return null
     for (index in 0 until childCount) {
-        getChildAt(index).findItemViewByChannelId(channelId)?.let { return it }
+        getChildAt(index).findItemViewByCatalogIdentity(channelId)?.let { return it }
     }
     return null
 }

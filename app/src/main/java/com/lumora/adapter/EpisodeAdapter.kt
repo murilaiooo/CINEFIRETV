@@ -16,6 +16,7 @@ import com.lumora.R
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.model.Channel
 import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.playbackProgressKey
 import com.lumora.util.PosterLoader
 import com.lumora.util.daysUntilAirDate
 import com.lumora.util.isUnreleasedEpisode
@@ -61,7 +62,7 @@ class EpisodeAdapter(
 
     private fun watched(context: android.content.Context, episode: Channel): Boolean =
         isWatched?.invoke(episode)
-            ?: (episode.id.ifBlank { episode.url }.takeIf { it.isNotBlank() }
+            ?: (episode.playbackProgressKey().takeIf { it.isNotBlank() }
                 ?.let { PlaybackPositionStore.get(context, it)?.isNearComplete } == true)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -127,7 +128,7 @@ class EpisodeAdapter(
             // notifyItemChanged below repaints this row with the new state immediately.
             checkButton.setOnClickListener {
                 val episode = current ?: return@setOnClickListener
-                val key = episode.id.ifBlank { episode.url }
+                val key = episode.playbackProgressKey()
                 if (key.isBlank()) return@setOnClickListener
                 val wasWatched = watched(itemView.context, episode)
                 val apply = applyWatched
@@ -247,7 +248,7 @@ class EpisodeAdapter(
                 plotText.visibility = View.GONE
             }
 
-            val key = episode.id.ifBlank { episode.url }
+            val key = episode.playbackProgressKey()
             val saved = if (key.isNotBlank()) PlaybackPositionStore.get(itemView.context, key) else null
             val isWatched = watched(itemView.context, episode)
             when {

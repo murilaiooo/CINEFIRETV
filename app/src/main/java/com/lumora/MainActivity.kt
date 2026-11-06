@@ -617,7 +617,7 @@ class MainActivity : AppCompatActivity() {
     internal var vodQualitySwitchCount = 0
     /** Versions the watchdog has already switched away from, so it walks a title's copies
      *  once instead of bouncing between two equally bad ones. */
-    internal val vodQualityTriedIds = mutableSetOf<String>()
+    internal val vodQualityTriedIds = mutableSetOf<Any>()
     /** Which title the two above belong to: they survive a version swap (same title, new
      *  stream) and reset when playback moves to a different title. */
     internal var vodQualityGroupKey: String? = null
@@ -771,7 +771,7 @@ class MainActivity : AppCompatActivity() {
     internal var isContentDetailVisible = false
     /** Channel id of the item whose detail screen is open, so closing it can return focus to
      *  the poster it was opened from rather than to the tab bar. */
-    internal var detailReturnItemId: String? = null
+    internal var detailReturnItemId: Any? = null
     internal var nowShowingDetailId: String? = null
     /** The cast member page (biography + filmography). Sits above the title detail and is
      *  opaque, so both can be "visible" with the person page owning focus. */
@@ -936,12 +936,13 @@ class MainActivity : AppCompatActivity() {
      * Kept so the player's Versions picker can list the sites that were found and re-open one
      * on request - see [findSourceChoices] and [playFoundSource]. Without it the sites are gone
      * the moment the search dialog closes: the resolver's queue lived only inside `start()`.
-     * [lastFindSourcesFor] is matched against the playing channel's id before any of this is
-     * trusted, since playback can move on to something else entirely by the time the picker is
-     * opened.
+     * [lastFindSourcesFor] stores the full provider-scoped playback identity so a reused
+     * numeric id cannot attach another title's sources to the current player.
      */
     internal var lastFindSources: List<FoundSource> = emptyList()
-    internal var lastFindSourcesFor: String? = null
+    internal var lastFindSourcesFor: Any? = null
+    /** A new source search supersedes all callbacks and retry watchdogs from older searches. */
+    internal var findSearchEpoch: Long = 0L
     /** The item/season/episode the search was run for: what a manual source pick re-resolves
      *  from, so it starts the same episode the search found sources for. */
     internal var lastFindItem: Channel? = null
@@ -1020,18 +1021,18 @@ class MainActivity : AppCompatActivity() {
      *  single map operation (get/contains/putAll/clear), never an iteration, so the
      *  wrapper's per-call lock is all the guarding needed. A ConcurrentHashMap can't
      *  stand in: the null value is what memoizes "resolved, no next episode". */
-    internal val upNextTiles: MutableMap<String, Channel?> =
-        java.util.Collections.synchronizedMap(LinkedHashMap<String, Channel?>())
+    internal val upNextTiles: MutableMap<UpNextSeriesScope, Channel?> =
+        java.util.Collections.synchronizedMap(LinkedHashMap<UpNextSeriesScope, Channel?>())
     /** seriesId currently being fetched, so Home rebuilds don't stack duplicate fetches. */
-    internal val upNextFetching: MutableSet<String> =
-        java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    internal val upNextFetching: MutableSet<UpNextSeriesScope> =
+        java.util.Collections.synchronizedSet(mutableSetOf<UpNextSeriesScope>())
     /** Bumped on every clearUpNextMemo; in-flight fetches snapshot it and discard their
      *  results if it moved - a fetch launched before a watched-state change must not write
      *  pre-change tiles after the memo was reset. */
     @Volatile internal var upNextEpoch = 0
     /** next-episode id -> full cross-season episode chain, so clicking an up-next tile
      *  plays with auto-advance instead of as a lone episode. */
-    internal val upNextQueues = java.util.concurrent.ConcurrentHashMap<String, List<Channel>>()
+    internal val upNextQueues = java.util.concurrent.ConcurrentHashMap<UpNextEpisodeScope, List<Channel>>()
 
     /** The memo is only valid while watched state is unchanged - any toggle or playback end
      *  shifts which episode is "next", so drop everything and re-resolve lazily on the next
@@ -1290,6 +1291,7 @@ class MainActivity : AppCompatActivity() {
      *  that shelf - a title can sit on several shelves (Newest + its genre + All), and a
      *  search by id alone could pick the wrong copy. */
     internal var browseReturnFocus: java.lang.ref.WeakReference<View>? = null
+    internal var browseReturnFocusIdentity: Any? = null
     /** Which shelf a See All grid was opened from, and the shelf list's scroll state then, so
      *  BACK out of the grid lands on that shelf's See All rather than the top of the tab. */
     internal var seeAllReturnTitle: String? = null
@@ -1324,7 +1326,7 @@ class MainActivity : AppCompatActivity() {
         showPinButton = false
     ).apply { topRowFocusUpTargetId = R.id.tabHome }
     /** Home spotlight state: the title on show and its in-flight artwork load. */
-    internal var spotlightItemId: String? = null
+    internal var spotlightItemId: Any? = null
     internal var spotlightJob: kotlinx.coroutines.Job? = null
     /** The title the Home hero's actions act on, and the shelf it came from. */
     internal var spotlightItem: Channel? = null
@@ -1332,7 +1334,7 @@ class MainActivity : AppCompatActivity() {
     /** Home hero takes first focus once per launch (spec 7.1), never again behind the user. */
     internal var heroInitialFocusDone = false
     /** Movies/Series spotlight state, the same pair for the band over those lists. */
-    internal var vodSpotlightId: String? = null
+    internal var vodSpotlightId: Any? = null
     internal var vodSpotlightVisibleTab: Int? = null
     internal var vodSpotlightJob: kotlinx.coroutines.Job? = null
     // Single-category selection swaps to these - a vertical, scrollable grid instead of

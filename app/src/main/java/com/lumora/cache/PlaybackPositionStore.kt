@@ -218,6 +218,7 @@ object PlaybackPositionStore {
             debounceHandler.removeCallbacks(pending)
             pendingSaveRunnable = null
         }
+        var migratedLegacyKeys = false
         val loaded: MutableMap<String, PlaybackPosition> = try {
             val file = File(context.filesDir, FILE_NAME)
             if (!file.exists()) {
@@ -291,6 +292,9 @@ object PlaybackPositionStore {
                         channel = channel
                     )
                 }
+                migratedLegacyKeys = rekeyLegacyPlaybackPositions(
+                    map, channelOf = { it.channel }, updatedAtOf = { it.updatedAt }
+                )
                 map
             }
         } catch (e: Exception) {
@@ -298,6 +302,7 @@ object PlaybackPositionStore {
             mutableMapOf()
         }
         cache = loaded
+        if (migratedLegacyKeys) writeExecutor.execute { persist(context, loaded) }
         return loaded
     }
 

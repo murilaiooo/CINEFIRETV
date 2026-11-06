@@ -38,3 +38,43 @@ fun Channel.catalogIdentityKey(): CatalogIdentityKey? {
 /** DiffUtil identity must not confuse provider collisions or blank stream URLs. */
 fun Channel.sameCatalogIdentity(other: Channel): Boolean =
     catalogIdentityKey()?.let { it == other.catalogIdentityKey() } == true
+
+/** The identity of an actual requested source, including the provider that owns its id. */
+fun Channel.playbackSourceIdentity(): Any = catalogIdentityKey() ?: this
+
+/** Reject callbacks that finished after another title with a reused id started playing. */
+fun Channel?.matchesPlaybackRequest(expected: Channel): Boolean =
+    this != null && playbackSourceIdentity() == expected.playbackSourceIdentity()
+
+/** A delayed source-search event may act only while its picker or its own playback is current. */
+fun streamFindSessionActive(
+    currentEpoch: Long,
+    searchEpoch: Long,
+    nowPlaying: Channel?,
+    ownedPlayback: Channel?,
+    pickerVisible: Boolean
+): Boolean = currentEpoch == searchEpoch && if (ownedPlayback == null) {
+    pickerVisible
+} else {
+    nowPlaying.matchesPlaybackRequest(ownedPlayback)
+}
+
+/** Other copies of the same grouped title, without excluding a different provider's id twin. */
+fun vodAlternativeCandidates(
+    versions: List<Channel>,
+    current: Channel,
+    tried: Set<Any> = emptySet()
+): List<Channel> {
+    val currentKey = current.playbackSourceIdentity()
+    return versions.filter { candidate ->
+        val key = candidate.playbackSourceIdentity()
+        key != currentKey && key !in tried
+    }
+}
+
+/** Dead-source cooldowns must not poison unrelated content with the same Xtream id. */
+fun Channel.deadStreamScopedKey(): String = "dead-v2:${playbackSourceIdentity()}"
+
+/** Per-copy watch progress, stable across signed URL refreshes when an id exists. */
+fun Channel.playbackProgressKey(): String =
+    catalogIdentityKey()?.let { "progress-v2:$it" }.orEmpty()

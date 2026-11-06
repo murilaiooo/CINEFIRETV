@@ -12,6 +12,7 @@ import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.WatchedStore
 import com.lumora.data.MediaServerStore
 import com.lumora.model.Channel
+import com.lumora.model.matchesPlaybackRequest
 import com.lumora.model.MediaServerConfig
 import com.lumora.model.Provider
 import com.lumora.model.ProviderType
@@ -201,13 +202,8 @@ internal fun MainActivity.importJellyfinUserState(
             // mark for every film in a large library would push out the resume points that
             // Continue Watching is built from, to show a badge nothing displays.
             item.played && includePlayed -> {
-                PlaybackPositionStore.save(
-                    this,
-                    qualifiedMediaItemId(cfg.id, item.id),
-                    runtime,
-                    runtime,
-                    JellyfinProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
-                )
+                val savedChannel = JellyfinProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                PlaybackPositionStore.save(this, streamKey(savedChannel), runtime, runtime, savedChannel)
                 // Also record it against the shared title key, so an episode watched in a
                 // Jellyfin client reads as watched on the IPTV and Plex copies of the same
                 // show. Keyed from the item's own fields rather than through the catalogue -
@@ -217,7 +213,8 @@ internal fun MainActivity.importJellyfinUserState(
                 sharedWatchedKeysFor(item).forEach { WatchedStore.setWatched(this, it, true) }
             }
             item.resumePositionMs > 0 -> {
-                val key = qualifiedMediaItemId(cfg.id, item.id)
+                val savedChannel = JellyfinProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                val key = streamKey(savedChannel)
                 val local = PlaybackPositionStore.get(this, key)
                 if (local == null || item.resumePositionMs > local.positionMs) {
                     PlaybackPositionStore.save(
@@ -225,7 +222,7 @@ internal fun MainActivity.importJellyfinUserState(
                         key,
                         item.resumePositionMs,
                         runtime,
-                        JellyfinProvider.toChannel(item, stub, prefixSeriesName = true, sourceId = cfg.id)
+                        savedChannel
                     )
                 }
             }
@@ -344,7 +341,7 @@ internal fun MainActivity.switchJellyfinAudioStream(streamIndex: Int) {
         }
         // Playback moved on while the server was negotiating - this answer is for a title
         // that is no longer on screen.
-        if (nowPlayingChannel?.id != channel.id) return@launch
+        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@launch
         if (resolved == null) {
             binding.bufferingSpinner.visibility = View.GONE
             com.lumora.ui.LumoraToast.makeText(this@switchJellyfinAudioStream, getString(R.string.plug_couldnt_switch_audio), Toast.LENGTH_SHORT).show()

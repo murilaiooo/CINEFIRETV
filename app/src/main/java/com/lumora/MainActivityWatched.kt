@@ -6,6 +6,7 @@ import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.WatchedStore
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.sameCatalogIdentity
 import com.lumora.util.cleanVodTitle
 import com.lumora.util.normalizeTitleForGrouping
 import com.lumora.util.rawMediaItemId
@@ -204,7 +205,7 @@ private fun MainActivity.seriesTitleForEpisode(item: Channel): String? {
  * file that played, and it is what a provider with no resolvable title key still relies on.
  */
 internal fun MainActivity.isItemWatched(item: Channel): Boolean {
-    val key = item.id.ifBlank { item.url }
+    val key = streamKey(item)
     if (key.isNotBlank() && PlaybackPositionStore.get(this, key)?.isNearComplete == true) return true
     return watchedKeysFor(item).any { WatchedStore.isWatched(this, it) }
 }
@@ -225,7 +226,7 @@ internal fun MainActivity.setItemWatched(
     watched: Boolean,
     alsoPushToServers: Boolean = true
 ) {
-    val copyKey = item.id.ifBlank { item.url }
+    val copyKey = streamKey(item)
     if (copyKey.isNotBlank()) {
         val existing = PlaybackPositionStore.get(this, copyKey)
         when {
@@ -307,7 +308,7 @@ private fun MainActivity.pushWatchedToMediaServers(item: Channel, watched: Boole
             if (item.mediaType == MediaType.MOVIE) {
                 // A film's server copy is already in the catalogue - no lookup needed.
                 if (candidate.mediaType != MediaType.MOVIE) continue
-                if (candidate.id == item.id) continue
+                if (candidate.sameCatalogIdentity(item)) continue
                 if (watchedKeyFor(candidate) != shared) continue
                 markOnServer(candidate.isJellyfin, sourceId, rawId, watched, candidate.name)
                 continue

@@ -436,7 +436,7 @@ internal fun MainActivity.vodDerivedFingerprint(
     hideAdult: Boolean,
     hideNonEnglish: Boolean,
     groupChannels: Boolean
-): String = DerivedCache.catalogFingerprint(list, "vod:$hideAdult:$hideNonEnglish:$groupChannels")
+): String = DerivedCache.catalogFingerprint(list, "vod:provider-scoped-versions-v2:$hideAdult:$hideNonEnglish:$groupChannels")
 
 /** One cold-start budget line per pass (adb logcat -s LumoraPerf). Cheap enough to
  *  leave in a release build - a handful of calls per load - and the only way to tell

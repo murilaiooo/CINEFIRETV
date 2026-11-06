@@ -15,6 +15,7 @@ import com.lumora.R
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.fitArtwork
 import com.lumora.util.showArtwork
@@ -209,7 +210,7 @@ class PosterGridAdapter(
             current = channel
             // Tagged with the channel id so closing the detail screen can find this exact
             // poster again and put focus back on it (MainActivity.hideContentDetail).
-            itemView.tag = channel.id
+            itemView.tag = channel.playbackSourceIdentity()
             // Keep the complete provider title available when the visual caption is
             // cleaned or ellipsised. Set it on every bind because cards are recycled.
             itemView.contentDescription = channel.name

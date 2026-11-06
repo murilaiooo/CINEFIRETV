@@ -19,4 +19,16 @@ class VodTitleCleaningTest {
     @Test fun `a numbered film part remains distinguishable from the original`() {
         assertEquals("Movie 3 - Finale", cleanVodTitle("Movie 3 - Finale"))
     }
+
+    @Test fun `a colon inside a genuine series title must not erase its first word`() {
+        assertEquals("Avatar: Seven Havens", cleanVodTitle("Avatar: Seven Havens"))
+        assertEquals("Balaraw: Blood Island", cleanVodTitle("Balaraw: Blood Island"))
+        assertEquals("IT: Chapter Two", cleanVodTitle("IT: Chapter Two"))
+    }
+
+    @Test fun `known source and region prefixes are still removed`() {
+        assertEquals("Avatar: Seven Havens", cleanVodTitle("PRIME: Avatar: Seven Havens"))
+        assertEquals("Balaraw: Blood Island", cleanVodTitle("UK| Balaraw: Blood Island"))
+        assertEquals("Movie", cleanVodTitle("BR: Movie"))
+    }
 }

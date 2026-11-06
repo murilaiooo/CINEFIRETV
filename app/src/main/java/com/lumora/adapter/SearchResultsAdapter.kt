@@ -15,6 +15,7 @@ import com.lumora.R
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
@@ -207,7 +208,7 @@ class SearchResultsAdapter(
             // focus after a detail screen opened from search - same tag PosterGridAdapter and
             // ShelfAdapter carry; without it the restore never matches and focus fell to the
             // tab instead of the tile the user picked.
-            itemView.tag = channel.id
+            itemView.tag = channel.playbackSourceIdentity()
             // VOD titles carry source/quality decoration that reads as noise on a poster;
             // live names keep their country tag.
             titleText.text = if (channel.mediaType == MediaType.MOVIE || channel.mediaType == MediaType.SERIES) {
@@ -263,7 +264,7 @@ class SearchResultsAdapter(
             cancelPendingLoad()
             current = result
             // Same focus-restore tag as MediaHolder - the EPG tile stands for its channel.
-            itemView.tag = result.channel.id
+            itemView.tag = result.channel.playbackSourceIdentity()
             titleText.text = result.programTitle
             metaText.text = result.metaLine
             val url = result.channel.posterUrl ?: result.channel.logoUrl

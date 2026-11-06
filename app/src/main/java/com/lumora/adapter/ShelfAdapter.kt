@@ -16,6 +16,7 @@ import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.playbackSourceIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -403,7 +404,7 @@ private class ShelfPosterAdapter(
             current = channel
             // See PosterGridAdapter.bind - the id is what returns focus here after the
             // detail screen closes.
-            itemView.tag = channel.id
+            itemView.tag = channel.playbackSourceIdentity()
             // VOD titles carry source/quality decoration ("4K-AMZ - ", "(US)") that reads
             // as noise on a poster - strip it for display; live names keep their country tag.
             titleText.text = if (channel.mediaType == MediaType.MOVIE || channel.mediaType == MediaType.SERIES) {
