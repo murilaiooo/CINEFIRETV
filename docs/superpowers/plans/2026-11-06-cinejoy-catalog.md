@@ -14,7 +14,7 @@ Preserve com.lumora identifiers, credentials, favorites/history/hidden preferenc
 ## Tasks and evidence ledger
 
 1. [x] Research actual Cinejoy in EGO Lite, record measurements, network sources, screenshots, confirmed findings vs hypotheses. Audit canonical Git/source and native architecture.
-2. [ ] Catalog foundation: `catalog/CatalogModels.kt`, `CatalogQueries.kt`, `CatalogRepository.kt`, `CatalogDiskCache.kt`; JUnit and MockWebServer tests for source-independent typed identity, region/provider filtering, pagination/dedup, null artwork, offline/stale data, failed requests, key rotation and bounded cache. Run targeted tests RED then GREEN before integration.
+2. [x] Catalog foundation: `catalog/CatalogModels.kt`, `CatalogQueries.kt`, `CatalogRepository.kt`, `CatalogDiskCache.kt`; JUnit and MockWebServer tests for source-independent typed identity, region/provider filtering, pagination/dedup, null artwork, offline/stale data, failed requests, key rotation and bounded cache. Run targeted tests RED then GREEN before integration.
 3. [ ] Native feed: `catalog/ui/CatalogBrowserView.kt` and feed adapters. Cinematic hero, actual catalog artwork, indicators and actions; Continue Watching when present; API-driven provider logos; curated/ranking/genre shelves. Native filter/search/page navigation and stable focus restoration. No My List destination.
 4. [ ] Integrate Home/Movies/TV tab entry points, no-provider startup and existing detail/stream handling; preserve old Live TV and phone paths. Include source-less detail message and browsable series episodes. Preserve settings, plugins, source libraries and all data.
 5. [ ] Build locally, install isolated debug APK on verified emulator, capture before/after, navigate prolonged remote sequences, exercise provider switching, filters, paging, search, detail-return, rapid tabs, errors and Live regression. Fix observed defects. Run relevant full local suites and fresh review. Record actual limitations.
@@ -30,3 +30,5 @@ Preserve com.lumora identifiers, credentials, favorites/history/hidden preferenc
 - Home personalization is omitted without actual history; editorial awards must be source-attributed, not inferred from scores.
 
 Ruling: retain the canonical renamed Git remote rather than recreating the retired lumorav2 repository, as instructed by current AGENTS.md and verified origin. No physical device update is authorized by this task.
+
+Foundation verification: local Gradle targeted catalog tests RED (missing query types), then GREEN: 11 tests, no failures. Persistent cache, provider region, source-less typed titles, failed-request semantics, duplicate/adult filtering and page bounds verified. User clarification: Live TV remains in the top navigation; My List is excluded.
