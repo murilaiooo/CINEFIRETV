@@ -17,7 +17,7 @@
 
 The full-width Live/Movies/Series shelf requirements in #15–#18 override the old sidebar/EPG design. The current visible product identity is **CINEFIRETV**, while the `com.lumora` application ID, signing continuity and data formats stay intact. Do not switch the app to Compose merely to emulate another project.
 
-**2026-11-06 branch cleanup:** Deleted only five remote branches whose PRs were already merged (#9, #23, #24, #25 and #26). Their merged PR history and mainline code remain accessible. Kept the active QA/deployed-source branch and open PR #28, as well as older branches still referenced by audits or associated with unfinished work. No GitHub Actions were run.
+**2026-11-06 branch cleanup:** Deleted only five remote branches whose PRs were already merged (#9, #23, #24, #25 and #26). Their merged PR history and mainline code remain accessible. Kept the QA/deployed-source branch and older audit references. After source merge `74ca3b1` and main documentation update `6c81050`, GitHub automatically marked PR #28 MERGED on 2026-11-06. No GitHub Actions were run. Current P0 release and QA issues remain open.
 
 ## GitHub reconciliation
 
