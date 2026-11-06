@@ -17,7 +17,7 @@ LOADER = importlib.util.spec_from_file_location("cinefire_emulator", HERE / "lum
 lab = importlib.util.module_from_spec(LOADER)
 sys.modules[LOADER.name] = lab
 LOADER.loader.exec_module(lab)
-PRIVATE = HERE.parents[1] / "cinefiretv-audit-private" / "2026-11-05-vod-stress"
+PRIVATE = HERE.parent / "private" / "audit" / "2026-11-05-vod-stress"
 PKG = "com.lumora.debug"
 
 def norm(value: str) -> str:

@@ -9,7 +9,7 @@ Device: `emulator-5554`, Android 9/API 28, ranchu, 1920x1080.
 All execution is local. No push, GitHub Actions, cloud runner, workflow changes,
 release publication, production-data mutation or physical-TV installation.
 Raw logs, APK rollback copies and captures remain outside Git under
-`I:\codex\lumorav2-debug-backups`.
+`I:\codex\CINEFIRETV\private\debug-history`.
 
 ## Verified defects and regression evidence
 

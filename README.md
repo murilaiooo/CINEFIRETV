@@ -2,7 +2,9 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Private TV validation, 2026-11-04:** Signed CINEFIRETV 5.8-cinefire.2 (5813) was installed in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7), upgrading 5811 without uninstalling. A private backup taken before installation and another after were checksum-verified; all 12 compared user-data sections matched exactly, including 8 IPTV providers and 2 saved series. Startup and catalog browsing were observed on the physical TV. This is **not public-release clearance**: full player/4K testing, QuickJS host tests, full lint and licensing remain open.
+> **Current private TV release, 2026-11-06:** CINEFIRETV `5.8-cinefire.2` (5813) was updated in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7) with its original signing certificate. The app's backup confirmed 9 IPTV providers, 2,374 hidden live-channel keys, 20 plugin/add-on files and 15 EPG sources. The latest live player fix shows buffer/speed only while player controls are open; the owner confirmed the behavior on TV. This is **not public-release clearance**: broader navigation stress, Windows QuickJS/JNI tests and other release gates remain open.
+
+**Windows development workspace:** `I:\codex\CINEFIRETV` is the only active project checkout. The deployed source is tracked on `codex/vod-navigation-reliability-20261105`; GitHub `main` has not yet integrated every QA-branch change. Local backups and signing files reside in the Git-ignored `private/` directory; they are not in the repository.
 
 ## What it does
 

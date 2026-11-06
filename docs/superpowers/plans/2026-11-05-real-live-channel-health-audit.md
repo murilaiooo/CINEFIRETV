@@ -78,7 +78,7 @@
 ### Task 4: Private backup import and bounded real-provider pilot
 
 **Files:**
-- Private artifacts only, outside Git: `I:\codex\cinefiretv-audit-private\2026-11-05\`
+- Private artifacts only, outside Git: `I:\codex\CINEFIRETV\private\audit\2026-11-05\`
 - Modify runner only if real-source instrumentation finds a reproducible bug; TDD first.
 
 - [ ] Snapshot existing debug app data; checksum-verify the 61,738-byte November 4 backup with eight IPTV providers without printing any secrets.

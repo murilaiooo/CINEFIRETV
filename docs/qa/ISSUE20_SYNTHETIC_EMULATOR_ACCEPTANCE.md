@@ -14,7 +14,7 @@ shelf assembly, focus and memory behavior.
 Generate a private fixture using the committed helper:
 
 ```powershell
-python tools/issue20_synthetic_m3u.py 'I:\codex\cinefiretv-audit-private\2026-11-04\issue20_synthetic_10000_31_1600.m3u' --movies 10000 --series 31 --live 1600
+python tools/issue20_synthetic_m3u.py 'I:\codex\CINEFIRETV\private\audit\2026-11-04\issue20_synthetic_10000_31_1600.m3u' --movies 10000 --series 31 --live 1600
 ```
 
 The 1,611,454-byte fixture contains 10,000 movie entries, 31 series episode

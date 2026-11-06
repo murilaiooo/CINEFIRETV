@@ -1,11 +1,11 @@
 param(
     [ValidateSet('home','live','movies','series','search','earlysearch','playback','playercontrols','playertracks','playerstress','lifecycle','settings','secondary','tls','captionlayout','largevod','largelive')]
     [string[]]$Modes = @('home','live','movies','series','search','earlysearch','playback','lifecycle','settings','secondary','tls','captionlayout'),
-    [string]$EvidenceDirectory = (Join-Path 'I:\codex\lumorav2-debug-backups' ('issue20-navigation-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
+    [string]$EvidenceDirectory = (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'private\debug-history') ('issue20-navigation-' + (Get-Date -Format 'yyyyMMdd-HHmmss')))
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$evidenceRoot = [IO.Path]::GetFullPath('I:\codex\lumorav2-debug-backups') + [IO.Path]::DirectorySeparatorChar
+$evidenceRoot = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $PSScriptRoot) 'private\debug-history')) + [IO.Path]::DirectorySeparatorChar
 $destination = [IO.Path]::GetFullPath($EvidenceDirectory)
 if (-not $destination.StartsWith($evidenceRoot, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Evidence must stay inside the private debug-backups directory, outside Git.'

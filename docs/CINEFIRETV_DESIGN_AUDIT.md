@@ -7,7 +7,7 @@
 
 ## Data and evidence
 
-The emulator retained its imported providers and catalog after the in-place installation. Live TV still showed the populated Sports (785) and News (186) shelves. Movies and Series contained titles. Private PNG captures and the original installed APK reside at `I:\codex\cinefiretv-audit-private\2026-11-04\` outside Git. They may contain user's provider details and must not be committed.
+The emulator retained its imported providers and catalog after the in-place installation. Live TV still showed the populated Sports (785) and News (186) shelves. Movies and Series contained titles. Private PNG captures and the original installed APK reside at `I:\codex\CINEFIRETV\private\audit\2026-11-04\` outside Git. They may contain user's provider details and must not be committed.
 
 ## Screen inventory and applied fixes
 

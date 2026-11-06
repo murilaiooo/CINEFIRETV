@@ -1,6 +1,6 @@
 # CINEFIRETV GitHub Workboard and Integration Ledger
 
-**Snapshot:** 2026-11-04 (America/Phoenix)
+**Snapshot:** 2026-11-04 (America/Phoenix). **2026-11-06 addendum:** the installed private TV release is tracked in `codex/vod-navigation-reliability-20261105` (commit `3ca2fba`). Local builds and 24 targeted player tests passed; 14 Windows QuickJS/JNI host tests still fail. GitHub `main` remains behind this QA branch, pending full regression gates. Current open issues also include #27 (live-stream audit), #29 (channel imports) and #30 (Android 9 emulator native crash); do not interpret the older nine-issue count below as current. The sole Windows source checkout is now `I:\codex\CINEFIRETV`, and private backups/signing artifacts reside in its ignored `private/` directory.
 
 **Repository:** `murilaiooo/CINEFIRETV`
 
@@ -28,7 +28,7 @@ The full-width Live/Movies/Series shelf requirements in #15–#18 override the o
 | #21 November 4 integration | **MERGED** (`1eab60e`) | Consolidated initial source and November 3 research commits. Original Windows worktree and private data preserved. |
 | #22 Issue #20 QA and signed 5813 checkpoint | **MERGED (development, not release)** | Bounded local tests, private same-signer Hisense install, confirmed backup parity and README emulator gallery. The nine open issues retain unproven acceptance requirements. |
 
-**Working-tree preservation:** The original checkout `I:\codex\lumorav2` had user-owned uncommitted documentation, tooling and screenshots. All integration edits were committed from a separate Git worktree. Reviewed emulator tooling may be copied as source, but provider screenshots, logs, imported backups, API keys, signing material, `local.properties` and Python caches are excluded. The original files must not be reset, cleaned or overwritten. Its previously untracked live-edit documentation and emulator tooling were compared with the current integrated equivalents, which are already tracked (with later robustness fixes); legacy Lumora-branded screenshots remain local. Seven fresh 5813-branded emulator screenshots are now tracked on the Issue #20 branch.
+**Working-tree preservation (updated 2026-11-06):** the former `I:\codex\lumorav2` checkout contained 28 changed/untracked files (excluding a Python cache). Every file and the tracked binary diff were saved privately under `I:\codex\CINEFIRETV\private\legacy-wip-20261106` before the old checkout was sent to the Recycle Bin. The five extra linked worktrees had clean Git status, their commits were already present on the remote, and their directories were removed. Current source and seven published 5813 emulator screenshots are in the single CINEFIRETV checkout. Signing keys, provider screenshots, logs, imported backups, API credentials and local configs remain Git-ignored.
 
 ## Issue triage
 

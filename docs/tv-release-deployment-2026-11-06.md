@@ -24,7 +24,7 @@
 - Confirmed CINEFIRETV launches, remains foreground/responsive, and displays real Live TV category content.
 - Used the D-pad to open Movies, Series, and Home, confirming actual provider-backed catalog rows and Continue Watching items render.
 - No fatal Android exception observed in the sampled log after those navigation steps.
-- Screenshots and before/after backups are retained privately under `I:\codex\cinefiretv-audit-private\2026-11-06-tv-release`.
+- Screenshots and before/after backups are retained privately under `I:\codex\CINEFIRETV\private\audit\2026-11-06-tv-release`.
 
 ## Known limits / follow-up
 

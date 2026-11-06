@@ -18,7 +18,7 @@ Identify which **individual LIVE channel streams** actually play. Hide broken ch
 ## Data safety and operating environment
 
 - Inspect existing app and git status. Keep the original `I:\codex\lumorav2` user worktree, `com.lumora` signed release app and the physical TV untouched.
-- The debug sandbox currently has only **two M3U providers**, not the full personal set. A checksum-verified private November 4 export containing **eight IPTV providers** resides only on the Windows PC under `I:\codex\cinefiretv-audit-private\2026-11-04`. Restore into `com.lumora.debug` only after safeguarding its existing state, verifying import, and ensuring data never goes into Git or the public Android storage longer than necessary.
+- The debug sandbox currently has only **two M3U providers**, not the full personal set. A checksum-verified private November 4 export containing **eight IPTV providers** resides only on the Windows PC under `I:\codex\CINEFIRETV\private\audit\2026-11-04`. Restore into `com.lumora.debug` only after safeguarding its existing state, verifying import, and ensuring data never goes into Git or the public Android storage longer than necessary.
 - Stop if import or credentials are invalid; do not claim a stream failed when its provider cannot authorize the test.
 - Keep a bounded, sequential audit with a single video decoder. Respect provider connection limits. Persist a resume checkpoint after each stream, and offer safe abort.
 - Store hidden identities with a stable **provider scope + stream identity**, not display title or group name. Account for regenerating URLs and duplicate channel names across providers.

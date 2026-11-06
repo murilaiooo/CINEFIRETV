@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-PRIVATE = REPO.parent / "lumorav2-debug-backups" / "emulator-lab"
+PRIVATE = REPO / "private" / "debug-history" / "emulator-lab"
 GALLERY = REPO / "docs" / "screenshots"
 AVD_NAME = "Lumora_FireTV7_API28"
 PACKAGE = "com.lumora"

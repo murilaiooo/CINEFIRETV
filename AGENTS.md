@@ -25,3 +25,10 @@ This is a privately maintained, noncommercial Android TV derivative. Upstream Lu
 ## Repository
 
 Writable intended remote: `https://github.com/murilaiooo/CINEFIRETV`. The original `LumoraPlayer/Lumora` is upstream historical attribution only, not a writable mirror. CI is validation-only, and no automatic release should be enabled without a separate security review.
+
+## Canonical Windows workspace (2026-11-06)
+
+- Use only `I:\codex\CINEFIRETV` as the source checkout. Previous `lumorav2` and date-suffixed worktrees have been retired.
+- Use `private/` inside this checkout for local backups, signing materials, test artifacts, previous releases and portable build tools; it is Git-ignored. Never commit anything from `private/`.
+- Current source branch: `codex/vod-navigation-reliability-20261105`, matching the installed private Fire TV release. `main` is not yet equivalent and must not be silently treated as the deployed version.
+- Do not create additional CINEFIRETV project directories under `I:\codex`. Use ordinary Git branches in this checkout until another workflow is explicitly authorized.
