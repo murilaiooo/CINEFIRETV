@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.sameCatalogIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.fitArtwork
 import com.lumora.util.showArtwork
@@ -258,7 +259,7 @@ class PosterGridAdapter(
     }
 
     class DiffCallback : DiffUtil.ItemCallback<Channel>() {
-        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.url == new.url || (old.id.isNotBlank() && old.id == new.id)
+        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.sameCatalogIdentity(new)
 
         /** Deliberately not `old == new`. Channel is a 25-field data class holding several
          *  nullable strings and a Map, and equality walks *every* field on the pairs that

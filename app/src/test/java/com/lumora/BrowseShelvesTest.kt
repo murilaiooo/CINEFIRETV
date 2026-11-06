@@ -75,6 +75,22 @@ class BrowseShelvesTest {
     }
 
     @Test
+    fun `same numeric id from separate providers retains both category cards`() {
+        val first = ch("42").copy(name = "First film", sourceProviderId = "source-a")
+        val second = ch("42").copy(name = "Second film", sourceProviderId = "source-b")
+        val shelves = assembleBrowseShelves(
+            lead = emptyList(),
+            categories = listOf(
+                ContentShelf("Action", listOf(first)),
+                ContentShelf("Action", listOf(second))
+            ),
+            allTitle = "All movies",
+            all = listOf(first, second)
+        )
+        assertEquals(listOf(first, second), shelves.first().items)
+    }
+
+    @Test
     fun `an empty catalog yields no All shelf`() {
         assertTrue(assembleBrowseShelves(emptyList(), emptyList(), "All series", emptyList()).isEmpty())
     }

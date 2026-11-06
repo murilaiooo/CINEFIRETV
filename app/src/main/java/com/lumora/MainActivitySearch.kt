@@ -14,6 +14,8 @@ import com.lumora.adapter.SearchResultsAdapter
 import com.lumora.cache.EpgListCache
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.catalogIdentityKey
+import com.lumora.util.searchableCatalogEntries
 import com.lumora.parser.XtreamClient
 import com.lumora.ui.attachBlinkingCursor
 import kotlinx.coroutines.*
@@ -407,19 +409,29 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
             // built inside searchRank (called by the comparator), so sorting ~50k titles
             // compiled ~1.5M Patterns and cost seconds on a TV stick.
             val boundaryRegex = Regex("\\b" + Regex.escape(lower))
-            val source = when (filter) {
-                MainActivity.SearchFilter.ALL -> liveChannels + filmList + seriesList
-                MainActivity.SearchFilter.LIVE -> liveChannels
-                MainActivity.SearchFilter.MOVIE -> filmList
-                MainActivity.SearchFilter.SERIES -> seriesList
-            }
+            val source = searchableCatalogEntries(
+                live = liveChannels,
+                films = filmList,
+                series = seriesList,
+                pluginFilmShelves = stremioFilmShelves,
+                pluginSeriesShelves = stremioSeriesShelves,
+                filter = when (filter) {
+                    MainActivity.SearchFilter.ALL -> null
+                    MainActivity.SearchFilter.LIVE -> MediaType.LIVE
+                    MainActivity.SearchFilter.MOVIE -> MediaType.MOVIE
+                    MainActivity.SearchFilter.SERIES -> MediaType.SERIES
+                }
+            )
             // Lowercase each title once: the comparator used to call searchRank (and lowercase)
             // per comparison, allocating a fresh String per element per compare - on a
             // six-figure series list that is seconds of GC churn for a single query.
-            val ranked = ArrayList<Pair<Channel, String>>(minOf(source.size, 4096))
+            val ranked = ArrayList<Pair<Channel, String>>(4096)
+            val seen = HashSet<Any>()
             for (channel in source) {
                 val name = channel.name.lowercase()
-                if (name.contains(lower)) ranked.add(channel to name)
+                if (name.contains(lower) && seen.add(channel.catalogIdentityKey() ?: channel)) {
+                    ranked.add(channel to name)
+                }
             }
             ranked.sortWith(compareBy({ searchRankLower(it.second, lower, boundaryRegex) }, { it.second }))
             ranked.map { SearchResultItem.Media(it.first) }

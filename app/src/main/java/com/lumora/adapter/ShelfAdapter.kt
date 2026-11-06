@@ -15,6 +15,7 @@ import com.lumora.R
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.sameCatalogIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -457,7 +458,7 @@ private class ShelfPosterAdapter(
     }
 
     class DiffCallback : DiffUtil.ItemCallback<Channel>() {
-        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.url == new.url || (old.id.isNotBlank() && old.id == new.id)
+        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.sameCatalogIdentity(new)
         override fun areContentsTheSame(old: Channel, new: Channel): Boolean = old == new
     }
 }

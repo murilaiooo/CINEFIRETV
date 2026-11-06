@@ -695,7 +695,8 @@ fun cleanVodTitle(name: String): String {
     s = TAG_CHAIN_REGEX.replace(s) { m ->
         val tokens = m.groupValues[1].split('-').filter { it.isNotBlank() }
         val strip = tokens.isNotEmpty() &&
-            tokens.none { it.all(Char::isDigit) && it.length > 2 } &&
+            // A plain digit is a sequel/part number, never a source badge.
+            tokens.none { it.all(Char::isDigit) } &&
             tokens.all(::isSourceTagToken)
         if (strip) " " else m.value
     }

@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.model.Channel
+import com.lumora.model.sameCatalogIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.daysUntilAirDate
 import com.lumora.util.isUnreleasedEpisode
@@ -333,7 +334,7 @@ class EpisodeAdapter(
     }
 
     class DiffCallback : DiffUtil.ItemCallback<Channel>() {
-        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.id == new.id
+        override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.sameCatalogIdentity(new)
         override fun areContentsTheSame(old: Channel, new: Channel): Boolean = old == new
     }
 }

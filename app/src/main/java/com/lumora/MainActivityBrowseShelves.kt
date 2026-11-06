@@ -8,6 +8,7 @@ import com.lumora.adapter.ShelfAdapter
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
+import com.lumora.model.catalogIdentityKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
@@ -107,8 +108,12 @@ internal fun assembleBrowseShelves(
         if (shelf.items.isEmpty()) continue
         val existing = out[shelf.title]
         out[shelf.title] = if (existing == null) shelf else {
-            val seen = existing.items.mapTo(HashSet()) { it.id }
-            existing.copy(items = existing.items + shelf.items.filter { seen.add(it.id) })
+            // Numeric Xtream IDs are provider-scoped. Merge same-named shelves,
+            // but retain different films/series from different providers.
+            val seen = existing.items.mapTo(HashSet<Any>()) { it.catalogIdentityKey() ?: it }
+            existing.copy(items = existing.items + shelf.items.filter {
+                seen.add(it.catalogIdentityKey() ?: it)
+            })
         }
     }
     if (all.isNotEmpty() && allTitle !in out) out[allTitle] = ContentShelf(allTitle, all, categoryId = ALL_SHELF_CATEGORY_ID)

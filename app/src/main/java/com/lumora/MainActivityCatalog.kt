@@ -11,6 +11,7 @@ import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.catalogIdentityKey
 import com.lumora.util.newestByDate
 import com.lumora.util.releaseDateSortKey
 import com.lumora.util.isAdultCategory
@@ -500,7 +501,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     )
     // The old buildShelves() count-sorting is gone - shelf order IS the sidebar's row
     // order. Films keeps its single "Newest" prepend, exactly as before.
-    val filmShelfItems = (films + stremioFilmShelves.flatMap { it.items }).distinctBy { it.id }
+    val filmShelfItems = (films + stremioFilmShelves.flatMap { it.items })
+        .distinctBy { it.catalogIdentityKey() ?: it }
     val filmShelvesLocal = buildVodGenreShelves(filmShelfItems)
         .let { shelves -> if (newestFilms.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestFilms, categoryId = NEWEST_CATEGORY_ID)) + shelves }
         // One merged Continue Watching row leads the poster, mirroring the Series tab's
@@ -564,7 +566,8 @@ internal fun MainActivity.deriveFilmsSeriesHalf(list: List<Channel>): MainActivi
     // shelves, and one merged Continue Watching row leads the lot - Continue Watching, Up
     // Next and Favourites are a single shelf here rather than the three separate rows the
     // sidebar keeps (see seriesPosterLeadShelfItems).
-    val seriesShelfItems = (series + stremioSeriesShelves.flatMap { it.items }).distinctBy { it.id }
+    val seriesShelfItems = (series + stremioSeriesShelves.flatMap { it.items })
+        .distinctBy { it.catalogIdentityKey() ?: it }
     val seriesShelvesLocal = buildVodGenreShelves(seriesShelfItems)
         .let { shelves ->
             (if (newestSeries.isEmpty()) shelves else listOf(ContentShelf(getString(R.string.category_newest), newestSeries, categoryId = NEWEST_CATEGORY_ID)) + shelves)

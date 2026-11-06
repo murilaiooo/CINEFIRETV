@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.model.sameCatalogIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
@@ -287,8 +288,7 @@ class SearchResultsAdapter(
     class DiffCallback : DiffUtil.ItemCallback<SearchResultItem>() {
         override fun areItemsTheSame(old: SearchResultItem, new: SearchResultItem): Boolean = when {
             old is SearchResultItem.Media && new is SearchResultItem.Media ->
-                old.channel.url == new.channel.url ||
-                    (old.channel.id.isNotBlank() && old.channel.id == new.channel.id)
+                old.channel.sameCatalogIdentity(new.channel)
             old is SearchResultItem.Epg && new is SearchResultItem.Epg ->
                 old.program.channel.id == new.program.channel.id &&
                     old.program.programTitle == new.program.programTitle
