@@ -313,12 +313,16 @@ dependencies {
     testImplementation("org.json:json:20180813")
 }
 
-// Passes -Dtest.quickjs.so through to the test JVM. wrapper-android's prebuilt native lib only
-// covers Android ABIs, so JsPluginEngineTest's real QuickJS execution needs a desktop build of
-// wrapper-java's native lib to run locally (see JsPluginEngineTest for the build steps) - a
-// no-op when the property isn't set.
+// JVM plugin tests execute real JavaScript. The Android JNI binary cannot run on Windows:
+// use an explicit desktop library (-Dtest.quickjs.so=...) or the local Windows build prepared
+// by tools/test-quickjs-windows.ps1. Never pass an empty path to System.load().
+val localQuickJsWindowsLibrary = rootProject.file(
+    "private/build-toolchain/quickjs-windows-zig/libquickjs-java-wrapper.dll"
+)
 tasks.withType<Test>().configureEach {
-    systemProperty("test.quickjs.so", System.getProperty("test.quickjs.so") ?: "")
+    val nativeLibrary = System.getProperty("test.quickjs.so")?.takeIf { it.isNotBlank() }
+        ?: localQuickJsWindowsLibrary.takeIf { it.isFile }?.absolutePath
+    nativeLibrary?.let { systemProperty("test.quickjs.so", it) }
 }
 
 // Compatibility guard: CINEFIRETV presentation keeps the existing com.lumora package and

@@ -2,7 +2,7 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Current private TV release, 2026-11-06:** CINEFIRETV `5.8-cinefire.2` (5813) was updated in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7) with its original signing certificate. The app's backup confirmed 9 IPTV providers, 2,374 hidden live-channel keys, 20 plugin/add-on files and 15 EPG sources. The latest live player fix shows buffer/speed only while player controls are open; the owner confirmed the behavior on TV. This is **not public-release clearance**: broader navigation stress, Windows QuickJS/JNI tests and other release gates remain open.
+> **Current private TV release, 2026-11-06:** CINEFIRETV `5.8-cinefire.2` (5813) was updated in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7) with its original signing certificate. The app's backup confirmed 9 IPTV providers, 2,374 hidden live-channel keys, 20 plugin/add-on files and 15 EPG sources. The latest live player fix shows buffer/speed only while player controls are open; the owner confirmed the behavior on TV. This is **not public-release clearance**: broader navigation stress, lint and other release gates remain open. All 500 local Windows JVM tests now pass with real QuickJS JNI ([verification](docs/qa/WINDOWS_QUICKJS_JVM_TEST_FIX_2026-11-06.md)).
 
 **Windows development workspace:** `I:\codex\CINEFIRETV` is the only active project checkout. GitHub `main` now includes the latest QA branch (`codex/vod-navigation-reliability-20261105`) and matches the TV-deployed application source. This is source integration, not public release approval. Local backups and signing files reside in the Git-ignored `private/` directory; they are not in the repository.
 
@@ -78,7 +78,7 @@ Open the project in Android Studio, or run from its Windows project directory:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest
+.\tools\test-quickjs-windows.ps1 # builds native QuickJS JNI and runs all Windows JVM tests
 .\gradlew.bat :app:assembleRelease
 ```
 

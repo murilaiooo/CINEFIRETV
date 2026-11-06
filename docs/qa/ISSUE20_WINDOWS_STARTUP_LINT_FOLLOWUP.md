@@ -1,5 +1,7 @@
 # Issue #20: Windows startup and lint follow-up
 
+> **2026-11-06 follow-up:** The historical 14 QuickJS test-initialization failures in this report are resolved: **500/500 local Windows JVM tests pass, 0 skipped**. See [QuickJS verification](WINDOWS_QUICKJS_JVM_TEST_FIX_2026-11-06.md). The historical ART startup incident and broader lint findings are not resolved by this change.
+
 Date: 2026-11-04 (America/Phoenix). Worktree: `I:\codex\cinefiretv-integration-20261104`.
 Target: `DESKTOP-OEAGULM`, `Lumora_FireTV7_API28`, `emulator-5554`, API 28, `com.lumora.debug`.
 All commands and tests in this report ran on the user's Windows PC. No GitHub Actions or external test runner was used.

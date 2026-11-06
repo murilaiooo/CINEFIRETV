@@ -1,5 +1,7 @@
 # Issue #20: Windows-local experience stabilization
 
+> **2026-11-06 follow-up:** The 14 QuickJS JNI Windows failures below are historical. All **500 JVM tests now pass locally, 0 skipped**, using the pinned QuickJS desktop DLL. See [current verification](WINDOWS_QUICKJS_JVM_TEST_FIX_2026-11-06.md). The remaining navigation, lint, and device-quality gates are separate.
+
 Date: 2026-11-04 (America/Phoenix). Machine: `DESKTOP-OEAGULM`.
 Worktree: `I:\codex\cinefiretv-integration-20261104`.
 Branch: `codex/issue20-quality-20261104`, resumed after `b89e18a`.
