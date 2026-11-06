@@ -8,6 +8,7 @@ This runbook records a conservative process for the authorized Windows computer 
 - Private files: `I:\codex\CINEFIRETV\private\` (Git-ignored). `signing/` contains the original key, `audit/2026-11-06-tv-release/` contains current TV backups and a rollback APK, `CINEFIRETV-current-TV-release-5813.apk` is the verified signed APK, and `legacy-wip-20261106/` preserves uncommitted changes recovered from the retired checkout.
 - Working release builds require the bundled Microsoft OpenJDK 17 at `private\audit\2026-11-06-tv-release\build-toolchain\microsoft-jdk17\jdk-17.0.21.0.2+1`. Configure `JAVA_HOME` to this full directory and prepend `$env:JAVA_HOME\bin` to `PATH` in PowerShell before running `gradlew.bat`; JDK 21 suffered native JVM crashes on this PC.
 - Never upload or commit `private/`. The old checkout was sent to the Windows Recycle Bin only after its uncommitted files were copied to `private/legacy-wip-20261106/`. Five clean linked worktrees were removed after Git remote and commit checks.
+- Historical emulator QA evidence (1,069 files / 1.16 GB) was packed into integrity-tested `private/historic-emulator-QA-20261106.7z` (435 MB) and its obsolete uncompressed copy removed. To inspect old evidence paths in dated reports, extract that archive into `private/`. The new `private/debug-history/emulator-lab/` is a clean output directory for future tests.
 
 
 ## Source and signing separation
