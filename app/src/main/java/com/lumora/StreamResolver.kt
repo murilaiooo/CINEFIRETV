@@ -2,7 +2,11 @@
 package com.lumora
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -474,13 +478,39 @@ internal class StreamResolver(
             activity.lastFindSeason = season
             activity.lastFindEpisode = episode
             dialog.dismiss()
+            // Native colored circles, not emoji: Fire OS and Android emulators may
+            // omit color-emoji glyphs even when accessibility reports the character.
             val labels = choices.map { source ->
-                listOf("${health.status(source)} ${source.title}", source.detail)
+                listOf(source.title, source.detail)
                     .filter { it.isNotBlank() }.joinToString("  ·  ")
-            }.toTypedArray()
+            }
+            val dotSize = (12 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(12)
+            val dotGap = (13 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(12)
+            val adapter = object : ArrayAdapter<String>(
+                activity, android.R.layout.simple_list_item_1, labels,
+            ) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val row = super.getView(position, convertView, parent) as TextView
+                    val indicator = when (health.status(choices[position])) {
+                        "\uD83D\uDD34" -> Color.rgb(225, 66, 75)
+                        "\uD83D\uDFE1" -> Color.rgb(244, 192, 55)
+                        else -> Color.rgb(53, 204, 108)
+                    }
+                    val circle = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(indicator)
+                        setSize(dotSize, dotSize)
+                        setBounds(0, 0, dotSize, dotSize)
+                    }
+                    row.setCompoundDrawables(circle, null, null, null)
+                    row.compoundDrawablePadding = dotGap
+                    row.contentDescription = health.status(choices[position]) + " " + labels[position]
+                    return row
+                }
+            }
             AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
-                .setItems(labels) { _, which ->
+                .setAdapter(adapter) { _, which ->
                     activity.playFoundSource(item, choices[which], season, episode)
                 }
                 .setNegativeButton(android.R.string.cancel, null)

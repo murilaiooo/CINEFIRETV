@@ -86,3 +86,19 @@ remains technical debt.
 - The current **Hisense TV installation was not changed** during this QA run.
   The debug APK was updated **only on the emulator**, without clearing its data.
   A newly signed release APK was also built for a separate TV acceptance step.
+
+## Emulator-only visual follow-up: native status indicators (2026-11-07)
+
+The original source picker prefixed result strings with Unicode colored-circle emoji, but
+these were not reliably rendered on-screen on the Android TV emulator despite appearing
+in the accessibility tree. Replaced emoji glyphs in the visible text rows with 12dp
+native Android GradientDrawable oval markers (green, red, yellow), with consistent
+spacing, retaining the existing source title/detail, native row selection and ordering.
+
+Verified on the real emulator running `com.lumora.debug` (no TV interaction):
+Search Pulp Fiction -> movie details -> Procurar fontes. A stable 1920x1080 screencap
+`private/qa-20261107/dots-new-picker-stable.png` visibly shows bright green native
+dots beside Cinejoy, HdHub, NoTorrent, FenixFlix and Veyra. Media sources remain
+in the prior priority order; normal text and accessibility metadata are preserved.
+`:app:assembleDebug :app:testDebugUnitTest` passed. The physical Hisense installation
+was not altered.
