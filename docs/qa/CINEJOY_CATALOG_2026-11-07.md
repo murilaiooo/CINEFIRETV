@@ -95,3 +95,53 @@ app assets, with the original `docs/` copy left untouched and untracked.
 Do not promote this experimental source to the production main branch on the assumption that
 these third-party links are playable or that their reuse is authorized. Obtain a permitted,
 currently working source feed before production activation.
+
+## Correction and confirmed playable streams (2026-11-07)
+
+**This section supersedes the earlier first-pass HTTP 404 and "no external playback"
+statements in the experiment section above.** The source URLs were not stale.
+
+### Exact root cause
+
+The user-supplied header instructions contained a malformed HTTP Origin:
+`Origin: https://cinejoy.pk/` (trailing slash). HTTP Origin must be only
+scheme plus authority. With `Referer: https://cinejoy.pk/` unchanged:
+
+- `Origin: https://cinejoy.pk/` -> HTTP 404, body `Removed`
+- `Origin: https://cinejoy.pk` -> HTTP 200 for the **same** master.m3u8
+- Actual EGO-LITE browser Network protocol inspection showed the original
+  Spider-Verse master URL unchanged, with HTTP 200 for the master, 360p and
+  1080p playlists, initialization objects and audio/video segments.
+- The user-supplied movie manifest is byte-identical to the bundled index.
+- On a real-data, sequential HTTP GET audit of every supplied master manifest:
+  **814/814 HTTP 200, zero failures**. This confirms the manifests, not
+  that every media segment of every film has been downloaded or decoded.
+
+### Android verification with corrected Origin
+
+- Corrected `ImportedMovieSources.sourceFor` header in the app source and
+  updated the JVM regression test to assert no trailing slash.
+- `:app:assembleDebug :app:testDebugUnitTest` -> **BUILD SUCCESSFUL**;
+  520 JVM tests, 74 suites, zero failures.
+- The emulator initially had a DNS/network outage, unrelated to the stream.
+  Restarted only the emulator with explicit DNS; networking became validated
+  again. No data reset or physical TV interaction.
+- Existing local debug HLS lab, Android 9 API 28, **six real third-party
+  movie HLS URLs**: The Dark Knight, Interstellar, The Shawshank Redemption,
+  Inception, Whiplash and Spider-Man: Into the Spider-Verse all reached
+  Media3 `state=READY` and `playing=true` without an observed playback error.
+- Full user-facing navigation: Search `The Dark Knight` -> select localized
+  catalog title `O Cavaleiro das Trevas` (TMDB 155) -> Detail ->
+  `Reproduzir` -> Media3 video. Two 1920x1080 real emulator screenshots
+  four seconds apart differed in video content (mean absolute RGB change
+  of 13.6 / 37.48 / 41.87), and the player error log was empty.
+- Instrumentation on corrected debug build: `catalogintegration` PASS
+  (29 keys, Live TV separation, search, settings, source search, focus);
+  `catalogcontrols` PASS (87 keys, categories, filters, provider switch,
+  seasons and three exact detail returns).
+- No mocked video sources, synthetic URLs, provider modifications, TV install,
+  `main` merge, backup restore or deletion of local untracked files.
+
+These findings establish technical playback in the Android emulator for six
+samples, not license or long-term CDN availability. The integration remains
+on `codex/movie-link-import-20261107` for user testing.

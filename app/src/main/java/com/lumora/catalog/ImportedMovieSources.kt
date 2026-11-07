@@ -27,7 +27,9 @@ internal class ImportedMovieSources private constructor(
             url = url,
             streamHeaders = mapOf(
                 "Referer" to "https://cinejoy.pk/",
-                "Origin" to "https://cinejoy.pk/",
+                // RFC 6454: Origin contains the scheme/host, never a trailing slash.
+                // The old slash caused the upstream to answer HTTP 404 on valid HLS manifests.
+                "Origin" to "https://cinejoy.pk",
             ),
         )
     }

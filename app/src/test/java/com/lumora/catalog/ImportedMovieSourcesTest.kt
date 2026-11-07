@@ -36,7 +36,7 @@ class ImportedMovieSourcesTest {
             source?.url,
         )
         assertEquals("https://cinejoy.pk/", source?.streamHeaders?.get("Referer"))
-        assertEquals("https://cinejoy.pk/", source?.streamHeaders?.get("Origin"))
+        assertEquals("https://cinejoy.pk", source?.streamHeaders?.get("Origin"))
     }
 
     @Test fun titlesWithoutConfirmedLinkOrDifferentMediaTypeNeverGetAssignedASource() {
