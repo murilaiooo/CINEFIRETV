@@ -15,7 +15,7 @@ $zigZip = Join-Path $toolchainRoot "zig-$zigVersion.zip"
 $zig = Join-Path $toolchainRoot "zig-toolchain\zig-x86_64-windows-$zigVersion\zig.exe"
 $zigSha256 = '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c'
 
-$knownJdk17 = Join-Path $projectRoot 'private\audit\2026-11-06-tv-release\build-toolchain\microsoft-jdk17\jdk-17.0.21.0.2+1'
+$knownJdk17 = Join-Path $projectRoot 'private\build-toolchain\microsoft-jdk17\jdk-17.0.21.0.2+1'
 if (Test-Path (Join-Path $knownJdk17 'bin\java.exe')) { $env:JAVA_HOME = $knownJdk17 }
 if (-not $env:JAVA_HOME -or -not (Test-Path (Join-Path $env:JAVA_HOME 'include\jni.h'))) {
     throw 'JDK 17 is required. Set JAVA_HOME to a JDK 17 installation first.'

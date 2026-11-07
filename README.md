@@ -2,9 +2,11 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Current private TV release, 2026-11-06:** CINEFIRETV `5.8-cinefire.2` (5813) was updated in place on the owner's Hisense Fire TV (Android 9 / Fire OS 7) with its original signing certificate. The app's backup confirmed 9 IPTV providers, 2,374 hidden live-channel keys, 20 plugin/add-on files and 15 EPG sources. The latest live player fix shows buffer/speed only while player controls are open; the owner confirmed the behavior on TV. This is **not public-release clearance**: broader navigation stress, lint and other release gates remain open. All 500 local Windows JVM tests now pass with real QuickJS JNI ([verification](docs/qa/WINDOWS_QUICKJS_JVM_TEST_FIX_2026-11-06.md)).
+> **Current development source, 2026-11-07:** GitHub `main` includes the latest redesigned catalog, independent TMDB discovery, unified search, source-health indicators, and the indexed Cinejoy movie/series sources. The project passed **539 local JVM tests** plus representative Android 9 emulator playback and stress checks ([series QA](docs/qa/CINEFIRETV_SERIES_MASS_EMULATOR_2026-11-07.md)). This is not blanket proof that every link works or public-release approval.
+>
+> **Physical TV remains on the earlier release:** The last confirmed Hisense installation was private build `5.8-cinefire.2` (5813), deployed November 6. Source changes merged on November 7 were **not installed on the TV**; its user data and signing identity remain separate.
 
-**Windows development workspace:** `I:\codex\CINEFIRETV` is the only active project checkout. GitHub `main` now includes the latest QA branch (`codex/vod-navigation-reliability-20261105`) and matches the TV-deployed application source. This is source integration, not public release approval. Local backups and signing files reside in the Git-ignored `private/` directory; they are not in the repository.
+**Windows development workspace:** `I:\codex\CINEFIRETV` is the sole active checkout and tracks `main`. Old local feature branches and duplicate audit folders were cleaned after source integration. The latest TV data backup, a rollback APK, signing material and required native toolchain are protected under Git-ignored `private/`; see [operations and recovery](docs/OPERATIONS_AND_RECOVERY.md).
 
 ## What it does
 
@@ -15,7 +17,7 @@ A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRE
 - Subtitle, audio, quality and player settings through D-pad-accessible interfaces.
 - Import/export of user settings and backups.
 
-CINEFIRETV includes **no playlists, accounts, provider credentials or content sources**. Users configure the media they are entitled to access.
+CINEFIRETV stores no user's private accounts or provider credentials in Git. The current build **does include user-supplied Cinejoy HLS URL indexes** for movies and individual series episodes, in addition to catalog metadata. Stream availability and lawful access are separate from the presence of these URLs; configured private IPTV/providers remain on the device.
 
 ## Visual identity
 
@@ -32,9 +34,9 @@ The new **Midnight Sapphire** design uses a near-black navy canvas, soft sapphir
 
 See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
-## Screenshots (Android TV emulator, release 5813)
+## Screenshots (historical TV release 5813)
 
-Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These show the current CINEFIRETV UI, not mockups or the user's private TV credentials. Some example streams may be unavailable in the emulator.
+Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These document the older November 6 TV release, not the newest catalog redesign on `main`. Current emulator evidence is in the [November 7 mass-series report](docs/qa/CINEFIRETV_SERIES_MASS_EMULATOR_2026-11-07.md), with seven screenshots. Some example streams may be unavailable in the emulator.
 
 ### Home
 

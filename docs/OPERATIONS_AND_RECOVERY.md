@@ -2,13 +2,16 @@
 
 This runbook records a conservative process for the authorized Windows computer and Hisense 58U6HF Fire TV. It does not contain a live ADB IP, signing secret or private user configuration. Always confirm the real on-device state and user's explicit requested action before installing/changing anything.
 
-## Current Windows workspace (2026-11-06)
+## Current Windows workspace (2026-11-07)
 
-- Only checkout: `I:\codex\CINEFIRETV`. Open this directory in Android Studio. GitHub `main` now contains the `codex/vod-navigation-reliability-20261105` changes used for the verified private TV release. The app on the TV was not reinstalled as part of source integration.
-- Private files: `I:\codex\CINEFIRETV\private\` (Git-ignored). `signing/` contains the original key, `audit/2026-11-06-tv-release/` contains current TV backups and a rollback APK, `CINEFIRETV-current-TV-release-5813.apk` is the verified signed APK, and `legacy-wip-20261106/` preserves uncommitted changes recovered from the retired checkout.
-- Working release builds require the bundled Microsoft OpenJDK 17 at `private\audit\2026-11-06-tv-release\build-toolchain\microsoft-jdk17\jdk-17.0.21.0.2+1`. Configure `JAVA_HOME` to this full directory and prepend `$env:JAVA_HOME\bin` to `PATH` in PowerShell before running `gradlew.bat`; JDK 21 suffered native JVM crashes on this PC.
-- Never upload or commit `private/`. The old checkout was sent to the Windows Recycle Bin only after its uncommitted files were copied to `private/legacy-wip-20261106/`. Five clean linked worktrees were removed after Git remote and commit checks.
-- Historical emulator QA evidence (1,069 files / 1.16 GB) was packed into integrity-tested `private/historic-emulator-QA-20261106.7z` (435 MB) and its obsolete uncompressed copy removed. To inspect old evidence paths in dated reports, extract that archive into `private/`. The new `private/debug-history/emulator-lab/` is a clean output directory for future tests.
+- **Single source of truth:** `I:\codex\CINEFIRETV` on local branch `main`, synchronized with `https://github.com/murilaiooo/CINEFIRETV/tree/main`. No other local CINEFIRETV checkout, local feature branches, or linked worktrees remain. Older remote branch names may still be visible on GitHub for historical reference.
+- **Current application code and catalogs:** Git-tracked app sources, tests and assets on `main`. Cinejoy movie and episode manifests are stored under `app/src/main/assets/`. Do not load deleted raw input duplicates or old APKs from historic audit paths.
+- **Current build outputs:** `app/build/outputs/apk/release/app-release.apk` (signed release) and `app/build/outputs/apk/debug/app-debug.apk` (emulator/debug). Build outputs are generated and must be rebuilt after code changes; never infer their freshness from filenames alone.
+- **Protected local data:** `private/current/tv-data-backup-after-20261106.json` preserves the last verified TV data export; `private/current/TV-installed-5813-backup.apk` is the **older APK still installed on the TV**, retained solely as rollback evidence. `private/current/qa-evidence/` retains the essential emulator test logs. Neither the data backup nor rollback APK is the new version of the app. All of `private/` remains Git-ignored.
+- **Signing:** retain the active root `keystore.properties`, `private/signing/`, and `local.properties`. Do not publish, delete, or overwrite these credential-bearing files.
+- **Required toolchain:** `private/build-toolchain/` holds the working native QuickJS wrapper, Zig compiler and Microsoft OpenJDK 17 at `private/build-toolchain/microsoft-jdk17/jdk-17.0.21.0.2+1`. Configure `JAVA_HOME` and prepend its `bin` to `PATH` for reliable release builds and JVM QA; JDK 21 previously caused native JVM crashes.
+- **Historical cleanup:** obsolete audit trees, captured screenshots, duplicate old release APKs, legacy WIP copies and large archived emulator logs were removed locally. Evidence from completed work remains in Git-tracked `docs/qa/`, including the mass-series QA report and its seven emulator screenshots. Other independent projects under `I:\codex` were not touched.
+- **Deployment boundary:** updating `main` or compiling locally does **not** update the physical Hisense TV. Inspect its installed signature/version and request authorization before replacing its currently installed app.
 
 
 ## Source and signing separation
