@@ -1719,7 +1719,13 @@ internal fun MainActivity.showContentDetail(
                     // User-initiated play - see playItem for why the suppression flag is cleared here.
                     skipResumePrompt = false
                     hideContentDetail()
-                    if (mustFind) {
+                    val hasCinejoy = com.lumora.catalog.ImportedMovieSources.get(this@showContentDetail)
+                        .sourceFor(item) != null
+                    if (mustFind || opened.id.startsWith("importedvod:movie:") ||
+                        (filmProgress == null && hasCinejoy)) {
+                        // Prefer Cinejoy for a fresh start even on provider-owned catalog cards.
+                        // Explicit Resume on a previously watched provider retains its progress.
+                        // The unified resolver fails over to enabled sources on failure.
                         showFindStreamDialog(item)
                         return@setOnClickListener
                     }

@@ -1,5 +1,9 @@
 package com.lumora
 
+import com.lumora.catalog.ImportedMovieSources
+import com.lumora.model.Channel
+import com.lumora.model.MediaType
+import java.io.File
 import com.lumora.plugin.TorrentResult
 import com.lumora.plugin.js.PluginScript
 import com.lumora.plugin.stremio.StremioAddon
@@ -62,6 +66,49 @@ class StreamSourcePolicyTest {
         assertEquals(emptyList<FoundSource>(), directSourceChoices(
             listOf(source), lastGood = null, preferDub = false
         ))
+    }
+
+    @Test fun importedRealMovieIsListedWithExistingSourcesAndCanBeSelected() {
+        // Uses the 814-link file supplied by the user, never a fabricated stream.
+        val movie = Channel(
+            id = "tmdb:movie:155", name = "The Dark Knight", url = "",
+            mediaType = MediaType.MOVIE, tmdbId = "155", year = "2008",
+        )
+        val imported = File("src/main/assets/cinejoy_movie_sources.txt")
+            .bufferedReader(Charsets.UTF_8).use(ImportedMovieSources::parse)
+            .sourceFor(movie) ?: error("Actual Cinejoy source for TMDB 155 missing")
+        val source = FoundSource.FromImported(imported)
+        val choices = directSourceChoices(
+            listOf(direct("my-stremio", "1080p"), source), lastGood = null, preferDub = false,
+        )
+        assertEquals(2, choices.size)
+        assertTrue(choices.any { it is FoundSource.FromImported && it.title == "Cinejoy" })
+        assertTrue(choices.any { it is FoundSource.FromStremio })
+        assertTrue(source.webStart)
+        assertFalse(source.isTorrent)
+        assertEquals("imported:cinejoy", source.familyKey())
+        assertEquals("imported:importedvod:movie:155", source.key())
+        assertEquals("https://cinejoy.pk", source.channel.streamHeaders?.get("Origin"))
+    }
+
+    @Test fun cinejoyIsFirstUnlessTheMovieHasRecentlyFailed() {
+        val actual = File("src/main/assets/cinejoy_movie_sources.txt")
+            .bufferedReader(Charsets.UTF_8).use(ImportedMovieSources::parse)
+            .sourceFor(Channel(
+                id = "tmdb:movie:155", name = "The Dark Knight", url = "",
+                mediaType = MediaType.MOVIE, tmdbId = "155", year = "2008",
+            )) ?: error("Missing user-supplied movie URL")
+        val cinejoy = FoundSource.FromImported(actual)
+        val other = direct("my-stremio", "2160p")
+        val sources = listOf(other, cinejoy)
+        val healthyOrder = directSourceChoices(sources, lastGood = other.key(), preferDub = false) {
+            if (it is FoundSource.FromImported) 300 else 0
+        }
+        assertEquals(cinejoy.key(), healthyOrder.first().key())
+        val failedOrder = directSourceChoices(sources, lastGood = cinejoy.key(), preferDub = false) {
+            if (it is FoundSource.FromImported) -100 else 0
+        }
+        assertEquals(other.key(), failedOrder.first().key())
     }
 
     @Test fun emptyProviderListRemainsEmpty() {

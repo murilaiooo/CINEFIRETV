@@ -76,7 +76,8 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
             }
             val activity = startActivitySync(intent)
             if (mode in FOCUS_MODES) {
-                val summary = if (mode == "catalogintegration") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runIntegration()
+                val summary = if (mode == "sourcehealth") SourceHealthAudit.run(activity as com.lumora.MainActivity)
+                else if (mode == "catalogintegration") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runIntegration()
                     else if (mode == "catalogplayback") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runPlayback()
                     else if (mode == "catalogsourcefree") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runSourceFree()
                     else if (mode == "catalogcontrols") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runControls()
@@ -220,7 +221,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
-            "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
+            "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
             "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }

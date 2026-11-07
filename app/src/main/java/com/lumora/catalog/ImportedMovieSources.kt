@@ -4,31 +4,39 @@ import android.content.Context
 import android.util.Log
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
+import com.lumora.util.cleanVodTitle
 import java.io.Reader
+import java.text.Normalizer
+import java.util.Locale
 
 /**
- * Read-only, exact TMDB-ID index of the movie links supplied by the user.
+ * Read-only index of the real movie links supplied by the user.
+ * Primary association: authoritative TMDB movie ID.
+ * Provider copies with no TMDB ID may use strict normalized title + release year, never
+ * substring/fuzzy search. Ambiguous title/year combinations are discarded.
  *
- * The metadata catalog remains independent of playback. This index does not modify configured
- * IPTV providers, Stremio addons, plugin scripts, channel lists, or the Room database.
+ * Nothing here modifies configured IPTV, Stremio, plugin or personal data.
  */
 internal class ImportedMovieSources private constructor(
     private val urlsByMovieId: Map<String, String>,
+    private val movieIdsByTitleYear: Map<String, String>,
 ) {
     val size: Int get() = urlsByMovieId.size
 
     fun sourceFor(item: Channel): Channel? {
         if (item.mediaType != MediaType.MOVIE) return null
-        val movieId = item.tmdbId?.takeIf { id -> id.isNotBlank() && id.all(Char::isDigit) }
-            ?: return null
-        val url = urlsByMovieId[movieId] ?: return null
+
+        val declaredId = item.tmdbId?.takeIf { it.isNotBlank() && it.all(Char::isDigit) }
+        val movieId = if (declaredId != null) declaredId
+            else titleYearKey(item.name, item.year)?.let(movieIdsByTitleYear::get)
+        val url = movieId?.let(urlsByMovieId::get) ?: return null
         return item.copy(
             id = "importedvod:movie:$movieId",
+            tmdbId = movieId, // Ensure the imported version always carries its verified movie ID.
             url = url,
             streamHeaders = mapOf(
                 "Referer" to "https://cinejoy.pk/",
-                // RFC 6454: Origin contains the scheme/host, never a trailing slash.
-                // The old slash caused the upstream to answer HTTP 404 on valid HLS manifests.
+                // HTTP Origin is only scheme + authority, without the Referer's trailing slash.
                 "Origin" to "https://cinejoy.pk",
             ),
         )
@@ -37,10 +45,14 @@ internal class ImportedMovieSources private constructor(
     companion object {
         private const val ASSET_NAME = "cinejoy_movie_sources.txt"
         private const val TAG = "ImportedMovieSources"
-        private val movieEntry = Regex("""^\s*\d+\.\s+.+\(\d{4}\)\s+[—–-]\s+TMDB\s+(\d+)\s*$""")
+        // Only accept real file entries with an explicit year AND a numeric TMDB movie ID.
+        private val movieEntry = Regex("""^\s*\d+\.\s+(.+)\s+\((\d{4})\)\s+[-–—]\s+TMDB\s+(\d+)\s*$""")
         private val allowedHlsUrl = Regex(
             """^https://lightspeed\.st/hls/[0-9a-fA-F-]{36}/\d+/master\.m3u8$"""
         )
+        private val trailingYear = Regex("""(?:\s*[-–—]\s*|\s*\()((?:19|20)\d{2})\)?\s*$""")
+        private val normalizeNonWord = Regex("""[^\p{L}\p{N}]+""")
+        private val combiningMarks = Regex("""\p{M}+""")
         @Volatile private var cached: ImportedMovieSources? = null
 
         fun get(context: Context): ImportedMovieSources {
@@ -48,10 +60,11 @@ internal class ImportedMovieSources private constructor(
             return synchronized(this) {
                 cached ?: run {
                     val parsed = try {
-                        context.applicationContext.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).use(::parse)
+                        context.applicationContext.assets.open(ASSET_NAME)
+                            .bufferedReader(Charsets.UTF_8).use(::parse)
                     } catch (e: Exception) {
                         Log.e(TAG, "Unable to load the supplied movie link index", e)
-                        ImportedMovieSources(emptyMap())
+                        ImportedMovieSources(emptyMap(), emptyMap())
                     }
                     cached = parsed
                     parsed
@@ -59,31 +72,70 @@ internal class ImportedMovieSources private constructor(
             }
         }
 
-        /** Imports only actual entries with an exact TMDB movie ID and supported HTTPS HLS URL. */
+        private fun titleYearKey(name: String, declaredYear: String?): String? {
+            // Read the year before cleaning: provider title sanitizers can erase the
+            // separator in "Film - 2021", making the otherwise exact date unrecognizable.
+            val rawYear = trailingYear.find(name)
+            val year = declaredYear?.takeIf { it.matches(Regex("""(?:19|20)\d{2}""")) }
+                ?: rawYear?.groupValues?.get(1)
+                ?: return null
+            val withoutRawYear = rawYear?.let { name.removeRange(it.range) } ?: name
+            val withoutYear = trailingYear.replace(cleanVodTitle(withoutRawYear), "")
+            val normalized = Normalizer.normalize(withoutYear, Normalizer.Form.NFKD)
+                .replace(combiningMarks, "")
+                .lowercase(Locale.ROOT)
+                .replace(normalizeNonWord, " ")
+                .trim()
+            if (normalized.isEmpty()) return null
+            // Providers often omit an English or Portuguese opening article:
+            // "The Matrix Resurrections" becomes "Matrix Resurrections".
+            // Only use this with an exact release-year match; collisions are excluded in parse().
+            val words = normalized.split(' ')
+            val title = if (words.size >= 2 && words.first() in
+                setOf("the", "a", "an", "o", "os", "as", "um", "uma")) {
+                words.drop(1).joinToString(" ")
+            } else normalized
+            return "$title|$year"
+        }
+
+        /** Only actual supplied entries are imported; a title with no verified URL is excluded. */
         fun parse(reader: Reader): ImportedMovieSources {
             val links = LinkedHashMap<String, String>()
-            var pendingMovieId: String? = null
+            val byTitleYear = LinkedHashMap<String, String>()
+            val ambiguous = HashSet<String>()
+            var pending: Triple<String, String, String>? = null
+
             reader.buffered().useLines { lines ->
                 lines.forEach { line ->
                     val entry = movieEntry.matchEntire(line)
                     if (entry != null) {
-                        pendingMovieId = entry.groupValues[1]
+                        pending = Triple(entry.groupValues[1], entry.groupValues[2], entry.groupValues[3])
                     } else {
                         val url = line.trim()
                         if (url.startsWith("https://")) {
-                            val movieId = pendingMovieId
-                            if (movieId != null && allowedHlsUrl.matches(url)) {
+                            val (title, year, movieId) = pending ?: Triple("", "", "")
+                            if (movieId.isNotEmpty() && allowedHlsUrl.matches(url)) {
                                 val prior = links.putIfAbsent(movieId, url)
                                 require(prior == null || prior == url) {
                                     "Conflicting streams for TMDB movie $movieId"
                                 }
+                                val key = titleYearKey(title, year)
+                                if (key != null && key !in ambiguous) {
+                                    val existing = byTitleYear[key]
+                                    if (existing != null && existing != movieId) {
+                                        byTitleYear.remove(key)
+                                        ambiguous.add(key)
+                                    } else if (existing == null) {
+                                        byTitleYear[key] = movieId
+                                    }
+                                }
                             }
-                            pendingMovieId = null
+                            pending = null
                         }
                     }
                 }
             }
-            return ImportedMovieSources(links)
+            return ImportedMovieSources(links, byTitleYear)
         }
     }
 }

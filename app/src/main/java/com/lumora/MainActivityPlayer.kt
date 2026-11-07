@@ -1828,6 +1828,7 @@ private fun MainActivity.switchToGameBroadcast(target: Channel) {
  */
 private fun MainActivity.versionLabelFor(source: FoundSource): String {
     val base = when (source) {
+        is FoundSource.FromImported -> "Cinejoy  ·  HLS"
         is FoundSource.FromSite -> "${source.source.providerName} · ${source.source.server.name}"
         is FoundSource.FromPlugin -> listOfNotNull(
             StreamQuality.label(source.result.quality, source.result.title) ?: source.title,
@@ -1859,6 +1860,7 @@ private fun MainActivity.versionLabelFor(source: FoundSource): String {
  */
 private fun MainActivity.torrentTransportLabel(source: FoundSource): String? {
     val usesTorrent = when (source) {
+        is FoundSource.FromImported -> false
         is FoundSource.FromSite -> false
         is FoundSource.FromPlugin -> source.plugin.resolvesNatively
         is FoundSource.FromStremio -> source.stream.url == null

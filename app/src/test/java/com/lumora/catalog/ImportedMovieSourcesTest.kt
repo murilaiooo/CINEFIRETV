@@ -51,6 +51,39 @@ class ImportedMovieSourcesTest {
         assertNull(realIndex().sourceFor(withoutLink.copy(mediaType = MediaType.SERIES, tmdbId = "155")))
     }
 
+    @Test fun providerMovieWithoutTmdbIdMatchesOnlyExactTitleAndYear() {
+        val providerCopy = Channel(
+            id = "iracemaflix:matrix-resurrections",
+            name = "Matrix Resurrections - 2021",
+            url = "",
+            mediaType = MediaType.MOVIE,
+            tmdbId = null,
+        )
+        val result = realIndex().sourceFor(providerCopy)
+        assertNotNull(result)
+        assertEquals("importedvod:movie:624860", result?.id)
+        assertEquals("624860", result?.tmdbId)
+        assertEquals(
+            "https://lightspeed.st/hls/4bd78fbf-18f7-4436-8069-aa457de54ad7/1/master.m3u8",
+            result?.url,
+        )
+    }
+
+    @Test fun yearAndAuthoritativeIdProtectAgainstWrongFilm() {
+        val actualMovie = Channel(
+            id = "provider:matrix",
+            name = "Matrix Resurrections - 2021",
+            url = "",
+            mediaType = MediaType.MOVIE,
+            tmdbId = null,
+        )
+        val index = realIndex()
+        assertNull(index.sourceFor(actualMovie.copy(name = "Matrix Resurrections")))
+        assertNull(index.sourceFor(actualMovie.copy(name = "Matrix Resurrections - 1999")))
+        assertNull(index.sourceFor(actualMovie.copy(tmdbId = "11111111")))
+        assertNull(index.sourceFor(actualMovie.copy(mediaType = MediaType.SERIES)))
+    }
+
     @Test fun finalRecordedMovieIsNotDropped() {
         val last = Channel(
             id = "tmdb:movie:614479",
