@@ -76,7 +76,9 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
             }
             val activity = startActivitySync(intent)
             if (mode in FOCUS_MODES) {
-                val summary = if (mode == "seriesui") SeriesSeasonsUiAudit.run(this, activity as com.lumora.MainActivity)
+                val summary = if (mode == "seriesrowplayback") SeriesRowToPlayerAudit.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "seriesmasslive") SeriesMassLiveUiAudit.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "seriesui") SeriesSeasonsUiAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "seriesplayback") SeriesEpisodePlaybackAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "unifiedsearch") UnifiedSearchAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "sourcepreflight") SourcePreflightAudit.run(activity as com.lumora.MainActivity)
@@ -227,7 +229,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
-            "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
+            "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
             "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }

@@ -67,24 +67,51 @@ internal object SeriesEpisodePlaybackAudit {
                     onResolved = null, onlySource = src,
                 ).start()
             }
-            val deadline = SystemClock.elapsedRealtime() + 24_000L
+            val deadline = SystemClock.elapsedRealtime() + 32_000L
             var state = health.status(src)
+            var firstPosition: Long? = null
+            var playingConfirmed = false
+            var current: Channel? = null
+            var playerState = -1
+            var elapsedPosition = 0L
             while (SystemClock.elapsedRealtime() < deadline) {
-                state = health.status(src)
-                if (state == GREEN) break
-                if (state == "\uD83D\uDD34") break
-                SystemClock.sleep(350)
+                val snapshot = instrumentation.onMainThread {
+                    current = activity.nowPlayingChannel
+                    val player = activity.playerManager.getExoPlayer()
+                    playerState = player.playbackState
+                    Triple(player.isPlaying, player.currentPosition, activity.isPlayerVisible)
+                }
+                val correct = current?.episodeNum == pick.episode &&
+                    current?.season == pick.season &&
+                    current?.url == src.channel.url &&
+                    current?.tmdbId == pick.id
+                if (correct && snapshot.first && snapshot.third &&
+                    playerState == androidx.media3.common.Player.STATE_READY
+                ) {
+                    if (firstPosition == null) firstPosition = snapshot.second
+                    elapsedPosition = snapshot.second - (firstPosition ?: snapshot.second)
+                    if (elapsedPosition >= 1_500L) {
+                        playingConfirmed = true
+                        break
+                    }
+                } else {
+                    firstPosition = null
+                }
+                SystemClock.sleep(300)
             }
-            val current = instrumentation.onMainThread { activity.nowPlayingChannel }
+            state = health.status(src)
             val correct = current?.episodeNum == pick.episode &&
-                current.season == pick.season &&
-                current.url == src.channel.url &&
-                current.tmdbId == pick.id
-            val line = "${pick.title} S${pick.season}E${pick.episode}: status=$state exactMetadata=$correct"
+                current?.season == pick.season &&
+                current?.url == src.channel.url &&
+                current?.tmdbId == pick.id
+            val line = "${pick.title} S${pick.season}E${pick.episode}: " +
+                "state=$playerState advancedMs=$elapsedPosition status=$state " +
+                "exactMetadata=$correct playingConfirmed=$playingConfirmed"
             Log.i(TAG, line)
             playback += line
-            check(correct) { "Cross-episode/cross-series playback: $line; player=$current" }
-            check(state == GREEN) { "Stream did not confirm video: $line" }
+            check(correct && playingConfirmed) {
+                "Wrong episode or unverified playback: $line; nowPlaying=$current"
+            }
             played++
         }
         val summary = "PASS realSeriesCatalog=true tmdbSeasonTrees=${shows.size} " +
