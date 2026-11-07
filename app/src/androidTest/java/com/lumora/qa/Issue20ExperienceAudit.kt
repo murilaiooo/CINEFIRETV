@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.MainActivity
 import com.lumora.R
 import com.lumora.showPlayerFor
+import com.lumora.showSearchDialog
 import com.lumora.updateVersionsButtonVisibility
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
@@ -259,7 +260,8 @@ internal class Issue20ExperienceAudit(
     }
 
     private fun openSyntheticResult(query: String, expectedUrl: String? = null) {
-        press(KeyEvent.KEYCODE_SEARCH)
+        if (main { activity.catalogBrowser?.isShown == true }) main { activity.showSearchDialog() }
+        else press(KeyEvent.KEYCODE_SEARCH)
         await("Search fixture opens") { activity.activeSearchOverlay != null && valid() }
         val previousLength = main { activity.activeSearchOverlay!!.view.findViewById<TextView>(R.id.searchInput).text.length }
         repeat(previousLength) { press(KeyEvent.KEYCODE_DEL, 10) }

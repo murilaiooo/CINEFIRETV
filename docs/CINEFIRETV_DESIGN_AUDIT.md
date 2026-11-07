@@ -68,3 +68,10 @@ Do not present this work as a completed full-screen redesign. Preserve private d
 [Windows-local experience evidence](qa/ISSUE20_EXPERIENCE_STABILIZATION.md) extends the native D-pad audit to Live, Movies, Series, Search, Player and Settings. Private captures exposed a stale empty-state message over populated VOD cards; a failing assertion reproduced it, and post-fix captures verify its removal. Search during startup also required a real catalog-publication refresh. No visual redesign or physical-TV acceptance is claimed; licensing and full release gates remain open.
 
 Final continuation also reproduced and fixed asynchronous Home focus theft and caption/control overlap. The 7-key Home and 13-key caption viewport regressions PASS; private captures verify captions above controls and full-height captions after auto-hide. Fourteen Settings sections each received actual D-pad content entry. All-state, additional-layout and physical-device acceptance remain PARTIAL.
+
+
+## Cinejoy discovery for Android TV, 2026-11-07
+
+The native catalog extends Midnight Sapphire with a cinematic hero, 32dp safe gutters, a protected top navigation band, square provider logos, landscape upcoming films, and a portrait discovery grid. Focus and provider type selection have separate treatments. Live TV is in the top bar and continues through the existing Live surface.
+
+[Local verification and comparisons](qa/CINEJOY_CATALOG_2026-11-07.md) record the actual EGO Lite and Android 9 captures, independent design review, catalog/playback boundary and scope of testing.

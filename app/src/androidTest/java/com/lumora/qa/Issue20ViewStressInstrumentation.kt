@@ -49,7 +49,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         try {
             val mode = options.getString("testMode", "navigation")
             check(mode == "navigation" || mode == "backup" || mode in FOCUS_MODES) { "Unsupported testMode: $mode" }
-            val expectedPackage = if (mode == "backup" || mode == "empty") "com.lumora.qa" else "com.lumora.debug"
+            val expectedPackage = if (mode == "catalogsourcefree") "com.lumora.catalogqa" else if (mode == "backup" || mode == "empty") "com.lumora.qa" else "com.lumora.debug"
             check(targetContext.packageName == expectedPackage) {
                 "Unsafe target: expected isolated package $expectedPackage"
             }
@@ -76,7 +76,12 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
             }
             val activity = startActivitySync(intent)
             if (mode in FOCUS_MODES) {
-                val summary = if (mode == "home") Issue20HomeFocusAudit.run(this, activity)
+                val summary = if (mode == "catalogintegration") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runIntegration()
+                    else if (mode == "catalogplayback") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runPlayback()
+                    else if (mode == "catalogsourcefree") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runSourceFree()
+                    else if (mode == "catalogcontrols") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).runControls()
+                    else if (mode == "catalog") CatalogDiscoveryAudit(this, activity as com.lumora.MainActivity).run(seconds)
+                    else if (mode == "home") Issue20HomeFocusAudit.run(this, activity)
                     else if (mode == "live") Issue20LiveFocusAudit.run(this, activity)
                     else if (mode == "tls") Issue20TlsAudit.run(this)
                     else Issue20ExperienceAudit(this, activity as com.lumora.MainActivity).run(mode)
@@ -215,7 +220,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
-            "home", "live", "movies", "series", "search", "earlysearch",
+            "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
             "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }

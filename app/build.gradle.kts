@@ -139,7 +139,7 @@ android {
         // Neither the user's release nor the existing synthetic debug app is affected.
         create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".qa"
+            applicationIdSuffix = if (providers.gradleProperty("catalogIsolatedQa").orNull == "true") ".catalogqa" else ".qa"
             matchingFallbacks += listOf("debug")
         }
         release {
@@ -157,7 +157,7 @@ android {
     // Android Gradle Plugin generates instrumentation for one build type at a time.
     // Keep normal debug AndroidTest/CI unchanged; opt in to the separate QA app only
     // with -Pissue20IsolatedQa=true when explicitly testing synthetic backup restore.
-    testBuildType = if (providers.gradleProperty("issue20IsolatedQa").orNull == "true") "qa" else "debug"
+    testBuildType = if (providers.gradleProperty("issue20IsolatedQa").orNull == "true" || providers.gradleProperty("catalogIsolatedQa").orNull == "true") "qa" else "debug"
 
     buildFeatures {
         viewBinding = true
