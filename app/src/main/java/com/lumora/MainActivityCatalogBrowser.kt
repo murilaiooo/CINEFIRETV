@@ -6,14 +6,63 @@ import androidx.appcompat.app.AlertDialog
 import com.lumora.catalog.CatalogKind
 import com.lumora.catalog.CatalogRepository
 import com.lumora.catalog.ui.CatalogBrowserView
+import com.lumora.catalog.ui.CatalogTopBar
+import com.lumora.catalog.ui.dp
+import android.view.Gravity
 import com.lumora.model.MediaType
 
 internal fun MainActivity.usesNativeDiscovery()=isTv&&!isSimpleMode()&&!catalogLegacyBypass
+
+/**
+ * TV live channels reuse the very same header class as the catalog.
+ * Only the content below it differs. No duplicate legacy top navigation.
+ */
+internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, selectedIndex: Int = 1) {
+    if (!isTv || isSimpleMode()) return
+    val header = liveCatalogTopBar ?: CatalogTopBar(
+        this,
+        CatalogTopBar.Actions(
+            home = { showNativeDiscovery(null) },
+            live = {
+                val hasMenu = catchupChannels().isNotEmpty() || isMultiviewEnabled()
+                if (hasMenu && activeTab == 0 && !showingSports) showLiveTabMenu()
+                else selectTab(0)
+            },
+            movies = { showNativeDiscovery(CatalogKind.MOVIE) },
+            series = { showNativeDiscovery(CatalogKind.SERIES) },
+            search = { showSearchDialog() },
+            settings = { showProviderSettings() },
+            more = { showCatalogMore() },
+        ),
+        onDown = {
+            val content = when {
+                showingSports -> binding.sportsPane
+                showingCatchup -> binding.catchupContent
+                activeTab == 1 -> binding.seriesContent
+                activeTab == 2 -> binding.filmsContent
+                else -> binding.liveContent
+            }
+            val focused = (content as? androidx.recyclerview.widget.RecyclerView)
+                ?.findViewHolderForAdapterPosition(0)?.itemView
+            if (focused?.requestFocus() != true && !content.requestFocus()) {
+                binding.categorySidebar.requestFocus()
+            }
+        },
+    ).also {
+        binding.mainContent.addView(it, FrameLayout.LayoutParams(-1, dp(72), Gravity.TOP))
+        liveCatalogTopBar = it
+    }
+    header.visibility = View.VISIBLE
+    header.select(selectedIndex)
+    binding.navRail.visibility = View.GONE
+    if (takeFocus) header.post { if (header.isShown) header.focus(selectedIndex) }
+}
 
 /** The metadata surface is a native child of the existing mainContent/detail/player shell. */
 internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolean=true){
     activeSettingsOverlay?.dismiss();activeSearchOverlay?.dismiss()
     showingDiscover=false;showingDownloads=false;hideSports();hideCatchup();releaseLivePreview()
+    liveCatalogTopBar?.visibility = View.GONE
     val browser=catalogBrowser?:run {
         val repository=CatalogRepository(cacheDir,{com.lumora.data.remote.tmdb.TmdbClient.KEYS}).apply{language=tmdbClient.languageTag}
         CatalogBrowserView(this,repository,scope,
@@ -48,6 +97,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
 }
 
 private fun MainActivity.hideLegacyChromeForCatalog() {
+    liveCatalogTopBar?.visibility = View.GONE
     binding.contentColumn.visibility = View.GONE
     binding.navRail.visibility = View.GONE
     binding.emptyState.visibility = View.GONE
@@ -75,6 +125,9 @@ private fun MainActivity.showCatalogMore(){
         getString(R.string.catalog_legacy_search) to {showSearchDialog()},
         getString(R.string.catalog_configure) to {showTmdbKeyDialog{catalogBrowser?.show(null)}},
         getString(R.string.catalog_settings) to {showProviderSettings()}
+    ) + listOfNotNull(
+        (getString(R.string.tab_sports) to { leaveNativeDiscovery(); selectSports() })
+            .takeIf { hasLiveIptvProvider() && binding.tabSports.visibility == View.VISIBLE }
     )
     AlertDialog.Builder(this).setTitle(R.string.catalog_more).setItems(entries.map{it.first}.toTypedArray()){_,index->entries[index].second()}.setNegativeButton(R.string.catalog_cancel,null).show()
 }

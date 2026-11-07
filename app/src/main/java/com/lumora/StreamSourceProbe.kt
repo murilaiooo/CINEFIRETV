@@ -1,6 +1,7 @@
 package com.lumora
 
 import com.lumora.scraper.bridge.ScraperCatalog
+import com.lumora.model.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -36,6 +37,11 @@ internal object StreamSourceProbe {
                 is FoundSource.FromPlugin -> Result.UNKNOWN
             }
         } ?: Result.UNKNOWN
+
+    /** Probe a provider/library version without playing it. */
+    suspend fun checkChannel(channel: Channel): Result = withTimeoutOrNull(5_000L) {
+        probeUrl(channel.url, channel.streamHeaders.orEmpty())
+    } ?: Result.UNKNOWN
 
     private suspend fun probeUrl(url: String, headers: Map<String, String>): Result =
         withContext(Dispatchers.IO) {

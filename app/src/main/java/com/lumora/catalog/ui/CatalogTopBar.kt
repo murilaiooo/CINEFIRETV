@@ -1,0 +1,128 @@
+package com.lumora.catalog.ui
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import com.lumora.R
+
+/**
+ * Single shared top navigation for catalog Home/Movies/Series and Live TV.
+ * The same construction, dimensions, selection indicator and D-pad rules
+ * apply to every main TV browsing section.
+ */
+internal class CatalogTopBar(
+    context: Context,
+    private val actions: Actions,
+    private val onDown: () -> Unit,
+) : FrameLayout(context) {
+    internal data class Actions(
+        val home: () -> Unit,
+        val live: () -> Unit,
+        val movies: () -> Unit,
+        val series: () -> Unit,
+        val search: () -> Unit,
+        val settings: () -> Unit,
+        val more: () -> Unit,
+    )
+
+    val navButtons = ArrayList<View>()
+
+    init {
+        isFocusable = false
+        clipChildren = false
+        clipToPadding = false
+
+        val brand = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        brand.addView(
+            ImageView(context).apply {
+                setImageResource(R.drawable.ic_toolbar_brand)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(context.dp(30), context.dp(30)),
+        )
+        brand.addView(
+            context.label("CINEFIRETV", 17f, true),
+            LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(10) },
+        )
+        addView(brand, LayoutParams(-2, context.dp(48), Gravity.TOP or Gravity.START).apply {
+            leftMargin = context.dp(32)
+            topMargin = context.dp(16)
+        })
+
+        val nav = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = context.surface(26, R.color.surface)
+            setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
+        }
+
+        fun attach(button: View, width: Int) {
+            button.tag = "catalog-navigation"
+            button.setOnKeyListener { _, code, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    onDown()
+                    true
+                } else false
+            }
+            nav.addView(button, LinearLayout.LayoutParams(width, context.dp(42)))
+            navButtons += button
+        }
+
+        fun tab(label: Int, action: () -> Unit) {
+            val button = context.control(context.getString(label), action).apply {
+                contentDescription = context.getString(label)
+            }
+            attach(button, -2)
+        }
+
+        fun icon(drawable: Int, label: Int, action: () -> Unit) {
+            val button = ImageButton(context).apply {
+                id = View.generateViewId()
+                setImageResource(drawable)
+                imageTintList = ColorStateList.valueOf(context.color(R.color.text_primary))
+                contentDescription = context.getString(label)
+                background = context.focusBackground(22)
+                setPadding(context.dp(12), context.dp(12), context.dp(12), context.dp(12))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setOnClickListener { action() }
+            }
+            attach(button, context.dp(44))
+        }
+
+        tab(R.string.catalog_home, actions.home)
+        tab(R.string.catalog_live, actions.live)
+        tab(R.string.catalog_movies, actions.movies)
+        tab(R.string.catalog_series, actions.series)
+        icon(R.drawable.ic_search, R.string.catalog_search, actions.search)
+        icon(R.drawable.ic_settings, R.string.catalog_settings, actions.settings)
+        tab(R.string.catalog_more, actions.more)
+
+        addView(nav, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            rightMargin = context.dp(32)
+            topMargin = context.dp(16)
+        })
+
+        navButtons.forEachIndexed { i, view ->
+            view.nextFocusLeftId = navButtons[(i - 1).coerceAtLeast(0)].id
+            view.nextFocusRightId = navButtons[(i + 1).coerceAtMost(navButtons.lastIndex)].id
+        }
+    }
+
+    fun select(index: Int) {
+        navButtons.forEachIndexed { i, view -> view.isSelected = i == index }
+    }
+
+    fun focus(index: Int) {
+        navButtons[index.coerceIn(navButtons.indices)].requestFocus()
+    }
+}

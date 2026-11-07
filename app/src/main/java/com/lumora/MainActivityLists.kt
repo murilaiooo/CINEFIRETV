@@ -424,6 +424,7 @@ internal fun MainActivity.selectTab(index: Int) {
         setStatus("", visible = false)
         applyStatus()
     }
+    showLegacyCatalogTopBar(selectedIndex = when (index) { 1 -> 3; 2 -> 2; else -> 1 })
 }
 
 // ── Lists ──────────────────────────────────────

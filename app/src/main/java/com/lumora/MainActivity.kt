@@ -1347,6 +1347,8 @@ class MainActivity : AppCompatActivity() {
         onItemLongClick = { item -> onGridItemLongClick(item) }
     ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) }
     internal var catalogBrowser: com.lumora.catalog.ui.CatalogBrowserView? = null
+    /** Shared catalog-style navigation while browsing legacy Live TV / Sports / Catch Up. */
+    internal var liveCatalogTopBar: com.lumora.catalog.ui.CatalogTopBar? = null
     internal var catalogLegacyBypass = false
     internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient()
     /** Discover tile id -> short badge naming the sources that already carry the title.

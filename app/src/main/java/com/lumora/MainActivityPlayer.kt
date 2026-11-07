@@ -588,6 +588,9 @@ internal fun MainActivity.setupPlayerControls() {
             if (isProviderLevelPlaybackError(error)) {
                 noteScannerProviderStreamFailure(nowPlayingChannel)
             }
+            // Associate the failure with this exact URL/episode, not the provider's
+            // entire catalog. A successful HTTP-only probe must not erase it.
+            nowPlayingChannel?.let { StreamSourceHealth(this@setupPlayerControls).channelFailed(it) }
             binding.bufferingSpinner.visibility = View.GONE
             resetStallTracking()
             blackFrameStreak = 0
@@ -647,8 +650,27 @@ internal fun MainActivity.setupPlayerControls() {
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updatePlayPauseIcon()
-            if (isPlaying) mainHandler.post(progressRunnable)
-            else mainHandler.removeCallbacks(progressRunnable)
+            if (isPlaying) {
+                mainHandler.post(progressRunnable)
+                val channel = nowPlayingChannel
+                if (isPlayerVisible && channel != null) {
+                    val player = playerManager.getExoPlayer()
+                    val startedAt = player.currentPosition
+                    val key = StreamSourceHealth(this@setupPlayerControls).channelKey(channel)
+                    mainHandler.postDelayed({
+                        val active = nowPlayingChannel
+                        val current = playerManager.getExoPlayer()
+                        if (isPlayerVisible && active != null &&
+                            StreamSourceHealth(this@setupPlayerControls).channelKey(active) == key &&
+                            current.isPlaying &&
+                            current.playbackState == Player.STATE_READY &&
+                            current.currentPosition - startedAt >= 1_500L
+                        ) {
+                            StreamSourceHealth(this@setupPlayerControls).channelConfirmed(channel)
+                        }
+                    }, 2_600L)
+                }
+            } else mainHandler.removeCallbacks(progressRunnable)
         }
         override fun onCues(cues: androidx.media3.common.text.CueGroup) {
             binding.playerSubtitleView.setCues(cues.cues)
@@ -1779,24 +1801,20 @@ private fun MainActivity.showLiveVersionPicker(playing: Channel) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_no_other_versions_channel), Toast.LENGTH_SHORT).show()
         return
     }
-    val labels = (
-        currentVersionGroup.map { it.name } +
-            others.map { getString(R.string.play_channel_other_broadcast, it.name) }
-        ).toTypedArray()
-    AlertDialog.Builder(this)
-        .setTitle(
-            getString(if (others.isEmpty()) R.string.play_channel_version_title else R.string.versions)
-        )
-        .setSingleChoiceItems(labels, currentVersionIndex) { dialog, which ->
+    val entries = currentVersionGroup.map { VersionHealthEntry(it.name, channel = it) } +
+        others.map { VersionHealthEntry(
+            getString(R.string.play_channel_other_broadcast, it.name), channel = it,
+        ) }
+    showHealthVersionDialog(
+        getString(if (others.isEmpty()) R.string.play_channel_version_title else R.string.versions),
+        entries, currentVersionIndex,
+    ) { which ->
             if (which < currentVersionGroup.size) {
                 switchToVersionIndex(which)
             } else {
                 switchToGameBroadcast(others[which - currentVersionGroup.size])
             }
-            dialog.dismiss()
         }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
 }
 
 /**
@@ -1891,10 +1909,13 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_no_other_versions_title), Toast.LENGTH_SHORT).show()
         return
     }
-    val labels = (versions.mapIndexed { index, version -> versionChipLabel(version, index) } +
-        sources.map { versionLabelFor(it) } +
-        listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }) +
-        listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind })).toTypedArray()
+    val entries = versions.mapIndexed { index, version ->
+        VersionHealthEntry(versionChipLabel(version, index), channel = version)
+    } + sources.map { VersionHealthEntry(versionLabelFor(it), source = it) } +
+        listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }
+            ?.let { VersionHealthEntry(it) }) +
+        listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind }
+            ?.let { VersionHealthEntry(it) })
     val currentVersionIndex = versions.indexOfFirst { it.sameCatalogIdentity(playing) }
     val currentSourceIndex = sources.indexOfFirst { it.key() == playingFoundSourceKey }
     val torrentMenuIndex = versions.size + sources.size
@@ -1909,10 +1930,7 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
     // The replacement is a different item with its own saved-position key, so the current
     // position is carried across by hand - otherwise switching source mid-film restarts it.
     val resumeMs = playerManager.currentPosition.takeIf { it > 0 }
-    AlertDialog.Builder(this)
-        .setTitle(getString(R.string.play_version_title))
-        .setSingleChoiceItems(labels, currentIndex) { dialog, which ->
-            dialog.dismiss()
+    showHealthVersionDialog(getString(R.string.play_version_title), entries, currentIndex) { which ->
             when {
                 which < versions.size -> if (which != currentVersionIndex) {
                     suppressVodQualityWatchForCurrentTitle()
@@ -1940,8 +1958,6 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
                 )
             }
         }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
 }
 
 /**
@@ -1955,17 +1971,13 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
  */
 internal fun MainActivity.showTorrentPicker(playing: Channel, torrents: List<FoundSource>) {
     val currentIndex = torrents.indexOfFirst { it.key() == playingFoundSourceKey }
-    AlertDialog.Builder(this)
-        .setTitle(getString(R.string.play_torrent_version_title))
-        .setSingleChoiceItems(torrents.map { versionLabelFor(it) }.toTypedArray(), currentIndex) { dialog, which ->
-            dialog.dismiss()
+    val entries = torrents.map { VersionHealthEntry(versionLabelFor(it), source = it) }
+    showHealthVersionDialog(getString(R.string.play_torrent_version_title), entries, currentIndex) { which ->
             val pick = torrents[which]
-            if (pick.key() == playingFoundSourceKey) return@setSingleChoiceItems
+            if (pick.key() == playingFoundSourceKey) return@showHealthVersionDialog
             suppressVodQualityWatchForCurrentTitle()
             playFoundSource(lastFindItem ?: playing, pick, lastFindSeason, lastFindEpisode)
         }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
 }
 
 /**
@@ -2009,10 +2021,13 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_no_other_versions_series), Toast.LENGTH_SHORT).show()
         return
     }
-    val labels = (versions.mapIndexed { index, version -> versionChipLabel(version, index) } +
-        sources.map { versionLabelFor(it) } +
-        listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }) +
-        listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind })).toTypedArray()
+    val entries = versions.mapIndexed { index, version ->
+        VersionHealthEntry(versionChipLabel(version, index), channel = version)
+    } + sources.map { VersionHealthEntry(versionLabelFor(it), source = it) } +
+        listOfNotNull(torrentMenuLabel(torrents).takeIf { torrents.isNotEmpty() }
+            ?.let { VersionHealthEntry(it) }) +
+        listOfNotNull(getString(R.string.play_find_and_play).takeIf { canFind }
+            ?.let { VersionHealthEntry(it) })
     val currentVersionIndex = versions.indexOfFirst { it.sameCatalogIdentity(series) }
     val currentSourceIndex = sources.indexOfFirst { it.key() == playingFoundSourceKey }
     val torrentMenuIndex = versions.size + sources.size
@@ -2030,19 +2045,16 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
     // at all from the Play button (whose queue is the whole cross-season chain).
     val seasonNum = seasonNumberOf(playing)
     val queueSeasonSize = currentEpisodeQueue.size.takeIf { it > 0 }
-    AlertDialog.Builder(this)
-        .setTitle(getString(R.string.play_series_version_title))
-        .setSingleChoiceItems(labels, currentIndex) { dialog, which ->
-            dialog.dismiss()
+    showHealthVersionDialog(getString(R.string.play_series_version_title), entries, currentIndex) { which ->
             // Find & Play searches for the episode that is actually playing, rather than
             // asking again which one - it's already on screen.
             if (which >= torrentMenuIndex + (if (torrents.isNotEmpty()) 1 else 0)) {
                 showFindStreamDialog(series, seasonNum, episodeNum)
-                return@setSingleChoiceItems
+                return@showHealthVersionDialog
             }
             if (which == torrentMenuIndex && torrents.isNotEmpty()) {
                 showTorrentPicker(playing, torrents)
-                return@setSingleChoiceItems
+                return@showHealthVersionDialog
             }
             if (which >= versions.size) {
                 val pick = sources[which - versions.size]
@@ -2052,9 +2064,9 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
                     // what the picked site is asked for again.
                     playFoundSource(lastFindItem ?: series, pick, lastFindSeason, lastFindEpisode)
                 }
-                return@setSingleChoiceItems
+                return@showHealthVersionDialog
             }
-            if (which == currentVersionIndex) return@setSingleChoiceItems
+            if (which == currentVersionIndex) return@showHealthVersionDialog
             val target = versions[which]
             suppressVodQualityWatchForCurrentTitle()
             com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_loading_version, versionChipLabel(target, which)), Toast.LENGTH_SHORT).show()
@@ -2066,8 +2078,6 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
                 }
             }
         }
-        .setNegativeButton(getString(R.string.cancel), null)
-        .let(::showControlsDialog)
 }
 
 /**

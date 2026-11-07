@@ -24,8 +24,17 @@ internal object SourceHealthAudit {
         }
         val matrix = movie("603", "The Matrix")
         val parasite = movie("496243", "Parasite")
+        val localVersion = matrix.channel
+        val differentVersion = localVersion.copy(url = parasite.channel.url)
+        val otherEpisode = localVersion.copy(season = 2, episodeNum = 2)
+        val keysForLibrary = listOf(localVersion, differentVersion, otherEpisode)
         val prefs = activity.getSharedPreferences("cinefire_source_health", Context.MODE_PRIVATE)
-        val keys = listOf(
+        val healthForKeys = StreamSourceHealth(activity)
+        val localKeys = keysForLibrary.flatMap { channel ->
+            val key = healthForKeys.channelKey(channel)
+            listOf("verified:v2:$key", "fail:$key", "probe:v1:$key", "probe_fail:v1:$key")
+        }
+        val keys = localKeys + listOf(
             "verified:v2:${matrix.key()}", "fail:${matrix.key()}",
             "probe:v1:${matrix.key()}", "probe_fail:v1:${matrix.key()}",
             "verified:v2:${parasite.key()}", "fail:${parasite.key()}",
@@ -39,6 +48,24 @@ internal object SourceHealthAudit {
             val health = StreamSourceHealth(activity)
             check(health.status(matrix, now) == "\uD83D\uDFE1") { "Unplayed stream must be yellow" }
             check(health.priority(matrix, now) == 300)
+            // The in-player Versions menu tracks direct provider copies separately,
+            // without pretending a discovered URL is already playable.
+            check(health.channelKey(localVersion) != health.channelKey(differentVersion))
+            check(health.channelKey(localVersion) != health.channelKey(otherEpisode))
+            check(health.channelStatus(localVersion, now) == "\uD83D\uDFE1")
+            health.channelPreflightPassed(localVersion, now)
+            check(health.channelStatus(localVersion, now) == "\uD83D\uDFE2")
+            check(health.channelStatus(differentVersion, now) == "\uD83D\uDFE1")
+            check(health.channelStatus(otherEpisode, now) == "\uD83D\uDFE1")
+            health.channelFailed(localVersion, now + 1000)
+            check(health.channelStatus(localVersion, now + 1000) == "\uD83D\uDD34")
+            health.channelPreflightPassed(localVersion, now + 2000)
+            check(health.channelStatus(localVersion, now + 2000) == "\uD83D\uDD34") {
+                "HTTP preflight cannot erase an actual player failure"
+            }
+            health.channelConfirmed(localVersion, now + 3000)
+            check(health.channelStatus(localVersion, now + 3000) == "\uD83D\uDFE2")
+            check(health.channelStatus(localVersion, now + 31L * 60 * 1000) == "\uD83D\uDFE1")
             health.failed(matrix, now)
             check(health.status(matrix, now) == "\uD83D\uDD34")
             check(health.priority(matrix, now) < 0)

@@ -134,7 +134,13 @@ internal fun MainActivity.showLiveTabMenu() {
     // Flies out to the right of the Live TV row in the navigation rail, level with it,
     // rather than dropping down over the destinations below it.
     val gap = (12 * resources.displayMetrics.density).toInt()
-    popup.showAsDropDown(binding.tabLive, binding.tabLive.width + gap, -binding.tabLive.height)
+    val sharedTab = liveCatalogTopBar?.takeIf { it.isShown }?.navButtons?.getOrNull(1)
+    if (sharedTab != null) {
+        // Shared Cinefire TV catalog header: dropdown hangs under the visible Live tab.
+        popup.showAsDropDown(sharedTab, 0, 0)
+    } else {
+        popup.showAsDropDown(binding.tabLive, binding.tabLive.width + gap, -binding.tabLive.height)
+    }
     // Landing on the pane you are already in is the no-op choice; open on the first other
     // row that exists (Multiview above Catch Up), falling back to Live TV.
     val initial = when {
@@ -175,6 +181,7 @@ internal fun MainActivity.selectCatchup() {
     binding.catchupContent.visibility = View.VISIBLE
     ensureCatchupColumnsWired()
     showCatchupCategories()
+    showLegacyCatalogTopBar(takeFocus = false)
     updateCatchupTabVisibility()
     applyStatus()
 }

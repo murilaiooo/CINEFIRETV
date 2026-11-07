@@ -2,6 +2,8 @@ package com.lumora
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.lumora.model.Channel
+import java.security.MessageDigest
 
 /**
  * Persistent playback history without slow network probes. READY / first rendered frame proves
@@ -55,18 +57,25 @@ internal class StreamSourceHealth(context: Context) {
     }
 
     /** Only actual playback or verified MEDIA BYTES are green, never search results. */
-    fun status(source: FoundSource, now: Long = System.currentTimeMillis()): String {
-        val played = prefs.getLong("verified:v2:${source.key()}", 0)
-        val checked = prefs.getLong("probe:v1:${source.key()}", 0)
-        val failure = prefs.getLong("fail:${source.key()}", 0)
-        val probeFailure = prefs.getLong("probe_fail:v1:${source.key()}", 0)
+    fun status(source: FoundSource, now: Long = System.currentTimeMillis()): String =
+        statusForKey(source.key(), now)
+
+    private fun statusForKey(key: String, now: Long): String {
+        val played = prefs.getLong("verified:v2:$key", 0)
+        val checked = prefs.getLong("probe:v1:$key", 0)
+        val failure = prefs.getLong("fail:$key", 0)
+        val probeFailure = prefs.getLong("probe_fail:v1:$key", 0)
         val recentSuccess = maxOf(
             played.takeIf { now - it in 0..STATUS_TTL_MS } ?: 0L,
             checked.takeIf { now - it in 0..PREFLIGHT_TTL_MS } ?: 0L,
         )
         val recentFailure = maxOf(
-            failure.takeIf { now - it in 0..FAILURE_TTL_MS } ?: 0L,
-            probeFailure.takeIf { now - it in 0..PREFLIGHT_TTL_MS } ?: 0L,
+            // A later successful playback permanently supersedes an older failure.
+            // When success expires, the source becomes yellow, not falsely red again.
+            failure.takeIf { it > played && now - it in 0..FAILURE_TTL_MS } ?: 0L,
+            probeFailure.takeIf {
+                it > maxOf(played, checked) && now - it in 0..PREFLIGHT_TTL_MS
+            } ?: 0L,
         )
         return when {
             // A later network probe cannot erase an actual decoder/player failure.
@@ -90,6 +99,45 @@ internal class StreamSourceHealth(context: Context) {
         val familyScore = ((good - bad).coerceIn(-4, 4) * 15)
         return cinejoyBonus + titleScore + familyScore
     }
+
+    /** Exact library version identity, including its episode and stream URL. */
+    fun channelKey(channel: Channel): String {
+        val raw = "${channel.mediaType}|${channel.id}|${channel.season}|${channel.episodeNum}|${channel.url}"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
+            .take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return "library:v1:$digest"
+    }
+
+    fun channelConfirmed(channel: Channel, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("verified:v2:${channelKey(channel)}", now).apply()
+    }
+
+    fun channelFailed(channel: Channel, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("fail:${channelKey(channel)}", now).apply()
+    }
+
+    fun channelPreflightPassed(channel: Channel, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("probe:v1:${channelKey(channel)}", now).apply()
+    }
+
+    fun channelPreflightFailed(channel: Channel, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("probe_fail:v1:${channelKey(channel)}", now).apply()
+    }
+
+    fun channelNeedsProbe(channel: Channel, now: Long = System.currentTimeMillis()): Boolean {
+        if (!channel.url.startsWith("http://", true) && !channel.url.startsWith("https://", true)) return false
+        val key = channelKey(channel)
+        val success = prefs.getLong("probe:v1:$key", 0)
+        val failure = prefs.getLong("probe_fail:v1:$key", 0)
+        val played = prefs.getLong("verified:v2:$key", 0)
+        val playerFailure = prefs.getLong("fail:$key", 0)
+        if (playerFailure > played && now - playerFailure in 0..FAILURE_TTL_MS) return false
+        return now - maxOf(success, failure, played) !in 0..PREFLIGHT_TTL_MS
+    }
+
+    fun channelStatus(channel: Channel, now: Long = System.currentTimeMillis()): String =
+        statusForKey(channelKey(channel), now)
 
     companion object {
         private const val STATUS_TTL_MS = 30L * 60 * 1000

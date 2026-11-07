@@ -45,8 +45,20 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         isFocusable=false;descendantFocusability=FOCUS_AFTER_DESCENDANTS
     }
     private val adapter=CatalogFeedAdapter(feed,images,scope,this)
-    private val nav=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;background=context.surface(26,R.color.surface);setPadding(context.dp(4),context.dp(4),context.dp(4),context.dp(4))}
-    private val navButtons=ArrayList<View>()
+    private val topBar = CatalogTopBar(
+        context,
+        CatalogTopBar.Actions(
+            home = { show(null) },
+            live = live,
+            movies = { show(CatalogKind.MOVIE) },
+            series = { show(CatalogKind.SERIES) },
+            search = { searchDialog() },
+            settings = settings,
+            more = more,
+        ),
+        onDown = { focusContent() },
+    )
+    private val navButtons get() = topBar.navButtons
     private val jobs=LinkedHashMap<String,Job>()
     private val providerFailures=HashSet<String>()
     private var pendingPageFocus:State?=null
@@ -70,31 +82,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
             override fun getSpanSize(position:Int)=if(adapter.currentList.getOrNull(position) is CatalogFeedRow.Card)1 else 7
         }
         addView(feed,LayoutParams(-1,-1).apply { topMargin = context.dp(72) })
-        val brand=LinearLayout(context).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        brand.addView(ImageView(context).apply{setImageResource(R.drawable.ic_toolbar_brand);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(context.dp(30),context.dp(30)))
-        brand.addView(context.label("CINEFIRETV",17f,true),LinearLayout.LayoutParams(-2,-2).apply{leftMargin=context.dp(10)})
-        addView(brand,LayoutParams(-2,context.dp(48),Gravity.TOP or Gravity.START).apply{leftMargin=context.dp(32);topMargin=context.dp(16)})
-        fun tab(label:Int,action:()->Unit){
-            val button=context.control(context.getString(label),action).apply{tag="catalog-navigation";contentDescription=context.getString(label)}
-            nav.addView(button,LinearLayout.LayoutParams(-2,context.dp(42)));navButtons.add(button)
-            button.setOnKeyListener{_,code,event->if(event.action==KeyEvent.ACTION_DOWN&&code==KeyEvent.KEYCODE_DPAD_DOWN){focusContent();true}else false}
-        }
-        tab(R.string.catalog_home){show(null)};tab(R.string.catalog_live,live)
-        tab(R.string.catalog_movies){show(CatalogKind.MOVIE)};tab(R.string.catalog_series){show(CatalogKind.SERIES)}
-        fun icon(icon:Int,label:Int,action:()->Unit){
-            val button=ImageButton(context).apply {
-                id=View.generateViewId();setImageResource(icon);imageTintList=android.content.res.ColorStateList.valueOf(context.color(R.color.text_primary))
-                contentDescription=context.getString(label);background=context.focusBackground(22);setPadding(context.dp(12),context.dp(12),context.dp(12),context.dp(12))
-                isFocusable=true;isFocusableInTouchMode=true;setOnClickListener{action()}
-                setOnKeyListener{_,code,event->if(event.action==KeyEvent.ACTION_DOWN&&code==KeyEvent.KEYCODE_DPAD_DOWN){focusContent();true}else false}
-            }
-            nav.addView(button,LinearLayout.LayoutParams(context.dp(44),context.dp(42)));navButtons.add(button)
-        }
-        icon(R.drawable.ic_search,R.string.catalog_search,::searchDialog)
-        icon(R.drawable.ic_settings,R.string.catalog_settings,settings)
-        tab(R.string.catalog_more,more)
-        addView(nav,LayoutParams(-2,-2,Gravity.TOP or Gravity.END).apply{rightMargin=context.dp(32);topMargin=context.dp(16)})
-        navButtons.forEachIndexed{i,v->v.nextFocusLeftId=navButtons[(i-1).coerceAtLeast(0)].id;v.nextFocusRightId=navButtons[(i+1).coerceAtMost(navButtons.lastIndex)].id}
+        addView(topBar,LayoutParams(-1,context.dp(72),Gravity.TOP))
     }
     fun show(kind:CatalogKind?,takeFocus:Boolean=true) {
         val next=when(kind){null->home;CatalogKind.MOVIE->movies;CatalogKind.SERIES->shows}

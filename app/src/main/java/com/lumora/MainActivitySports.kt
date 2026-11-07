@@ -170,6 +170,7 @@ internal fun MainActivity.selectSports() {
     sportsAdapter.topRowFocusUpTargetId =
         if (binding.tabSports.isShown) R.id.tabSports else R.id.tabLive
     updateTabStyles(binding.tabSports)
+    showLegacyCatalogTopBar(takeFocus = false)
     updateCatchupTabVisibility()
     applyStatus()
     // Entering the tab is the only thing that refreshes the board: the repository decides
