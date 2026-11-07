@@ -255,6 +255,7 @@ internal fun MainActivity.showDiscoverSearchOverlay() {
 
 /** Discover is its own pane (like Downloads): browse/search TMDB, no category sidebar. */
 internal fun MainActivity.selectDiscover() {
+    leaveNativeDiscovery()
     hideCatchup()
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
@@ -497,18 +498,18 @@ internal fun MainActivity.setDiscoverStatus(text: String?) {
  * matches so the version chips can switch between sources. Otherwise the TMDB entry itself opens:
  * the same screen, minus a Play button it has no URL for, with Find Stream as the action.
  */
-internal fun MainActivity.onDiscoverItemClick(item: Channel) {
+internal fun MainActivity.onDiscoverItemClick(item: Channel, playWhenReady: Boolean = false) {
     // Every copy, not the best one: the detail screen needs the whole set for its version chips.
     val versions = catalogVersionsFor(findCatalogMatches(item))
     val match = versions.firstOrNull()
     if (match != null) {
-        showContentDetail(match, versions.takeIf { it.size > 1 })
+        showContentDetail(match, versions.takeIf { it.size > 1 }, playWhenReady = playWhenReady)
         // The Discover tile is tagged with the TMDB id, but showContentDetail stamped
         // detailReturnItemId with the library copy's id - Back then found no tile with that
         // tag and fell back to the tab. Re-point the return id at the tile the user tapped.
         detailReturnItemId = item.playbackSourceIdentity()
     } else {
-        showContentDetail(item)
+        showContentDetail(item, playWhenReady = playWhenReady)
     }
 }
 
@@ -1732,49 +1733,30 @@ private suspend fun MainActivity.tmdbTvIdFor(item: Channel): Int? {
  * Season 0 (specials) is dropped - TMDB lists it first, which would otherwise make it the season
  * the screen opens on.
  */
-internal suspend fun MainActivity.tmdbSeasonsFor(item: Channel): List<Pair<String, List<Channel>>> {
+internal suspend fun MainActivity.tmdbSeasonsFor(
+    item: Channel,
+    eagerDetails: Boolean = true,
+): List<Pair<String, List<Channel>>> {
     val tvId = tmdbTvIdFor(item) ?: return emptyList()
     val seasons = runCatching { tmdbClient.tvSeasons(tvId) }.getOrElse { emptyList() }
         .filter { it.number > 0 && it.episodeCount > 0 }
-    if (seasons.isEmpty()) return emptyList()
-
+    // Browsing without a source only needs the season index and the visible season.
+    // Existing playback paths retain their full cross-season metadata and queue.
     return seasons.map { season ->
-        // Episode titles are a second request per season, so they are fetched rather than
-        // guessed - a list of "Episode 1..10" is not much better than the empty state.
-        val details = runCatching { tmdbClient.tvEpisodes(tvId, season.number) }
-            .getOrElse { emptyMap() }
-        val episodes = (1..season.episodeCount).map { number ->
-            val ep = details[number]
-            Channel(
-                id = "${item.id}:s${season.number}e$number",
-                name = ep?.name?.takeIf { it.isNotBlank() }
-                    ?.let { "E%02d · %s".format(number, it) }
-                    ?: "E%02d".format(number),
-                // No URL on purpose - see this function's kdoc.
-                url = "",
-                posterUrl = ep?.stillUrl ?: item.posterUrl,
-                backdropUrl = item.backdropUrl,
-                mediaType = MediaType.SERIES,
-                episodeNum = number,
-                // The air date is what tells a placeholder for an episode nobody carries yet
-                // apart from one that simply isn't in the library - see util.isUnreleasedEpisode.
-                releaseDate = ep?.airDate,
-                description = ep?.overview,
-                categoryName = item.name,
-                group = item.group,
-            )
-        }
-        // TMDB's own name for the season, but only when it agrees with the number. Most shows
-        // name seasons "Season 3"; an anthology names them after the case ("Murder in the Rocky
-        // Mountains"), and a few name them for the year. Those went on the chip verbatim, so a
-        // series showed "Season 1, Season 2, Season 4, Murder in the Rocky Mountains" - and
-        // since mergeMissingEpisodesFromTmdb reads the season number back out of this label,
-        // a nameless number meant null: sorted last, and every named season colliding on the
-        // same null key.
         val labelNumber = Regex("""\d+""").find(season.name)?.value?.toIntOrNull()
         val label = if (labelNumber == season.number) season.name
             else getString(R.string.list_season_number, season.number)
-        label to episodes
+        val episodes = com.lumora.catalog.catalogEpisodeIndex(item, season.number, season.episodeCount)
+        val metadata = if (eagerDetails) tmdbClient.tvEpisodes(tvId, season.number) else emptyMap()
+        label to episodes.map episodeLoop@ { episode ->
+            val info = metadata[episode.episodeNum] ?: return@episodeLoop episode
+            episode.copy(
+                name = info.name?.takeIf { it.isNotBlank() }?.let { "${episode.name} · $it" } ?: episode.name,
+                posterUrl = info.stillUrl,
+                releaseDate = info.airDate,
+                description = info.overview,
+            )
+        }
     }
 }
 

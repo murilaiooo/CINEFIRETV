@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "reviewed": "2026-11-06",
+  "description": "Independent editorial selections, not a complete award database. Artwork and metadata are loaded from TMDB. Ceremony years and award facts come from official award organizations.",
+  "movies": [
+    {"tmdb_id":872585,"name":"Oppenheimer","award":"Best Picture","ceremony":2024,"source":"https://www.oscars.org/oscars/ceremonies/2024"},
+    {"tmdb_id":545611,"name":"Everything Everywhere All at Once","award":"Best Picture","ceremony":2023,"source":"https://www.oscars.org/oscars/ceremonies/2023"},
+    {"tmdb_id":776503,"name":"CODA","award":"Best Picture","ceremony":2022,"source":"https://www.oscars.org/oscars/ceremonies/2022"},
+    {"tmdb_id":581734,"name":"Nomadland","award":"Best Picture","ceremony":2021,"source":"https://www.oscars.org/oscars/ceremonies/2021"},
+    {"tmdb_id":496243,"name":"Parasite","award":"Best Picture","ceremony":2020,"source":"https://www.oscars.org/oscars/ceremonies/2020"},
+    {"tmdb_id":490132,"name":"Green Book","award":"Best Picture","ceremony":2019,"source":"https://www.oscars.org/oscars/ceremonies/2019"},
+    {"tmdb_id":399055,"name":"The Shape of Water","award":"Best Picture","ceremony":2018,"source":"https://www.oscars.org/oscars/ceremonies/2018"},
+    {"tmdb_id":376867,"name":"Moonlight","award":"Best Picture","ceremony":2017,"source":"https://www.oscars.org/oscars/ceremonies/2017"},
+    {"tmdb_id":314365,"name":"Spotlight","award":"Best Picture","ceremony":2016,"source":"https://www.oscars.org/oscars/ceremonies/2016"},
+    {"tmdb_id":194662,"name":"Birdman","award":"Best Picture","ceremony":2015,"source":"https://www.oscars.org/oscars/ceremonies/2015"}
+  ],
+  "series": [
+    {"tmdb_id":126308,"name":"Shogun","source":"https://www.televisionacademy.com/shows/shogun"},
+    {"tmdb_id":76331,"name":"Succession","source":"https://www.televisionacademy.com/shows/succession"},
+    {"tmdb_id":65494,"name":"The Crown","source":"https://www.televisionacademy.com/shows/crown"},
+    {"tmdb_id":1399,"name":"Game of Thrones","source":"https://www.televisionacademy.com/shows/game-thrones"},
+    {"tmdb_id":69478,"name":"The Handmaid's Tale","source":"https://www.televisionacademy.com/shows/handmaids-tale"},
+    {"tmdb_id":1396,"name":"Breaking Bad","source":"https://www.televisionacademy.com/shows/breaking-bad"},
+    {"tmdb_id":1407,"name":"Homeland","source":"https://www.televisionacademy.com/shows/homeland"},
+    {"tmdb_id":1104,"name":"Mad Men","source":"https://www.televisionacademy.com/shows/mad-men"}
+  ]
+}

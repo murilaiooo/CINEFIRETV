@@ -832,6 +832,11 @@ internal fun MainActivity.showProviderSettings() {
     // Close Search if it's open - the two share the weighted content slot and would otherwise
     // render stacked on top of each other (see showSearchDialog).
     activeSearchOverlay?.dismiss()
+    val returnToCatalog = catalogBrowser?.visibility == View.VISIBLE
+    if (returnToCatalog) {
+        if (isContentDetailVisible) hideContentDetail()
+        leaveNativeDiscovery()
+    }
     val tabBarWasVisible = binding.tabBar.visibility == View.VISIBLE
     val browseChromeViews = listOf(
         binding.tabHome,
@@ -2570,6 +2575,7 @@ internal fun MainActivity.showProviderSettings() {
         // yet - let the tab render empty under the "Loading..." status and let the load's
         // own classifyAndShow fill it in.
         val loadInFlight = providerLoadJob?.isActive == true
+        if (returnToCatalog && resumeNativeDiscovery()) return@setOnDismissListener
         if (!hasProviderEnabled() && !hasPlugin) {
             showEmptyState()
         } else if (allChannels.isEmpty() && !hasPlugin && !loadInFlight) {

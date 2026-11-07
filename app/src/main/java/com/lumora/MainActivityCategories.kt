@@ -302,7 +302,9 @@ internal fun MainActivity.toggleFavoriteVodItem(item: Channel) {
  *  while Home is on screen has to ask for it again or the change isn't visible until the
  *  user leaves and comes back. */
 internal fun MainActivity.refreshHomeShelvesIfShowing() {
-    if (showingHome) homeShelfAdapter.submitList(buildHomeShelves())
+    val browser = catalogBrowser
+    if (browser?.visibility == View.VISIBLE) browser.refreshPersonalization()
+    else if (showingHome) homeShelfAdapter.submitList(buildHomeShelves())
 }
 
 /** Series-shelf counterpart of [refreshHomeShelvesIfShowing]: the merged lead shelf
@@ -1706,6 +1708,8 @@ internal fun MainActivity.updateTabStyles(selected: View, takeFocus: Boolean = t
 }
 
 internal fun MainActivity.selectHome(takeFocus: Boolean = true) {
+    if (usesNativeDiscovery()) { showNativeDiscovery(null, takeFocus); return }
+    leaveNativeDiscovery()
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     showingHome = true

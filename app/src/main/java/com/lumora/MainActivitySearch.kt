@@ -46,6 +46,11 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // two and they render on top of each other. The toolbar stays usable over Settings by
     // design, so opening Search here has to close Settings first.
     activeSettingsOverlay?.dismiss()
+    val returnToCatalog = catalogBrowser?.visibility == View.VISIBLE
+    if (returnToCatalog) {
+        if (isContentDetailVisible) hideContentDetail()
+        leaveNativeDiscovery()
+    }
     val searchView = layoutInflater.inflate(R.layout.dialog_search, null)
     val input = searchView.findViewById<EditText>(R.id.searchInput)
     val touchDevice = isTouchDevice()
@@ -349,6 +354,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         activeSearchOverlay = null
         if (tabBarWasVisible) binding.tabBar.visibility = View.VISIBLE
         when {
+            returnToCatalog && resumeNativeDiscovery() -> Unit
             showingHome -> selectHome()
             showingDiscover -> selectDiscover()
             showingDownloads -> selectDownloads()

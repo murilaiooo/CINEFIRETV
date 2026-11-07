@@ -88,6 +88,7 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
     // it closed. Defer that to the overlay's own dismiss handler (selectHome/selectTab),
     // which re-derives all of it against the now-current state.
     if (activeSettingsOverlay != null || activeSearchOverlay != null) return
+    if (catalogBrowser?.visibility == View.VISIBLE) { catalogBrowser?.refreshPersonalization(); return }
 
     if (hasContent) {
         binding.emptyState.visibility = View.GONE

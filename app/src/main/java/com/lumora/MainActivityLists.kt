@@ -251,7 +251,7 @@ internal fun MainActivity.refreshDownloadsList(focusPosition: Int? = null) {
 /** The screen the app opens on, from Settings → General. Live TV unless the user says
  *  otherwise. */
 internal fun MainActivity.startScreenPref(): String =
-    prefs.getString(PREF_START_SCREEN, START_SCREEN_LIVE) ?: START_SCREEN_LIVE
+    prefs.getString(PREF_START_SCREEN, if (isTv) START_SCREEN_HOME else START_SCREEN_LIVE) ?: START_SCREEN_HOME
 
 /**
  * The tab a start screen means. Home is not a tab (it is a pane of its own), so it has no
@@ -291,6 +291,8 @@ internal fun MainActivity.canApplyStartScreen(screen: String?): Boolean =
     screen != null && activeTab == 0 && !showingHome && !showingDiscover && !showingSports
 
 internal fun MainActivity.selectTab(index: Int) {
+    if (index != 0 && usesNativeDiscovery()) { showNativeDiscovery(if (index == 2) com.lumora.catalog.CatalogKind.MOVIE else com.lumora.catalog.CatalogKind.SERIES); return }
+    leaveNativeDiscovery()
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     activeTab = index
@@ -584,7 +586,7 @@ internal fun MainActivity.playItem(channel: Channel, gameOtherChannels: List<Cha
  *  instead of stopping there. */
 internal fun episodeChain(seasons: List<Pair<String, List<Channel>>>): List<Channel> =
     seasons.flatMap { (_, eps) -> eps.sortedBy { it.episodeNum ?: Int.MAX_VALUE } }
-        .filterNot { isUnreleasedEpisode(it) }
+        .filterNot { isUnreleasedEpisode(it) || com.lumora.catalog.isUnverifiedCatalogEpisode(it) }
 
 /** One series' details and season/episode lists, whichever backend it came from. Jellyfin
  *  and Stalker carry plot/date/rating on the catalog item itself (no per-series detail
@@ -820,7 +822,11 @@ private fun sameScore(a: String?, b: String?): Boolean {
  *  episode list. [versionGroup] carries the duplicate set through when the screen re-opens
  *  on a sibling copy (series only - see the series version chips below), since the map is
  *  keyed by the group's representative and a sibling isn't in it. */
-internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Channel>? = null) {
+internal fun MainActivity.showContentDetail(
+    item: Channel,
+    versionGroup: List<Channel>? = null,
+    playWhenReady: Boolean = false,
+) {
     isContentDetailVisible = true
     // Any opening starts a fresh trail; the person-page return flag is re-armed by
     // openPersonCredit once this call has reset the screen.
@@ -1081,6 +1087,16 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
     // shifts that target, so toggles refresh it. Assigned once wirePlayButton exists
     // (declared below - local funs can't be forward-referenced).
     var playButtonRefresh: (() -> Unit)? = null
+    var requestedPlay = playWhenReady
+    fun startRequestedPlayback() {
+        if (!requestedPlay || playButton.visibility != View.VISIBLE) return
+        requestedPlay = false
+        playButton.post {
+            if (isContentDetailVisible && !isPersonDetailVisible && nowShowingDetailId == item.id && itemsList.adapter === itemAdapter) {
+                playButton.performClick()
+            }
+        }
+    }
 
     // A season chip's checkmark reads checked when every episode in that season is
     // watched. Re-runs after any episode or season toggle.
@@ -1122,7 +1138,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         // from the same store, so they need a refresh too.
         clearUpNextMemo()
         refreshSeriesShelvesIfShowing()
-        if (showingHome) homeShelfAdapter.submitList(buildHomeShelves())
+        refreshHomeShelvesIfShowing()
         // preserveUi: the plain form ends in selectTab(), which clears the selected
         // category, tears the sidebar down and rebuilds the pane from scratch - all
         // behind this detail screen, which then had its season chip yanked out from
@@ -1205,7 +1221,9 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
     fun applyDetails(details: XtreamClient.ContentDetails?) {
         if (details == null) return
         if (!details.releaseDate.isNullOrBlank()) {
-            releaseDateText.text = getString(R.string.list_released, details.releaseDate)
+            val label = if ((com.lumora.util.daysUntilAirDate(details.releaseDate) ?: 0) > 0)
+                R.string.catalog_expected_release else R.string.list_released
+            releaseDateText.text = getString(label, details.releaseDate)
             releaseDateText.visibility = View.VISIBLE
         }
         val hasPlot = !details.plot.isNullOrBlank()
@@ -1335,17 +1353,16 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
      * and enrichment lands underneath it; and only for the season being looked at, so
      * opening a 12-season show costs one request, not twelve.
      *
-     * The enriched copies go to the adapter alone, never back into `seasons`: only
-     * name/description/posterUrl change, and every other consumer of that list keys off
-     * id/url/episodeNum, which are untouched.
+     * Update the canonical season as well as the adapter so Play and auto-advance use the
+     * same air dates as the visible episode cards. Source identity and URLs stay stable.
      */
     fun enrichSeasonFromTmdb(seasons: List<Pair<String, List<Channel>>>, index: Int) {
+        val token = ++seasonEnrichToken
         if (!tmdbClient.hasKey()) return
         val (label, episodes) = seasons.getOrNull(index) ?: return
         if (episodes.none { needsEpisodeMetadata(it, item.name) }) return
         // Bumped per season switch: a slow response for the season the user has already
         // chipped away from must not overwrite the one now on screen.
-        val token = ++seasonEnrichToken
         scope.launch {
             val idJob = tmdbTvIdJob ?: async {
                 item.tmdbTypeAndId()?.takeIf { it.first == "tv" }?.second
@@ -1358,7 +1375,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
             // carrying no digits at all.
             val seasonNumber = Regex("""\d+""").find(label)?.value?.toIntOrNull() ?: (index + 1)
             val meta = tmdbClient.tvEpisodes(tvId, seasonNumber)
-            if (meta.isEmpty() || token != seasonEnrichToken) return@launch
+            if (meta.isEmpty() || token != seasonEnrichToken || nowShowingDetailId != item.id || itemsList.adapter !== itemAdapter) return@launch
             var changed = false
             val merged = episodes.map { ep ->
                 val m = ep.episodeNum?.let { meta[it] } ?: return@map ep
@@ -1385,7 +1402,13 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     ep.copy(name = name, description = description, posterUrl = poster, releaseDate = aired)
                 }
             }
-            if (changed && token == seasonEnrichToken) itemAdapter.submitList(merged)
+            if (changed) {
+                detailSeasons = detailSeasons.mapIndexed { position, season ->
+                    if (position == index) season.first to merged else season
+                }
+                itemAdapter.submitList(merged)
+                playButtonRefresh?.invoke()
+            }
         }
     }
 
@@ -1462,8 +1485,14 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
         // stream as a cmd rather than a URL, so it is not a placeholder and must play directly.
         val mustFind = target.url.isBlank() && target.stalkerCmd.isNullOrBlank() &&
             !item.id.startsWith(AnimeCatalogClient.ID_PREFIX)
+        if (mustFind && !canFindStream(item)) {
+            playButton.visibility = View.GONE
+            statusText.setText(R.string.catalog_no_source)
+            statusText.visibility = View.VISIBLE
+            return
+        }
         val verb = when {
-            mustFind -> R.string.play
+            mustFind -> R.string.find_stream
             selection.isResume -> R.string.list_resume
             else -> R.string.play
         }
@@ -1506,6 +1535,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 updateVersionsButtonVisibility()
             }
         }
+        startRequestedPlayback()
     }
 
     // After a check-toggle moves which episode is "next", the Play button's label and
@@ -1537,14 +1567,19 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                 // part of it, and choosing the library wholesale showed those seasons as
                 // complete when they were one episode of eight. Merged, so what the provider
                 // has plays directly and what it is missing routes to Find Stream.
-                val seasons = if (librarySeasons.all { it.second.isEmpty() }) tmdbSeasonsFor(item)
-                    else mergeMissingEpisodesFromTmdb(item, librarySeasons)
+                val seasons = if (librarySeasons.all { it.second.isEmpty() }) {
+                    tmdbSeasonsFor(item, eagerDetails = canFindStream(item))
+                } else mergeMissingEpisodesFromTmdb(item, librarySeasons)
                 if (nowShowingDetailId != requestedItemId) return@launch
                 detailSeasons = seasons
                 if (seasons.all { it.second.isEmpty() }) {
                     statusText.text = getString(R.string.list_no_episodes)
                 } else {
                     statusText.visibility = View.GONE
+                    if (librarySeasons.all { it.second.isEmpty() } && !canFindStream(item)) {
+                        statusText.setText(R.string.catalog_no_source)
+                        statusText.visibility = View.VISIBLE
+                    }
                     itemsList.visibility = View.VISIBLE
                     // Built for a single-season show too, not just multi-season ones. The
                     // row was the only place the whole-season watched check lives, so a
@@ -1562,9 +1597,9 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                             ).apply { marginEnd = (8 * resources.displayMetrics.density).toInt() }
                             // Chip click still selects the season - unchanged.
-                            chip.setOnClickListener { showSeason(seasons, index) }
+                            chip.setOnClickListener { showSeason(detailSeasons, index) }
                             // The check click only toggles the whole season's watched state.
-                            check.setOnClickListener { toggleSeasonWatched(seasons, index) }
+                            check.setOnClickListener { toggleSeasonWatched(detailSeasons, index) }
                             // Same intra-cell LEFT/RIGHT wiring as the episode row's check:
                             // default focus search won't cross into a focusable child at
                             // the cell's edge, so label <-> check navigate explicitly.
@@ -1662,11 +1697,12 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     versions.any { it.url.isNotBlank() || !it.stalkerCmd.isNullOrBlank() }
                 val mustFind = !playable && canFindStream(item)
                 playButtonLabel.text = when {
-                    mustFind -> getString(R.string.play)
+                    mustFind -> getString(R.string.find_stream)
                     filmProgress != null -> getString(R.string.list_resume)
                     else -> getString(R.string.play)
                 }
                 playButton.visibility = if (playable || mustFind) View.VISIBLE else View.GONE
+                if (!playable && !mustFind) { statusText.setText(R.string.catalog_no_source); statusText.visibility = View.VISIBLE }
                 // Play auto-resolves a source; Search Sources lets the viewer choose first.
                 // Keep both actions independent for catalog-only titles.
                 syncFindStreamButton(item, playButtonOwnsFind = mustFind)
@@ -1690,6 +1726,7 @@ internal fun MainActivity.showContentDetail(item: Channel, versionGroup: List<Ch
                     detailReturnItem = item
                     detailReturnGroup = versionGroup
                 }
+                startRequestedPlayback()
                 if (!isTv) {
                     downloadButton.visibility = View.VISIBLE
                     downloadButton.setOnClickListener { downloadItem(opened) }
@@ -1801,6 +1838,7 @@ internal fun MainActivity.hideContentDetail(restoreMain: Boolean = true) {
         return
     }
     binding.mainContent.visibility = View.VISIBLE
+    if (catalogBrowser?.restoreFocus() == true) { detailReturnItemId = null; return }
     // Back out of a series/film and you should be standing where you left: on that poster,
     // in that shelf, at that scroll position. The list underneath was only hidden, never
     // rebuilt, so the view is still there to focus - restoreTabFocus() (which lands on the
@@ -1870,6 +1908,7 @@ internal fun MainActivity.showEpgSourceListDialog() {
 }
 
 internal fun MainActivity.restoreTabFocus() {
+    if (catalogBrowser?.restoreFocus() == true) return
     val target = when {
         showingHome -> binding.tabHome
         showingDiscover -> binding.tabDiscover

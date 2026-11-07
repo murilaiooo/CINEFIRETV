@@ -349,7 +349,7 @@ internal fun MainActivity.applySimpleModeUi() {
     // Chrome up = something to browse, so the tab bar would be showing in normal mode.
     // Simple mode hides it regardless; the flag still gates the forced tab switch below
     // (with no providers the empty state owns the screen and selectTab would fight it).
-    val chromeUp = hasProviderEnabled() || hasProviderlessSource()
+    val chromeUp = hasProviderEnabled() || hasProviderlessSource() || usesNativeDiscovery()
     if (simple) {
         // Series/Films/Discover/Downloads/Search go; Live TV and Home stay. Catch Up
         // stays reachable through its own chip, gated below same as normal mode.
@@ -445,6 +445,10 @@ internal fun MainActivity.updateDiscoverTabVisibility() {
  *  updateDiscoverTabVisibility(), whose focus-chain fix it overrides where it would
  *  otherwise point at a tab this function just hid. */
 internal fun MainActivity.updateProviderOnlyTabsVisibility() {
+    if (usesNativeDiscovery()) {
+        listOf(binding.tabHome, binding.tabLive, binding.tabSeries, binding.tabFilms).forEach { it.visibility = View.VISIBLE }
+        return
+    }
     val providerAvailable = hasProviderEnabled()
     val pluginAvailable = hasProviderlessSource()
     val catalogVis = if (providerAvailable) View.VISIBLE else View.GONE
@@ -485,6 +489,7 @@ internal fun MainActivity.vodStateChanged() {
  *  on screen is focusable - so without this the D-pad had nothing to land on and stopped
  *  responding entirely (the "can't navigate when nothing's returned" trap). */
 internal fun MainActivity.showEmptyState() {
+    if (usesNativeDiscovery() && activeSettingsOverlay == null && activeSearchOverlay == null) { showNativeDiscovery(null); return }
     binding.contentRow.visibility = View.GONE
     binding.homeContent.visibility = View.GONE
     binding.homeSearchBar.visibility = View.GONE

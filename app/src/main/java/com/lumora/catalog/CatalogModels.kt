@@ -27,6 +27,7 @@ object CatalogJson {
         return Channel(id="tmdb:${kind.path}:$id", name=name, url="", mediaType=kind.mediaType,
             tmdbId=id.toString(),posterUrl=text(o,"poster_path")?.let{"https://image.tmdb.org/t/p/w342$it"},
             backdropUrl=text(o,"backdrop_path")?.let{"https://image.tmdb.org/t/p/w1280$it"},
+            genres=o.optJSONArray("genres")?.let{a->(0 until a.length()).mapNotNull{a.optJSONObject(it)?.let{genre->text(genre,"name")}}},
             description=text(o,"overview"),year=date?.take(4),releaseDate=date,
             rating=o.optDouble("vote_average",0.0).takeIf{it>0.0}?.let{String.format(Locale.US,"%.1f",it)})
     }

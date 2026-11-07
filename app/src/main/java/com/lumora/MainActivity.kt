@@ -1346,6 +1346,8 @@ class MainActivity : AppCompatActivity() {
     internal val filmsGridAdapter = com.lumora.adapter.PosterGridAdapter(
         onItemLongClick = { item -> onGridItemLongClick(item) }
     ) { item -> if (item.isStremioCatalogCard()) onDiscoverItemClick(item) else playItem(item) }
+    internal var catalogBrowser: com.lumora.catalog.ui.CatalogBrowserView? = null
+    internal var catalogLegacyBypass = false
     internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient()
     /** Discover tile id -> short badge naming the sources that already carry the title.
      *  Filled by loadDiscover() off the main thread; empty means "not in your library". */
@@ -1456,7 +1458,7 @@ class MainActivity : AppCompatActivity() {
         // Discover (TMDB browse) instead of the usual Live tab. classifyAndShow's first-paint
         // dispatch reads this flag, so setting it here is enough; it's untouched afterwards,
         // so navigating away and back behaves exactly as it always has.
-        if (!hasProviderEnabled()) showingDiscover = true
+        if (!hasProviderEnabled()) { if (isTv && !isSimpleMode()) showingHome = true else showingDiscover = true }
         // Cheap (no network) - just parses each script's PLUGIN manifest header - but async
         // since it runs the JS engine, so kick it off early rather than on first use.
         // loadSavedProvider()'s gate (see loadAllConfiguredProviders) checks enabledStreamSearchPlugin(),
@@ -2275,6 +2277,7 @@ class MainActivity : AppCompatActivity() {
         // and only once already at the top does the next press go Home. Back on Home itself
         // exits. Leaving the app was previously one press from anywhere, which on a remote
         // is very easy to do by accident.
+        else if (catalogBrowser?.isShown == true) return catalogBrowser?.back() == true
         else if (showingHome) return false
         else if (!isAtSectionTop()) goToSectionTop()
         else goHomeFromBack()
@@ -2689,12 +2692,17 @@ class MainActivity : AppCompatActivity() {
             restoreTabFocus()
             return true
         }
-        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.keyCode == android.view.KeyEvent.KEYCODE_SEARCH) {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_SEARCH) {
             // Many TV/Fire remotes carry a magnifier key; map it straight to search. Not
             // while the player is up (a stray press mid-playback shouldn't drop the video)
             // or with a detail open (search hides contentRow, and the stale isContentDetailVisible
             // would corrupt the Back stack).
-            if (!isPlayerVisible && !isContentDetailVisible && !isPersonDetailVisible) showSearchDialog()
+            if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled &&
+                !isPlayerVisible && !isContentDetailVisible && !isPersonDetailVisible
+            ) {
+                val browser = catalogBrowser
+                if (browser?.isShown == true) browser.openSearch() else showSearchDialog()
+            }
             return true
         }
         if (event.action == android.view.KeyEvent.ACTION_DOWN && isContentDetailVisible && !isPlayerVisible) {

@@ -67,4 +67,42 @@ class CatalogRepositoryTest {
         val page=CatalogJson.page(data,CatalogKind.MOVIE)
         assertEquals(1,page.items.size);assertEquals(500,page.totalPages);assertEquals(2,page.number)
     }
+    @Test fun staleCatalogSurvivesAnOfflineRequest()=runBlocking {
+        val server=MockWebServer();server.start()
+        val dir=Files.createTempDirectory("catalog-stale").toFile()
+        try {
+            val repo=CatalogRepository(dir,{listOf("own-key")},server.url("/").toString())
+            server.enqueue(MockResponse().setBody(body()))
+            repo.page(CatalogQuery(CatalogKind.MOVIE))
+            dir.walk().filter{it.extension=="json"}.forEach{it.setLastModified(System.currentTimeMillis()-7*60*60_000L)}
+            server.enqueue(MockResponse().setResponseCode(503))
+            val offline=repo.page(CatalogQuery(CatalogKind.MOVIE))
+            assertTrue(offline.stale);assertTrue(offline.fromCache);assertEquals("tmdb:movie:42",offline.items.single().id)
+        }finally{server.shutdown()}
+    }
+    @Test fun malformedSuccessfulResponseCannotPoisonThePersistentCache()=runBlocking {
+        val server=MockWebServer();server.start()
+        try {
+            val repo=CatalogRepository(Files.createTempDirectory("catalog-invalid").toFile(),{listOf("own-key")},server.url("/").toString())
+            server.enqueue(MockResponse().setBody("{}"))
+            try{repo.page(CatalogQuery(CatalogKind.MOVIE));fail("invalid page accepted")}catch(_:CatalogFailure){}
+            server.enqueue(MockResponse().setBody(body()))
+            assertEquals(1,repo.page(CatalogQuery(CatalogKind.MOVIE)).items.size)
+            assertEquals(2,server.requestCount)
+        }finally{server.shutdown()}
+    }
+    @Test fun onlyRejectedCredentialsRotateKeys()=runBlocking {
+        val server=MockWebServer();server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(401));server.enqueue(MockResponse().setBody(body()))
+            val repo=CatalogRepository(Files.createTempDirectory("catalog-keys").toFile(),{listOf("rejected","valid")},server.url("/").toString())
+            assertEquals(1,repo.page(CatalogQuery(CatalogKind.MOVIE)).items.size)
+            assertEquals("rejected",server.takeRequest().requestUrl!!.queryParameter("api_key"))
+            assertEquals("valid",server.takeRequest().requestUrl!!.queryParameter("api_key"))
+            server.enqueue(MockResponse().setResponseCode(503))
+            try{repo.page(CatalogQuery(CatalogKind.SERIES));fail("503 accepted")}catch(_:CatalogFailure){}
+            assertEquals(3,server.requestCount)
+        }finally{server.shutdown()}
+    }
+
 }

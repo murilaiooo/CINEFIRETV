@@ -68,7 +68,7 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
     }
     private suspend fun load(request:CatalogRequest,ttl:Long):Reply=withContext(Dispatchers.IO) {
         val identity=baseUrl+request.path+request.params.toSortedMap().toString()
-        cache.get(identity,ttl)?.let{entry->if(runCatching{JSONObject(entry.body)}.isSuccess)return@withContext Reply(entry.body,true,false)}
+        cache.get(identity,ttl)?.let{entry->if(validBody(request,entry.body))return@withContext Reply(entry.body,true,false)}
         try {
             val configured=keys().filter{it.isNotBlank()}.distinct()
             if(configured.isEmpty())throw CatalogFailure(401,"Configure your TMDB API key in Settings")
@@ -80,7 +80,7 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
                     var response=execute(Request.Builder().url(url).build())
                     if(response.code==429) {delay(response.retryAfter.coerceIn(1,10)*1000);response=execute(Request.Builder().url(url).build())}
                     if(response.code in 200..299) {
-                        try {JSONObject(response.body)}catch(e:Exception){throw CatalogFailure(0,"Invalid metadata response",e)}
+                        if(!validBody(request,response.body))throw CatalogFailure(0,"Invalid metadata response")
                         cache.put(identity,response.body);return@withContext Reply(response.body,false,false)
                     }
                     if(response.code!=401&&response.code!=403)throw CatalogFailure(response.code,"Metadata request failed (${response.code})")
@@ -89,11 +89,21 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception) {
-            cache.get(identity,ttl,allowStale=true)?.takeIf{it.ageMs<=7*24*60*60_000L&&runCatching{JSONObject(it.body)}.isSuccess}
+            cache.get(identity,ttl,allowStale=true)?.takeIf{it.ageMs<=7*24*60*60_000L&&validBody(request,it.body)}
                 ?.let{return@withContext Reply(it.body,true,true)}
             throw (e as? CatalogFailure ?: CatalogFailure(0,"Metadata is unavailable. Check your connection and retry.",e))
         }
     }
+    private fun validBody(request:CatalogRequest,body:String):Boolean=runCatching {
+        val value=JSONObject(body)
+        when {
+            value.has("success")&&!value.optBoolean("success")->false
+            request.path.endsWith("/images")->value.optJSONArray("logos")!=null
+            request.path.startsWith("/genre/")->value.optJSONArray("genres")!=null
+            request.path.matches(Regex("/(movie|tv)/[0-9]+"))->value.optInt("id")>0
+            else->value.optJSONArray("results")!=null
+        }
+    }.getOrDefault(false)
     private suspend fun execute(request:Request):HttpReply=suspendCancellableCoroutine {continuation->
         val call=http.newCall(request);continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback {
