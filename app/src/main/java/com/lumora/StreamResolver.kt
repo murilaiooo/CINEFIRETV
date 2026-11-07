@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.lumora.catalog.ImportedMovieSources
+import com.lumora.catalog.ImportedSeriesSources
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.playbackSourceIdentity
@@ -107,10 +108,14 @@ internal class StreamResolver(
         // - one per indexer is the normal setup - so they get a list where the other two get a
         // single answer.
         val stremioAddons = if (onlySource == null) activity.enabledStremioStreamAddons(item) else emptyList()
-        // Imported movie links are a fourth direct source, matched by exact TMDB ID.
-        // They participate in the same picker and fallback queue without changing any provider.
-        val importedMovie = if (onlySource == null) ImportedMovieSources.get(activity).sourceFor(item) else null
-        if (onlySource == null && plugin == null && siteProviders.isEmpty() && stremioAddons.isEmpty() && importedMovie == null) {
+        // Cinejoy sources are scoped to the exact movie ID or to a specific
+        // series TMDB + season + episode. Never reuse a show-level URL for every episode.
+        val imported = if (onlySource != null) null else when (item.mediaType) {
+            MediaType.MOVIE -> ImportedMovieSources.get(activity).sourceFor(item)
+            MediaType.SERIES -> ImportedSeriesSources.get(activity).sourceFor(item, season, episode)
+            else -> null
+        }
+        if (onlySource == null && plugin == null && siteProviders.isEmpty() && stremioAddons.isEmpty() && imported == null) {
             activity.scraperToast(activity.getString(R.string.scraper_no_sources))
             return
         }
@@ -148,7 +153,7 @@ internal class StreamResolver(
         // A manual pick from the Versions picker arrives as a queue of one (see [onlySource]);
         // everything below walks it exactly like a search result.
         onlySource?.let { found += it }
-        importedMovie?.let { found += FoundSource.FromImported(it) }
+        imported?.let { found += FoundSource.FromImported(it) }
         val tried = mutableSetOf<String>()
         // Cleared once a source actually renders. Until then a started source is still on trial.
         var watchdog: Runnable? = null
@@ -276,6 +281,7 @@ internal class StreamResolver(
                 url = url,
                 streamHeaders = headers.ifEmpty { null },
                 episodeNum = episode,
+                season = season ?: item.season,
             )
             if (onResolved != null) {
                 // Resolve-only: nothing is playing, so there is no first frame to wait for and no
@@ -588,7 +594,7 @@ internal class StreamResolver(
 
         dialog.show()
         // Cinejoy can be checked while plugins and providers are still being searched.
-        if (chooseSource) importedMovie?.let { probeSource(FoundSource.FromImported(it)) }
+        if (chooseSource) imported?.let { probeSource(FoundSource.FromImported(it)) }
 
         searchJob = activity.scope.launch {
             // A manual pick has nothing to search - the one queued source is opened and that is
@@ -603,7 +609,7 @@ internal class StreamResolver(
                 maybeShowSourcePicker()
                 return@launch
             }
-            if (importedMovie != null && !chooseSource) tryNext()
+            if (imported != null && !chooseSource) tryNext()
             // Both searches run concurrently and report into the same queue. Neither waits for the
             // other: whichever finds something first is what gets tried first.
             if (plugin != null) {
@@ -957,6 +963,7 @@ internal fun streamSearchYear(item: Channel): String? =
 internal fun MainActivity.canFindStream(item: Channel): Boolean =
     (item.mediaType == MediaType.MOVIE || item.mediaType == MediaType.SERIES) &&
         (ImportedMovieSources.get(this).sourceFor(item) != null ||
+            ImportedSeriesSources.get(this).hasSeries(item) ||
             enabledStreamSearchPlugin(item) != null || scrapersUsable() || enabledStremioStreamAddons(item).isNotEmpty())
 
 /**
