@@ -16,7 +16,8 @@ internal class StreamSourceHealth(context: Context) {
         val key = source.key()
         val family = source.familyKey()
         prefs.edit()
-            .putLong("ok:$key", now)
+            // v2: older READY-only successes must not be shown as confirmed green.
+            .putLong("verified:v2:$key", now)
             .putInt("ok_count:$family", (prefs.getInt("ok_count:$family", 0) + 1).coerceAtMost(1000))
             .apply()
     }
@@ -31,30 +32,55 @@ internal class StreamSourceHealth(context: Context) {
     }
 
     /**
-     * Minimal picker indicator:
-     * green: recently played OR a direct source returned by the current source search;
-     * red: its actual playback failed recently; yellow: the plugin still needs resolving.
-     * A green discovery is a responsiveness hint, not a promise that all segments decode.
+     * Stream preflight evidence: media playlist + first actual segment, without opening
+     * the player. This is not a playback confirmation and expires quickly.
      */
+    fun preflightPassed(source: FoundSource, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("probe:v1:${source.key()}", now).apply()
+    }
+
+    fun preflightFailed(source: FoundSource, now: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("probe_fail:v1:${source.key()}", now).apply()
+    }
+
+    fun needsProbe(source: FoundSource, now: Long = System.currentTimeMillis()): Boolean {
+        val success = prefs.getLong("probe:v1:${source.key()}", 0)
+        val failure = prefs.getLong("probe_fail:v1:${source.key()}", 0)
+        val played = prefs.getLong("verified:v2:${source.key()}", 0)
+        val playerFailure = prefs.getLong("fail:${source.key()}", 0)
+        // If the real player failed, a successful GET of some bytes is NOT proof
+        // the source can decode. Retain red until a real playback succeeds.
+        if (playerFailure > played && now - playerFailure in 0..FAILURE_TTL_MS) return false
+        return now - maxOf(success, failure, played) !in 0..PREFLIGHT_TTL_MS
+    }
+
+    /** Only actual playback or verified MEDIA BYTES are green, never search results. */
     fun status(source: FoundSource, now: Long = System.currentTimeMillis()): String {
-        val ok = prefs.getLong("ok:${source.key()}", 0)
-        val fail = prefs.getLong("fail:${source.key()}", 0)
+        val played = prefs.getLong("verified:v2:${source.key()}", 0)
+        val checked = prefs.getLong("probe:v1:${source.key()}", 0)
+        val failure = prefs.getLong("fail:${source.key()}", 0)
+        val probeFailure = prefs.getLong("probe_fail:v1:${source.key()}", 0)
+        val recentSuccess = maxOf(
+            played.takeIf { now - it in 0..STATUS_TTL_MS } ?: 0L,
+            checked.takeIf { now - it in 0..PREFLIGHT_TTL_MS } ?: 0L,
+        )
+        val recentFailure = maxOf(
+            failure.takeIf { now - it in 0..FAILURE_TTL_MS } ?: 0L,
+            probeFailure.takeIf { now - it in 0..PREFLIGHT_TTL_MS } ?: 0L,
+        )
         return when {
-            fail > ok && now - fail in 0..FAILURE_TTL_MS -> "\uD83D\uDD34"
-            ok > fail && now - ok in 0..STATUS_TTL_MS -> "\uD83D\uDFE2"
-            source is FoundSource.FromImported -> "\uD83D\uDFE2"
-            source is FoundSource.FromSite -> "\uD83D\uDFE2"
-            source is FoundSource.FromStremio && source.stream.url != null && !source.isTorrent -> "\uD83D\uDFE2"
+            // A later network probe cannot erase an actual decoder/player failure.
+            failure > played && now - failure in 0..FAILURE_TTL_MS -> "\uD83D\uDD34"
+            recentFailure > recentSuccess -> "\uD83D\uDD34"
+            recentSuccess > 0 -> "\uD83D\uDFE2"
             else -> "\uD83D\uDFE1"
         }
     }
 
     fun priority(source: FoundSource, now: Long = System.currentTimeMillis()): Int {
-        val ok = prefs.getLong("ok:${source.key()}", 0)
-        val fail = prefs.getLong("fail:${source.key()}", 0)
-        val titleScore = when {
-            fail > ok && now - fail in 0..FAILURE_TTL_MS -> -400
-            ok > fail && now - ok in 0..STATUS_TTL_MS -> 35
+        val titleScore = when (status(source, now)) {
+            "\uD83D\uDD34" -> -400
+            "\uD83D\uDFE2" -> 35
             else -> 0
         }
         val cinejoyBonus = if (source is FoundSource.FromImported) 300 else 0
@@ -66,7 +92,8 @@ internal class StreamSourceHealth(context: Context) {
     }
 
     companion object {
-        private const val STATUS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+        private const val STATUS_TTL_MS = 30L * 60 * 1000
+        private const val PREFLIGHT_TTL_MS = 20L * 60 * 1000
         private const val FAILURE_TTL_MS = 60L * 60 * 1000
     }
 }

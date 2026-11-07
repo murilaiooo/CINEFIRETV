@@ -26,7 +26,10 @@ internal object SourceHealthAudit {
         val parasite = movie("496243", "Parasite")
         val prefs = activity.getSharedPreferences("cinefire_source_health", Context.MODE_PRIVATE)
         val keys = listOf(
-            "ok:${matrix.key()}", "fail:${matrix.key()}",
+            "verified:v2:${matrix.key()}", "fail:${matrix.key()}",
+            "probe:v1:${matrix.key()}", "probe_fail:v1:${matrix.key()}",
+            "verified:v2:${parasite.key()}", "fail:${parasite.key()}",
+            "probe:v1:${parasite.key()}", "probe_fail:v1:${parasite.key()}",
             "ok_count:${matrix.familyKey()}", "fail_count:${matrix.familyKey()}",
         )
         val backup = keys.associateWith { prefs.all[it] }
@@ -34,19 +37,22 @@ internal object SourceHealthAudit {
         try {
             prefs.edit().apply { keys.forEach { remove(it) } }.commit()
             val health = StreamSourceHealth(activity)
-            check(health.status(matrix, now) == "\uD83D\uDFE2")
+            check(health.status(matrix, now) == "\uD83D\uDFE1") { "Unplayed stream must be yellow" }
             check(health.priority(matrix, now) == 300)
             health.failed(matrix, now)
             check(health.status(matrix, now) == "\uD83D\uDD34")
             check(health.priority(matrix, now) < 0)
-            check(health.status(parasite, now) == "\uD83D\uDFE2") {
+            check(health.status(parasite, now) == "\uD83D\uDFE1") {
                 "One dead movie must not mark another Cinejoy movie offline"
             }
             health.confirmed(matrix, now + 1000)
             check(health.status(matrix, now + 1000) == "\uD83D\uDFE2")
             check(health.priority(matrix, now + 1000) >= 300)
-            check(health.status(matrix, now + 8L * 24 * 3600 * 1000) == "\uD83D\uDFE2") {
-                "Known direct source remains green after history expires"
+            check(health.status(matrix, now + 8L * 24 * 3600 * 1000) == "\uD83D\uDFE1") {
+                "Expired playback proof must not stay green"
+            }
+            check(health.status(parasite, now + 1000) == "\uD83D\uDFE1") {
+                "Successful playback of movie A must not turn movie B green"
             }
         } finally {
             prefs.edit().apply {
@@ -61,7 +67,7 @@ internal object SourceHealthAudit {
             }.commit()
         }
         return "PASS sourceHealth=true actualTmdb603=true actualTmdb496243=true " +
-            "greenDirect=true redOnFailure=true successRestoresGreen=true " +
-            "perMovieFailureIsolation=true persistedStateRestored=true"
+            "unplayedYellow=true redOnFailure=true verifiedPlaybackGreen=true " +
+            "proofExpirationYellow=true perMovieSuccessFailureIsolation=true persistedStateRestored=true"
     }
 }

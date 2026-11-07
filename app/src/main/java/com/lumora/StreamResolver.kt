@@ -31,6 +31,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 private const val FIND_STREAM_PREFS = "lumora_scraper_prefs"
 private const val KEY_LAST_GOOD = "last_good_source"
@@ -150,6 +152,7 @@ internal class StreamResolver(
         val tried = mutableSetOf<String>()
         // Cleared once a source actually renders. Until then a started source is still on trial.
         var watchdog: Runnable? = null
+        var validation: Runnable? = null
         // tryNext() is declared below startPlayback (it calls it), so the watchdog reaches it through
         // this rather than by forward reference, which a local fun cannot do.
         var advance: (() -> Unit)? = null
@@ -157,6 +160,10 @@ internal class StreamResolver(
         var trying = false
         var searchesDone = 0
         var pickerShown = false
+        var pickerAdapter: ArrayAdapter<String>? = null
+        val probingKeys = mutableSetOf<String>()
+        val probeFamilies = mutableSetOf<String>()
+        val probeSlots = Semaphore(3)
         var attempts = 0
         var playbackStarted = false
         var activePlayback: Channel? = null
@@ -172,6 +179,8 @@ internal class StreamResolver(
         fun clearWatch() {
             watchdog?.let { activity.mainHandler.removeCallbacks(it) }
             watchdog = null
+            validation?.let { activity.mainHandler.removeCallbacks(it) }
+            validation = null
             watching?.let { activity.playerManager.getExoPlayer().removeListener(it) }
             watching = null
         }
@@ -215,11 +224,28 @@ internal class StreamResolver(
         fun confirmPlayback() {
             if (!ownsSession()) { clearWatch(); return }
             if (watchdog == null && watching == null) return
-            clearWatch()
-            currentAttemptSource?.let { source ->
-                health.confirmed(source)
-                prefs.edit().putString(KEY_LAST_GOOD, source.key()).apply()
+            if (validation != null) return
+            val player = activity.playerManager.getExoPlayer()
+            val initialPosition = player.currentPosition
+            // READY or a first frame alone can be followed immediately by an HTTP 403
+            // or an empty buffer. Require genuine playback advancement before green.
+            val check = Runnable {
+                validation = null
+                if (!ownsSession()) { clearWatch(); return@Runnable }
+                val current = activity.playerManager.getExoPlayer()
+                if (current.playbackState == androidx.media3.common.Player.STATE_READY &&
+                    current.isPlaying &&
+                    current.currentPosition - initialPosition >= 1_500L
+                ) {
+                    clearWatch()
+                    currentAttemptSource?.let { source ->
+                        health.confirmed(source)
+                        prefs.edit().putString(KEY_LAST_GOOD, source.key()).apply()
+                    }
+                }
             }
+            validation = check
+            activity.mainHandler.postDelayed(check, 2_500L)
             // The search is deliberately *not* cancelled here. It is no longer needed for
             // playback - the queue cannot steal a started stream (tryNext returns early while
             // playbackStarted) - but its results are what the Versions picker offers, and the
@@ -325,10 +351,13 @@ internal class StreamResolver(
             val timeout = Runnable {
                 if (!ownsSession()) { clearWatch(); return@Runnable }
                 // Left the player, or it recovered on its own - either way this is not ours to act on.
-                if (!activity.isPlayerVisible || activity.playerManager.playbackState == androidx.media3.common.Player.STATE_READY) {
-                    confirmPlayback()
-                    return@Runnable
-                }
+                if (!activity.isPlayerVisible) { clearWatch(); return@Runnable }
+                // Pausing is not a network failure. Do not infer a green or red status
+                // from READY alone when the user has intentionally stopped playback.
+                val current = activity.playerManager.getExoPlayer()
+                if (current.playbackState == androidx.media3.common.Player.STATE_READY &&
+                    !current.isPlaying
+                ) { clearWatch(); return@Runnable }
                 health.failed(source)
                 clearWatch()
                 playbackStarted = false
@@ -463,6 +492,25 @@ internal class StreamResolver(
 
         advance = ::tryNext
 
+        /** Background checks update the dots in-place; source searching never waits on them. */
+        fun probeSource(source: FoundSource) {
+            if (!chooseSource || source.isTorrent || !health.needsProbe(source)) return
+            if (probingKeys.size >= 8 || !probeFamilies.add(source.familyKey())) return
+            if (!probingKeys.add(source.key())) return
+            activity.scope.launch {
+                probeSlots.withPermit {
+                    val result = StreamSourceProbe.check(source)
+                    if (activity.findSearchEpoch != searchEpoch) return@withPermit
+                    when (result) {
+                        StreamSourceProbe.Result.AVAILABLE -> health.preflightPassed(source)
+                        StreamSourceProbe.Result.UNAVAILABLE -> health.preflightFailed(source)
+                        StreamSourceProbe.Result.UNKNOWN -> Unit
+                    }
+                    pickerAdapter?.notifyDataSetChanged()
+                }
+            }
+        }
+
         fun maybeShowSourcePicker() {
             if (!ownsSession() || !chooseSource || pickerShown || searchesDone < expectedSearches) return
             pickerShown = true
@@ -508,6 +556,7 @@ internal class StreamResolver(
                     return row
                 }
             }
+            pickerAdapter = adapter
             AlertDialog.Builder(activity)
                 .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
                 .setAdapter(adapter) { _, which ->
@@ -515,6 +564,7 @@ internal class StreamResolver(
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+            choices.forEach(::probeSource)
         }
 
         fun onFound(source: FoundSource) {
@@ -523,6 +573,7 @@ internal class StreamResolver(
             activity.runOnUiThread {
                 if (!ownsSession()) return@runOnUiThread
                 found += source
+                if (chooseSource) probeSource(source)
                 // Publish even after playback started: the Versions picker lists what the search
                 // turned up, and the later results are often the interesting ones (the indexer's
                 // full release list lands seconds after the first site answers).
@@ -536,6 +587,8 @@ internal class StreamResolver(
         }
 
         dialog.show()
+        // Cinejoy can be checked while plugins and providers are still being searched.
+        if (chooseSource) importedMovie?.let { probeSource(FoundSource.FromImported(it)) }
 
         searchJob = activity.scope.launch {
             // A manual pick has nothing to search - the one queued source is opened and that is
@@ -738,9 +791,11 @@ internal sealed class FoundSource {
 /** Stable key for the last-good-source memory. */
 internal fun FoundSource.key(): String = when (this) {
     is FoundSource.FromImported -> "imported:${channel.id}"
-    is FoundSource.FromPlugin -> "plugin:${plugin.id}:${result.title}"
-    is FoundSource.FromSite -> "site:${source.providerName} · ${source.server.name}"
-    is FoundSource.FromStremio -> "stremio:${addon.id}:${stream.title ?: stream.name ?: stream.identity()}"
+    // Source health must never propagate from film A to B because both happened to
+    // come from the same site, have the same release label or share one plugin.
+    is FoundSource.FromPlugin -> "plugin:${plugin.id}:${result.title}:${result.token}"
+    is FoundSource.FromSite -> "site:${source.providerName}:${source.server.name}:${source.server.src}"
+    is FoundSource.FromStremio -> "stremio:${addon.id}:${stream.identity()}:${stream.url.orEmpty()}"
 }
 
 /**
