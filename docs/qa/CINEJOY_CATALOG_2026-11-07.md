@@ -64,3 +64,34 @@ A passing run emits both `summary=PASS` and `INSTRUMENTATION_CODE: -1`. The play
 - Discovery depends on configured TMDB API credentials and the provider data available for the selected region. An offline first launch with an empty cache needs a connection. Automated repository tests cover stale cache and failed-request behavior.
 - The editorial picks and native details differ from Cinejoy's external themed lists and website layout. Source-category exclusions still apply in the existing source libraries. The metadata catalog excludes TMDB adult entries. Provider logos and title lists change as the metadata service updates.
 - This verification scope is the API 28 emulator, a controlled local playback fixture and the documented Live TV checks. Physical Hisense rendering, real external provider and media-server playback, source-specific DRM and device performance were outside this run. Live TV browsing was exercised with configured channels. The current playback proof is the local fixture. One populated-emulator PSS snapshot was approximately 223 MiB and does not characterize hardware memory or frame-time performance.
+
+## Imported movie-link experiment (separate branch, 2026-11-07)
+
+Branch: `codex/movie-link-import-20261107`. This experiment is **not** merged into `main`.
+The actual user-supplied `cinejoy-top1000-links.txt` was bundled byte-for-byte into the
+app assets, with the original `docs/` copy left untouched and untracked.
+
+- 814 distinct HTTPS HLS URLs keyed to movie TMDB IDs, all parsed without inventing a link.
+- 178 titles have no confirmed URL and 8 have no record. No URL is assigned to them.
+- Metadata discovery and all installed IPTV/plugin/Stremio/servers remain separate. Imported films
+  appear as an additional source in the existing film detail/version flow. Original sources win
+  default ordering when there is an existing library match.
+- Verified original and APK asset file SHA-256 hashes match.
+- `app:testDebugUnitTest`: **520 tests, 74 suites, 0 failures**.
+- `catalogintegration`: **PASS**, 29 keys; hardware search, Settings, source search,
+  exact return, separated Live TV and D-pad navigation.
+- `catalogcontrols`: **PASS**, 85 keys; collection, genre, year, region, sorting,
+  provider and series switching, pagination/focus, native keyboard/search, seasons and three
+  exact detail returns.
+- Manual real-data emulator test: searched "The Dark Knight", selected TMDB movie 155
+  localized as "O Cavaleiro das Trevas", opened the actual movie detail with "Cinejoy"
+  source and pressed Play. Media3 failed with `ERROR_CODE_IO_BAD_HTTP_STATUS / 404`.
+- Desktop HTTP checks: six widely separated supplied URLs returned 404 with the supplied
+  `Referer` and `Origin`, and curl with browser User-Agent and both headers also returned
+  HTTP 404 + response body `Removed`. This is server-side rejection, not a missing TMDB
+  association or Media3 decoder issue. **No external stream playback was confirmed.**
+- No TV installation, backup restoration, provider reconfiguration, or destructive operation.
+
+Do not promote this experimental source to the production main branch on the assumption that
+these third-party links are playable or that their reuse is authorized. Obtain a permitted,
+currently working source feed before production activation.

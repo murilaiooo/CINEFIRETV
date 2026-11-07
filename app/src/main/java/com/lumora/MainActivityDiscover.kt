@@ -500,7 +500,9 @@ internal fun MainActivity.setDiscoverStatus(text: String?) {
  */
 internal fun MainActivity.onDiscoverItemClick(item: Channel, playWhenReady: Boolean = false) {
     // Every copy, not the best one: the detail screen needs the whole set for its version chips.
-    val versions = catalogVersionsFor(findCatalogMatches(item))
+    val existing = catalogVersionsFor(findCatalogMatches(item))
+    val imported = com.lumora.catalog.ImportedMovieSources.get(this).sourceFor(item)
+    val versions = if (imported != null && existing.none { it.id == imported.id }) existing + imported else existing
     val match = versions.firstOrNull()
     if (match != null) {
         showContentDetail(match, versions.takeIf { it.size > 1 }, playWhenReady = playWhenReady)

@@ -752,6 +752,7 @@ internal fun MainActivity.m3uSeriesSeasons(item: Channel): List<Pair<String, Lis
  *  since that's what actually distinguishes two copies once several providers are merged,
  *  then the title's own source/quality tag ("4K-D+") when it has one. */
 internal fun MainActivity.versionChipLabel(version: Channel, index: Int): String =
+    if (version.id.startsWith("importedvod:movie:")) "Cinejoy" else
     listOfNotNull(providerNameFor(version), extractLeadingTag(version.name))
         .joinToString(" · ")
         .ifBlank { getString(R.string.list_version, index + 1) }
@@ -1666,7 +1667,8 @@ internal fun MainActivity.showContentDetail(
                 if (nowShowingDetailId != requestedItemId) return@launch
                 applyDetails(details)
                 enrichDetailsFromTmdb(details, isSeries = false, requestedItemId = requestedItemId)
-                val versions = versionGroupContaining(filmVersions, item) ?: listOf(item)
+                val versions = versionGroup?.takeIf { group -> group.any { it.sameCatalogIdentity(item) } }
+                    ?: versionGroupContaining(filmVersions, item) ?: listOf(item)
                 // The group is ordered best-copy-first, and that is what Play uses for a card
                 // opened from a shelf (where the opened item *is* the first). Opened from
                 // Continue Watching or a search hit, though, the item is some other copy in
