@@ -167,7 +167,7 @@ class TmdbClient {
 
     /** Type-specific search. These endpoints don't return a `media_type` field at all, so the
      *  type is supplied to the parser - without it every result is dropped as "non-playable". */
-    private suspend fun searchTyped(query: String, isSeries: Boolean): List<Channel> =
+    internal suspend fun searchTyped(query: String, isSeries: Boolean): List<Channel> =
         withContext(Dispatchers.IO) {
             val q = java.net.URLEncoder.encode(query, "UTF-8")
             val path = if (isSeries) "/search/tv" else "/search/movie"

@@ -51,13 +51,13 @@ internal fun MainActivity.setupDiscover() {
     // The inline field isn't a real input (no platform IME on TV, and a focused field
     // with the IME suppressed is a dead end for the remote) - the whole pill opens the
     // on-screen-keyboard overlay instead, exactly like Home's search bar.
-    binding.discoverSearchField.setOnClickListener { showDiscoverSearchOverlay() }
+    binding.discoverSearchField.setOnClickListener { showSearchDialog() }
     // The pill's display field is a text widget, so it is clickable and a finger landing
     // on the hint text ("the middle of the box") gets the tap instead of the pill - with
     // no handler there, those taps died silently and only the icon/padding opened search
     // ("hard to tap, keep retrying"). Give the field the same handler so the whole pill
     // opens the overlay however it is touched.
-    binding.discoverSearchInput.setOnClickListener { showDiscoverSearchOverlay() }
+    binding.discoverSearchInput.setOnClickListener { showSearchDialog() }
     applyPanelWidth(binding.discoverSearchField, R.dimen.home_search_bar_width)
     binding.discoverFilterAll.setOnClickListener { selectDiscoverFilter(null) }
     binding.discoverFilterMovies.setOnClickListener { selectDiscoverFilter(MediaType.MOVIE) }
@@ -147,13 +147,9 @@ internal fun MainActivity.showDiscoverSearchOverlay() {
         status.visibility = View.VISIBLE
         searchJob = scope.launch {
             val results = tmdbClient.search(query)
-            // Same gate as loadDiscover(): with no stream-search plugin or scraper enabled a
-            // TMDB-only title is a dead tile, so only titles the library already carries are
-            // offered. Matching is the slow step, so it only runs when it decides something.
-            val pluginEnabled = hasProviderlessSource()
-            val visible = if (pluginEnabled) results else withContext(Dispatchers.Default) {
-                results.filter { findCatalogMatches(it).isNotEmpty() }
-            }
+            // Browse the entire metadata catalog even when no provider can play it.
+            // The detail page resolves sources separately (including imported Cinejoy HLS).
+            val visible = results
             showResults(
                 visible,
                 emptyMap(),
@@ -356,17 +352,8 @@ internal fun MainActivity.loadDiscover(query: String?) {
     setDiscoverStatus(if (query == null) getString(R.string.plug_loading_trending) else getString(R.string.plug_searching_query, query))
     discoverSearchJob = scope.launch {
         val results = if (query == null) tmdbClient.trending() else tmdbClient.search(query)
-        // Without a stream-search plugin (the torrent plugin being the common one), a
-        // TMDB-only title is a dead tile - its dialog offers nothing but a trailer.
-        // Drop anything that isn't already in the library; with a plugin enabled the
-        // plugin can play every title, so nothing gets filtered.
-        val pluginEnabled = hasProviderlessSource()
-        // With a plugin enabled every title is playable, so nothing has to be matched before
-        // the grid can be shown - and matching is the one slow step here. Only the no-plugin
-        // filter waits for it.
-        val visible = if (pluginEnabled) results else withContext(Dispatchers.Default) {
-            results.filter { findCatalogMatches(it).isNotEmpty() }
-        }
+        // The TMDB catalog must remain visible independently of playback providers.
+        val visible = results
         discoverGridAdapter.replaceAll(visible)
         // Source badges are decoration on tiles that are already on screen, so they are
         // worked out afterwards and painted in when ready. Nothing waits on them.
@@ -390,10 +377,8 @@ internal fun MainActivity.loadDiscoverByType(type: MediaType) {
     setDiscoverStatus(if (type == MediaType.SERIES) getString(R.string.plug_loading_series) else getString(R.string.plug_loading_movies))
     discoverSearchJob = scope.launch {
         val results = fetchPopularPaged(type)
-        val pluginEnabled = hasProviderlessSource()
-        val visible = if (pluginEnabled) results else withContext(Dispatchers.Default) {
-            results.filter { findCatalogMatches(it).isNotEmpty() }
-        }
+        // Film and series browse is metadata-first, not limited to playable sources.
+        val visible = results
         discoverGridAdapter.replaceAll(visible)
         loadDiscoverLibraryBadges(visible)
         setDiscoverStatus(

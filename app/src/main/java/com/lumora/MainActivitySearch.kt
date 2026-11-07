@@ -16,6 +16,7 @@ import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.catalogIdentityKey
 import com.lumora.util.searchableCatalogEntries
+import com.lumora.util.mergeTmdbSearchTitles
 import com.lumora.parser.XtreamClient
 import com.lumora.ui.attachBlinkingCursor
 import kotlinx.coroutines.*
@@ -115,6 +116,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 // directly found no episodes behind it and could only offer Find Stream.
                 item.channel.mediaType == MediaType.SERIES && item.channel.episodeNum != null ->
                     onHomeItemClick(item.channel)
+                item.channel.id.startsWith("tmdb:") -> onDiscoverItemClick(item.channel)
                 else -> showContentDetail(item.channel)
             }
             is SearchResultItem.Epg -> playItem(item.program.channel)
@@ -147,12 +149,14 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     }
 
     var searchRunnable: Runnable? = null
+    var runningSearch: Job? = null
     // One scheduling path for both typing and filter-chip presses: debounce, and stamp
     // the run with an id so a slower old run can't overwrite a newer query's results.
     fun scheduleSearch(query: String) {
         searchRunnable?.let { mainHandler.removeCallbacks(it) }
+        runningSearch?.cancel()
         val runId = ++searchRunId
-        val runnable = Runnable { runSearch(query, runId, resultsAdapter, statusText, resultsList) }
+        val runnable = Runnable { runningSearch = runSearch(query, runId, resultsAdapter, statusText, resultsList) }
         searchRunnable = runnable
         mainHandler.postDelayed(runnable, 200)
     }
@@ -320,6 +324,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
             if (query.length < 2) {
                 // Invalidate any in-flight async search so it can't publish for the old query.
                 searchRunId++
+                runningSearch?.cancel()
                 statusText.text = getString(if (prompt != null) R.string.search_landing_hint else R.string.type_to_search)
                 statusText.visibility = View.VISIBLE
                 prompt?.visibility = View.VISIBLE
@@ -346,6 +351,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     })
     overlay.setOnDismissListener {
         searchRunnable?.let { mainHandler.removeCallbacks(it) }
+        runningSearch?.cancel()
         // Invalidate in-flight async search (EPG fetches can outlive the overlay).
         searchRunId++
         searchKeyHandler = null
@@ -401,14 +407,29 @@ internal fun MainActivity.searchRankLower(lowerName: String, query: String, boun
 internal fun MainActivity.searchRank(name: String, query: String, boundaryRegex: Regex): Int =
     searchRankLower(name.lowercase(), query, boundaryRegex)
 
-internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchResultsAdapter, statusText: TextView, resultsList: RecyclerView) {
+internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchResultsAdapter, statusText: TextView, resultsList: RecyclerView): Job {
     statusText.text = getString(R.string.search_status_searching)
     statusText.visibility = View.VISIBLE
     resultsList.visibility = View.GONE
     searchAllResults = emptyList()
     searchDisplayedCount = 0
-    scope.launch {
+    return scope.launch {
         val filter = searchFilter
+        // TMDB search runs alongside the local IPTV/plugin scan and EPG lookups.
+        // Film/series filters use typed endpoints, which do not lose low-popularity
+        // series behind unrelated movie results from the combined endpoint.
+        val remoteJob = async {
+            if (filter == MainActivity.SearchFilter.LIVE || !tmdbClient.hasKey()) emptyList()
+            else when (filter) {
+                MainActivity.SearchFilter.MOVIE -> tmdbClient.searchTyped(query, isSeries = false)
+                MainActivity.SearchFilter.SERIES -> tmdbClient.searchTyped(query, isSeries = true)
+                else -> tmdbClient.search(query)
+            }
+        }
+        val epgJob = async {
+            if (filter == MainActivity.SearchFilter.MOVIE || filter == MainActivity.SearchFilter.SERIES) emptyList()
+            else buildEpgSearchResults(query, filter)
+        }
         val mediaResults = withContext(Dispatchers.Default) {
             val lower = query.lowercase()
             // P1-2: compiled once per query, not per comparison - the boundary regex was
@@ -482,10 +503,31 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
         // for up to 10 channels over the network and can take seconds on a slow panel -
         // don't make the user stare at "Searching…" the whole time. When there are no
         // media matches, wait for EPG before declaring "no results" - it may still match.
+        // Provider/plugin matches are shown immediately. TMDB runs concurrently,
+        // so titles absent from the provider catalog still appear in global search.
         if (mediaResults.isNotEmpty()) publish(mediaResults)
-        val epgResults = buildEpgSearchResults(query, filter)
+        val remoteResults = remoteJob.await()
         if (runId != searchRunId) return@launch
-        publish(mediaResults + epgResults)
+        val merged = withContext(Dispatchers.Default) {
+            val type = when (filter) {
+                MainActivity.SearchFilter.ALL -> null
+                MainActivity.SearchFilter.LIVE -> MediaType.LIVE
+                MainActivity.SearchFilter.MOVIE -> MediaType.MOVIE
+                MainActivity.SearchFilter.SERIES -> MediaType.SERIES
+            }
+            val all = mergeTmdbSearchTitles(mediaResults.map { it.channel }, remoteResults, type)
+            val q = query.lowercase()
+            val wordStart = Regex("\\b" + Regex.escape(q))
+            all.sortedWith(compareBy(
+                { searchRankLower(it.name.lowercase(), q, wordStart) },
+                { it.name.lowercase() }
+            )).map { SearchResultItem.Media(it) }
+        }
+        if (runId != searchRunId) return@launch
+        if (merged.isNotEmpty()) publish(merged)
+        val epgResults = epgJob.await()
+        if (runId != searchRunId) return@launch
+        publish(merged + epgResults)
     }
 }
 

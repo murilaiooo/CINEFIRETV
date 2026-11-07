@@ -231,7 +231,8 @@ internal fun MainActivity.updateChromeFocusChain() {
  *  has titles to find. A torrent/addon-only setup has none, and the pill would only ever
  *  answer "no results" - the dead end hiding it avoids. */
 internal fun MainActivity.hasSearchableCatalog(): Boolean =
-    liveChannels.isNotEmpty() || filmList.isNotEmpty() || seriesList.isNotEmpty()
+    liveChannels.isNotEmpty() || filmList.isNotEmpty() || seriesList.isNotEmpty() ||
+        tmdbClient.hasKey()
 
 /** Home's own search pill. On TV the floating top bar already carries Search one press away,
  *  and the pill would sit under that bar on the full-bleed hero, so only phones show it. */

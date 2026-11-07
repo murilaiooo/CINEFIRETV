@@ -47,6 +47,46 @@ class SearchCatalogTest {
         assertEquals(listOf(live), results(MediaType.LIVE))
     }
 
+    @Test fun `TMDB films and series appear when provider catalog is empty`() {
+        val movie = Channel(id = "tmdb:movie:680", name = "Pulp Fiction", url = "",
+            mediaType = MediaType.MOVIE, tmdbId = "680", year = "1994")
+        val series = Channel(id = "tmdb:tv:1396", name = "Breaking Bad", url = "",
+            mediaType = MediaType.SERIES, tmdbId = "1396", year = "2008")
+        assertEquals(listOf(movie, series), com.lumora.util.mergeTmdbSearchTitles(
+            emptyList(), listOf(movie, series), null))
+        assertEquals(listOf(series), com.lumora.util.mergeTmdbSearchTitles(
+            emptyList(), listOf(movie, series), MediaType.SERIES))
+        assertEquals(emptyList<Channel>(), com.lumora.util.mergeTmdbSearchTitles(
+            emptyList(), listOf(movie, series), MediaType.LIVE))
+    }
+
+    @Test fun `TMDB duplicate preserves provider-owned playable copy`() {
+        val owned = Channel(id = "iptv:42", name = "Pulp Fiction", url = "https://own.example/42",
+            mediaType = MediaType.MOVIE, tmdbId = "680", year = "1994", sourceProviderId = "my-iptv")
+        val remote = Channel(id = "tmdb:movie:680", name = "Pulp Fiction", url = "",
+            mediaType = MediaType.MOVIE, tmdbId = "680", year = "1994")
+        assertEquals(listOf(owned), com.lumora.util.mergeTmdbSearchTitles(
+            listOf(owned), listOf(remote), MediaType.MOVIE))
+    }
+
+    @Test fun `same title with different release year stays a separate movie`() {
+        val original = Channel(id = "tmdb:movie:1", name = "Dune", url = "",
+            mediaType = MediaType.MOVIE, tmdbId = "1", year = "1984")
+        val remake = Channel(id = "tmdb:movie:2", name = "Dune", url = "",
+            mediaType = MediaType.MOVIE, tmdbId = "2", year = "2021")
+        assertEquals(listOf(original, remake), com.lumora.util.mergeTmdbSearchTitles(
+            listOf(original), listOf(remake), MediaType.MOVIE))
+    }
+
+    @Test fun `TMDB result is deduplicated by title and year when provider has no TMDB ID`() {
+        val fromIptv = Channel(id = "iptv:72", name = "Parasite", url = "https://own.example/72",
+            mediaType = MediaType.MOVIE, year = "2019")
+        val metadata = Channel(id = "tmdb:movie:496243", name = "Parasite", url = "",
+            mediaType = MediaType.MOVIE, year = "2019", tmdbId = "496243")
+        assertEquals(listOf(fromIptv), com.lumora.util.mergeTmdbSearchTitles(
+            listOf(fromIptv), listOf(metadata), MediaType.MOVIE))
+    }
+
     @Test fun `same numeric id in different providers keeps both distinct`() {
         val left=item("42", "First Movie", MediaType.MOVIE, "one")
         val right=item("42", "Second Movie", MediaType.MOVIE, "two")
