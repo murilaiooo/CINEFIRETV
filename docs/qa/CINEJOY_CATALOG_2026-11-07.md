@@ -145,3 +145,14 @@ scheme plus authority. With `Referer: https://cinejoy.pk/` unchanged:
 These findings establish technical playback in the Android emulator for six
 samples, not license or long-term CDN availability. The integration remains
 on `codex/movie-link-import-20261107` for user testing.
+
+### Release artifact prepared
+
+- `:app:assembleRelease --offline --no-daemon --max-workers=1`: **BUILD SUCCESSFUL**.
+- `app/build/outputs/apk/release/app-release.apk`: **13,063,691 bytes**, built 2026-11-07.
+- APK signature verified using Android APK Signature Scheme v2, one existing signer
+  (`CN=Lumora V2 Personal`). Not an unsigned test package.
+- Verified the actual user-supplied index is included at
+  `assets/cinejoy_movie_sources.txt` (**109,752 bytes**) in the signed release.
+- The release was **not installed on the physical Hisense**; the `main` branch and
+  installed TV data are unchanged.
