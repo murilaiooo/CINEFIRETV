@@ -26,7 +26,15 @@ internal object UnifiedTopHeaderAudit {
                 if (predicate()) return
                 SystemClock.sleep(150)
             }
-            error("Failed to reach $label")
+            val diagnostics = main {
+                "activeTab=${activity.activeTab} liveHeaderShown=${activity.liveCatalogTopBar?.isShown} " +
+                    "liveHeaderSelected=${activity.liveCatalogTopBar?.navButtons?.getOrNull(1)?.isSelected} " +
+                    "catalogShown=${activity.catalogBrowser?.isShown} legacyRailShown=${activity.binding.navRail.isShown} " +
+                    "contentShown=${activity.binding.contentRow.isShown} shelvesShown=${activity.binding.liveShelves.isShown} " +
+                    "channels=${activity.liveChannels.size} loading=${activity.providerLoadJob?.isActive} " +
+                    "dialogWindowFocus=${activity.hasWindowFocus()}"
+            }
+            error("Failed to reach $label: $diagnostics")
         }
         fun native(): CatalogTopBar {
             val b = activity.catalogBrowser ?: error("No native browser")
@@ -64,7 +72,8 @@ internal object UnifiedTopHeaderAudit {
                 activity.binding.navRail.visibility == View.GONE
         }}
         waitFor("actual Live TV content", 45_000) { main {
-            activity.binding.liveRow.isShown && activity.binding.contentRow.isShown
+            activity.binding.contentRow.isShown &&
+                (activity.binding.liveShelves.isShown || activity.binding.liveGuideColumn.isShown)
         }}
         val liveHeader = main { activity.liveCatalogTopBar ?: error("Live header missing") }
         check(nativeHeader !== liveHeader)
@@ -97,7 +106,8 @@ internal object UnifiedTopHeaderAudit {
                 activity.catalogBrowser?.visibility == View.GONE
         }}
         waitFor("actual Live TV content after return", 45_000) { main {
-            activity.binding.liveRow.isShown && activity.binding.contentRow.isShown
+            activity.binding.contentRow.isShown &&
+                (activity.binding.liveShelves.isShown || activity.binding.liveGuideColumn.isShown)
         }}
         check(location(liveHeader) == originalGeometry)
         capture("05-live-return")

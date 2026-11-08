@@ -13,7 +13,6 @@ import com.lumora.R
 import com.lumora.catalog.*
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
-import com.lumora.ui.OnScreenKeyboard
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.lang.ref.WeakReference
@@ -24,7 +23,8 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
     private val scope:CoroutineScope,private val openTitle:(Channel)->Unit,
     private val playTitle:(Channel)->Unit,private val resumeTitle:(Channel)->Unit,
     private val favoriteTitle:(Channel)->Unit,private val live:()->Unit,
-    private val settings:()->Unit,private val more:()->Unit,private val routeChanged:(CatalogKind?)->Unit,
+    private val search:()->Unit,private val settings:()->Unit,private val more:()->Unit,
+    private val routeChanged:(CatalogKind?)->Unit,
     private val configure:(()->Unit)->Unit,private val history:()->List<Channel>,
     private val progressFor: (Channel) -> ResumeProgress?):FrameLayout(context),CatalogFeedActions {
     private class State(val kind:CatalogKind?,val query:CatalogQuery?=null,val title:String?=null,
@@ -52,7 +52,9 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
             live = live,
             movies = { show(CatalogKind.MOVIE) },
             series = { show(CatalogKind.SERIES) },
-            search = { searchDialog() },
+            // One shared, instant-results Search for Live, Movies and Series.
+            // Do not open the old submit-only metadata dialog from this header.
+            search = search,
             settings = settings,
             more = more,
         ),
@@ -116,7 +118,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         ensureData()
     }
 
-    fun openSearch() { post { if (isShown) searchDialog() } }
+    fun openSearch() { post { if (isShown) search() } }
     fun restoreFocus():Boolean {
         if(visibility!=View.VISIBLE)return false
         val view=state.focused.get()
@@ -477,40 +479,6 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         else if(state.curated!=null)loadCurated(state)else loadPage(state,state.requestedPage)
     }
     private fun errorText(error:Throwable)=context.getString(if(error is CatalogFailure&&error.httpCode in listOf(401,403))R.string.catalog_key_error else R.string.catalog_error)
-    private fun searchDialog(){
-        if (activeCatalogDialog?.isShowing == true) return
-        val c=context;val root=LinearLayout(c).apply{orientation=LinearLayout.VERTICAL;setPadding(c.dp(24),c.dp(18),c.dp(24),c.dp(18))}
-        root.addView(c.label(c.getString(R.string.catalog_search_title),22f,true))
-        val input=EditText(c).apply{hint=c.getString(R.string.catalog_search_hint);setText(state.search.orEmpty());setTextColor(c.color(R.color.text_primary));setSingleLine();showSoftInputOnFocus=false}
-        root.addView(input,LinearLayout.LayoutParams(-1,c.dp(48)))
-        val keyboard=OnScreenKeyboard(c)
-        keyboard.onKey={input.text.insert(input.selectionStart.coerceAtLeast(0),it)}
-        keyboard.onBackspace={val at=input.selectionStart;if(at>0)input.text.delete(at-1,at)}
-        keyboard.onClear={input.text.clear()}
-        root.addView(keyboard,LinearLayout.LayoutParams(-1,-2))
-        val dialog=AlertDialog.Builder(c).setView(root).create()
-        dialog.setOnKeyListener { _, key, event ->
-            if (key != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) dialog.dismiss()
-            true
-        }
-        val submit=c.control(c.getString(R.string.catalog_search_apply)){}
-        val close=c.control(c.getString(R.string.catalog_close)){dialog.dismiss()}
-        val actions=LinearLayout(c).apply{orientation=LinearLayout.HORIZONTAL}
-        actions.addView(submit,LinearLayout.LayoutParams(0,c.dp(46),1f))
-        actions.addView(close,LinearLayout.LayoutParams(-2,c.dp(46)).apply{marginStart=c.dp(8)})
-        root.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{topMargin=c.dp(12)})
-        keyboard.bottomRowDownTarget=submit
-        submit.setOnClickListener{val term=input.text.toString().trim();if(term.isNotEmpty()){dialog.dismiss();push(State(null,search=term))}}
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
-                setLayout(c.dp(760), -2)
-            }
-            keyboard.requestFocus()
-        }
-        display(dialog)
-    }
     private fun focusContent(){
         val first=(feed.layoutManager as GridLayoutManager).findFirstVisibleItemPosition().coerceAtLeast(0)
         val row=adapter.currentList.drop(first).firstOrNull{it is CatalogFeedRow.Hero&&it.items.isNotEmpty() || it is CatalogFeedRow.Filters || it is CatalogFeedRow.Providers || it is CatalogFeedRow.Card || it is CatalogFeedRow.Message&&it.action!=null || it is CatalogFeedRow.Shelf}

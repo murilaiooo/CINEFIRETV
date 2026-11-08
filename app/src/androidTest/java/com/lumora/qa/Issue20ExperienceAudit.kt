@@ -58,6 +58,10 @@ internal class Issue20ExperienceAudit(
     } == true
     private fun state(): String = main {
         "focus=${name(focused())} title=${title(focused())} valid=${valid()} " +
+            "focusClass=${focused()?.javaClass?.simpleName} focusedShown=${focused()?.isShown} " +
+            "focusedIsFocusable=${focused()?.isFocusable} hasWindowFocus=${activity.hasWindowFocus()} " +
+            "controlsShown=${activity.binding.controlsOverlay.isShown} controlsHaveFocus=${activity.binding.controlsOverlay.hasFocus()} " +
+            "playShown=${activity.binding.btnPlayPause.isShown} playFocus=${activity.binding.btnPlayPause.hasFocus()} " +
             "tab=${activity.activeTab} home=${activity.showingHome} detail=${activity.isContentDetailVisible} " +
             "player=${activity.isPlayerVisible} search=${activity.activeSearchOverlay != null} " +
             "movies=${activity.filmList.size} results=${activity.searchAllResults.size} filter=${activity.searchFilter} " +
@@ -71,6 +75,7 @@ internal class Issue20ExperienceAudit(
             if (main(condition)) return
             SystemClock.sleep(80)
         } while (SystemClock.elapsedRealtime() < end)
+        runCatching { capture("FAIL-" + label.replace(Regex("[^A-Za-z0-9-]"), "-").take(55)) }
         error("$label timeout ${state()} keys=$keys checkpoints=$checkpoints")
     }
     private fun press(key: Int, delay: Long = 100) {
@@ -218,7 +223,7 @@ internal class Issue20ExperienceAudit(
         await("Settings Providers") { valid() && focused()?.id == R.id.navProviders }
         val visited = linkedSetOf<Int>()
         var contentEntries = 0
-        repeat(24) {
+        repeat(48) {
             val id = main { focused()?.id ?: View.NO_ID }
             if (main { within(focused(), nav) } && id != View.NO_ID) {
                 if (!visited.add(id)) return@repeat
@@ -369,12 +374,19 @@ internal class Issue20ExperienceAudit(
 
     /** Full remote-control session, including pauses while the viewer reads a picker. */
     private fun playerControls() {
-        openSyntheticResult(
-            "QA Portuguese Dub No Forced Captions",
-            "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_portuguese_audio.mp4",
+        // The native Cinejoy catalog no longer exposes synthetic QA titles through
+        // Search. Play the existing private fixture directly and exercise real Media3
+        // controls with D-pad events, instead of treating that expected catalog change
+        // as an application failure.
+        val fixtureFile = File(activity.filesDir, "qa-playback/qa_portuguese_audio.mp4")
+        check(main { fixtureFile.isFile }) { "QA Portuguese audio fixture is missing" }
+        val fixture = Channel(
+            id = "issue20-qa-portuguese-controls",
+            name = "QA Portuguese Dub No Forced Captions",
+            url = "file:///data/user/0/com.lumora.debug/files/qa-playback/qa_portuguese_audio.mp4",
+            mediaType = MediaType.MOVIE,
         )
-        await("player controls Details") { activity.isContentDetailVisible && valid() && focused()?.id == R.id.detailPlayButton }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        main { activity.showPlayerFor(fixture) }
         handleOfflineResume()
         await("player controls playback", 15_000) {
             activity.isPlayerVisible && activity.playerManager.isPlaying && activity.playerManager.currentPosition in 1_300..8_000
@@ -438,7 +450,7 @@ internal class Issue20ExperienceAudit(
             activity.isPlayerVisible && !activity.findViewById<View>(R.id.controlsOverlay).isShown
         }
         press(KeyEvent.KEYCODE_BACK)
-        await("second Back exits player") { !activity.isPlayerVisible && activity.isContentDetailVisible && valid() }
+        await("second Back exits player") { !activity.isPlayerVisible && valid() }
         mark("Player Back hides controls then exits")
         closeToBrowse()
     }

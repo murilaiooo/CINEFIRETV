@@ -20,9 +20,10 @@
     <string name="skip_preview_noun">Prévia</string>
     <string name="mv_multiview">Multitela</string>
     <string name="mv_add_pane">Adicionar tela</string>
-    <string name="mv_change">Trocar</string>
+    <string name="mv_change">Trocar canal</string>
+    <string name="mv_selected_pane">Tela %1$d de %2$d · %3$s</string>
     <string name="mv_fullscreen">Tela cheia</string>
-    <string name="mv_close_pane">Fechar</string>
+    <string name="mv_close_pane">Fechar tela</string>
     <string name="mv_exit">Sair</string>
     <string name="mv_status_offline">Offline · tentando de novo</string>
     <string name="mv_status_connecting">Conectando…</string>
@@ -33,6 +34,7 @@
     <string name="mv_toast_decoder_limit">Este aparelho não conseguiu iniciar outro stream — telas reduzidas para %1$d</string>
     <string name="mv_toast_decoder_stream">Este aparelho não conseguiu iniciar outro stream aqui — pressione OK na tela para tentar de novo</string>
     <string name="mv_add_mode_hint">Navegue até um canal e pressione OK para adicioná-lo como tela — Voltar retorna à grade</string>
+    <string name="mv_replace_mode_hint">Escolha um canal na TV ao vivo para trocar a tela selecionada. Voltar cancela a troca.</string>
     <string name="mv_toast_already_on_screen">Esse canal já está em uma tela</string>
     <string name="mv_toast_no_live">Nenhum canal ao vivo carregado ainda</string>
     <string name="mv_settings_title">Multitela</string>

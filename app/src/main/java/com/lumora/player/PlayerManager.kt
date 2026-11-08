@@ -115,6 +115,32 @@ class PlayerManager(
     private val listeners = CopyOnWriteArrayList<Player.Listener>()
     private var released = false
 
+    // A seekable HLS item can briefly report no seekable window while Media3 refreshes
+    // the manifest after another seek. Retain one short, bounded remote seek request
+    // instead of silently discarding it, and invalidate it on every media change.
+    private val seekHandler = android.os.Handler(player.applicationLooper)
+    private var mediaGeneration = 0L
+    private var pendingRelativeSeek: Runnable? = null
+    private var pendingRelativeSeekMs = 0L
+
+    private fun clearPendingRelativeSeek() {
+        pendingRelativeSeek?.let { seekHandler.removeCallbacks(it) }
+        pendingRelativeSeek = null
+        pendingRelativeSeekMs = 0L
+    }
+
+    private fun seekRelativeWhenReady(deltaMs: Long) {
+        val position = player.currentPosition
+        if (position == C.TIME_UNSET || position < 0) return
+        val duration = player.duration
+        val target = if (duration == C.TIME_UNSET || duration <= 0L) {
+            (position + deltaMs).coerceAtLeast(0L)
+        } else {
+            (position + deltaMs).coerceIn(0L, duration)
+        }
+        player.seekTo(target)
+    }
+
     // The one-shot audio/forced-subtitle track overrides (see attachOneShot*) stay attached
     // until onTracksChanged hands over a real track list - a dead stream or endless buffering
     // never does, so without a cap they'd accumulate one per playUrl call and then fire against
@@ -609,6 +635,8 @@ class PlayerManager(
                 .build()
         }
 
+        mediaGeneration++
+        clearPendingRelativeSeek()
         player.setMediaSource(mediaSource)
         // Seek before prepare, not after: the position is applied as the start position when
         // preparation runs, so a resumed title buffers once at the right place instead of
@@ -922,22 +950,53 @@ class PlayerManager(
 
     fun seekTo(positionMs: Long) {
         if (released) return
+        // An explicit timeline scrub supersedes a remote seek waiting on HLS metadata.
+        clearPendingRelativeSeek()
         player.seekTo(positionMs)
     }
 
-    /** Seek forward/backward by a relative delta, clamped to [0, duration]. */
+    /**
+     * Keep remote seeks during a brief HLS timeline refresh. Seekable status may
+     * temporarily disappear just after a previous seek; bounded retry is tied to
+     * this exact media generation so it never jumps a newly selected title.
+     */
     fun seekBy(deltaMs: Long) {
-        if (released) return
-        val dur = player.duration
-        if (dur <= 0) return
-        val pos = player.currentPosition
-        if (pos == C.TIME_UNSET || pos < 0) return
-        val target = (pos + deltaMs).coerceIn(0L, dur)
-        player.seekTo(target)
+        if (released || deltaMs == 0L || player.currentMediaItem == null) return
+        val queued = pendingRelativeSeekMs
+        if (player.isCurrentMediaItemSeekable) {
+            clearPendingRelativeSeek()
+            seekRelativeWhenReady((queued + deltaMs).coerceIn(-86_400_000L, 86_400_000L))
+            return
+        }
+        pendingRelativeSeekMs = (queued + deltaMs).coerceIn(-86_400_000L, 86_400_000L)
+        pendingRelativeSeek?.let { seekHandler.removeCallbacks(it) }
+        val generation = mediaGeneration
+        val deadline = android.os.SystemClock.uptimeMillis() + 4_500L
+        val task = object : Runnable {
+            override fun run() {
+                if (released || generation != mediaGeneration || player.currentMediaItem == null) {
+                    clearPendingRelativeSeek()
+                    return
+                }
+                if (player.isCurrentMediaItemSeekable) {
+                    val requested = pendingRelativeSeekMs
+                    clearPendingRelativeSeek()
+                    seekRelativeWhenReady(requested)
+                } else if (android.os.SystemClock.uptimeMillis() < deadline) {
+                    seekHandler.postDelayed(this, 175L)
+                } else {
+                    clearPendingRelativeSeek()
+                }
+            }
+        }
+        pendingRelativeSeek = task
+        seekHandler.postDelayed(task, 175L)
     }
 
     fun stop() {
         if (released) return
+        mediaGeneration++
+        clearPendingRelativeSeek()
         player.stop()
     }
 
@@ -956,6 +1015,8 @@ class PlayerManager(
     /** Release all player resources. Must be called when done. */
     fun release() {
         if (released) return
+        mediaGeneration++
+        clearPendingRelativeSeek()
         released = true
         listeners.forEach { player.removeListener(it) }
         listeners.clear()

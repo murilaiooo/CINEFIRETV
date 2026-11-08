@@ -15,6 +15,7 @@ import com.lumora.cache.EpgListCache
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.catalogIdentityKey
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.util.searchableCatalogEntries
 import com.lumora.util.mergeTmdbSearchTitles
 import com.lumora.parser.XtreamClient
@@ -41,6 +42,12 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // MainActivity.FullScreenOverlay in the same container (double focus trees, overwritten
     // searchKeyHandler) - especially easy to hit with a phone tap.
     if (activeSearchOverlay != null) return
+    if (initialQuery == null) {
+        // An explicitly new Search is not a return from playback. Never let an older
+        // delayed adapter callback drag focus to an unrelated result in this session.
+        pendingSearchResultFocusKey = null
+        pendingSearchResultFocusQuery = null
+    }
     pendingSearchRestore = null
     // Search and Settings are sibling content slots in the same weighted LinearLayout, so if
     // Settings is still up when Search opens, the layout splits the content area between the
@@ -107,6 +114,11 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         // actually picks a result - typing pauses alone shouldn't pollute the list.
         addSearchRecent(input.text.toString().trim())
         pendingSearchRestore = input.text.toString()
+        pendingSearchResultFocusQuery = pendingSearchRestore
+        pendingSearchResultFocusKey = when (item) {
+            is SearchResultItem.Media -> item.channel.playbackSourceIdentity()
+            is SearchResultItem.Epg -> item.program.channel.playbackSourceIdentity()
+        }
         activeSearchOverlay?.dismiss()
         when (item) {
             is SearchResultItem.Media -> when {
@@ -321,6 +333,14 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         override fun afterTextChanged(s: android.text.Editable?) {
             searchRunnable?.let { mainHandler.removeCallbacks(it) }
             val query = s?.toString()?.trim().orEmpty()
+            // If the user starts typing a DIFFERENT query after returning, abandon
+            // pending focus restoration for the old result rather than stealing focus.
+            if (pendingSearchResultFocusKey != null &&
+                pendingSearchResultFocusQuery?.trim()?.equals(query, ignoreCase = true) != true
+            ) {
+                pendingSearchResultFocusKey = null
+                pendingSearchResultFocusQuery = null
+            }
             if (query.length < 2) {
                 // Invalidate any in-flight async search so it can't publish for the old query.
                 searchRunId++
@@ -467,16 +487,61 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
         // EPG fetches make runs long enough that publishing late would clobber newer
         // results, so check before and after the slow part.
         if (runId != searchRunId) return@launch
+        // Each query starts on its first visible result. ListAdapter merges local/TMDB/EPG
+        // batches asynchronously and may SKIP intermediate submitList commit callbacks.
+        // Resetting the old scroll position only on the first publish is therefore
+        // unreliable after many Search -> Details -> Back loops. Defer the reset until
+        // a REAL list commit; later results may normalize while the keyboard has focus,
+        // but must never steal scroll/focus from someone already exploring the grid.
+        var firstListCommitPending = true
+        // On returning from player, focus the exact poster/channel that was opened.
+        // The keyboard is the correct initial focus for a new query, but not when the
+        // user pressed Back to select the adjacent search result. RecyclerView lays out
+        // asynchronously, so retry only within this query's current list generation.
+        fun restoreSelectedSearchResultFocus(key: Any, attempt: Int = 0) {
+            if (runId != searchRunId || pendingSearchResultFocusKey != key ||
+                pendingSearchResultFocusQuery?.trim()?.equals(query, ignoreCase = true) != true ||
+                !resultsList.isShown || isTouchDevice()
+            ) return
+            val position = adapter.currentList.indexOfFirst { item ->
+                val candidate = when (item) {
+                    is SearchResultItem.Media -> item.channel.playbackSourceIdentity()
+                    is SearchResultItem.Epg -> item.program.channel.playbackSourceIdentity()
+                }
+                candidate == key
+            }
+            if (position < 0) return
+            val layout = resultsList.layoutManager as? GridLayoutManager ?: return
+            val holder = resultsList.findViewHolderForAdapterPosition(position)
+            if (holder?.itemView?.isShown == true && holder.itemView.requestFocus()) {
+                pendingSearchResultFocusKey = null
+                pendingSearchResultFocusQuery = null
+                focusFirstResultOnNextPublish = false
+                return
+            }
+            if (attempt >= 7) return
+            layout.scrollToPositionWithOffset(position, 0)
+            resultsList.postDelayed({
+                restoreSelectedSearchResultFocus(key, attempt + 1)
+            }, 40L + attempt * 35L)
+        }
         fun publish(all: List<SearchResultItem>) {
             if (all.isEmpty()) {
+                searchAllResults = emptyList()
+                searchDisplayedCount = 0
                 statusText.text = getString(R.string.search_status_no_results, query) + "\n" +
                     getString(R.string.search_status_no_results_hint)
                 statusText.visibility = View.VISIBLE
                 resultsList.visibility = View.GONE
+                adapter.submitList(emptyList())
                 // Nothing to hand focus to, and leaving the request armed would let it fire
                 // on whatever the user searches for next.
                 focusFirstResultOnNextPublish = false
             } else {
+                if (firstListCommitPending) {
+                    resultsList.stopScroll()
+                    resultsList.layoutManager?.scrollToPosition(0)
+                }
                 searchAllResults = all
                 val batchSize = 50
                 val firstBatch = all.take(batchSize)
@@ -484,19 +549,30 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                 statusText.text = getString(R.string.search_status_count, searchDisplayedCount, all.size)
                 statusText.visibility = View.VISIBLE
                 resultsList.visibility = View.VISIBLE
-                if (focusFirstResultOnNextPublish) {
-                    focusFirstResultOnNextPublish = false
-                    // The first tile doesn't exist yet: submitList diffs off-thread and the
-                    // grid still has to lay out. Wait for the commit, then for a frame - the
-                    // same retry the keyboard's DOWN routing uses to enter a RecyclerView.
-                    adapter.submitList(firstBatch) {
-                        resultsList.post {
-                            resultsList.layoutManager?.findViewByPosition(0)?.requestFocus()
+                adapter.submitList(firstBatch) {
+                    if (runId != searchRunId) return@submitList
+                    resultsList.post {
+                        if (runId != searchRunId || !resultsList.isShown) return@post
+                        val lm = resultsList.layoutManager as? GridLayoutManager
+                        val firstVisible = lm?.findFirstVisibleItemPosition() ?: 0
+                        if (firstListCommitPending || (!resultsList.hasFocus() && firstVisible > 0)) {
+                            // scrollToPositionWithOffset resets both anchor index and the
+                            // retained pixel offset after a recycled grid layout.
+                            lm?.scrollToPositionWithOffset(0, 0)
+                        }
+                        firstListCommitPending = false
+                        val returnKey = pendingSearchResultFocusKey?.takeIf {
+                            pendingSearchResultFocusQuery?.trim()
+                                ?.equals(query, ignoreCase = true) == true
+                        }
+                        if (returnKey != null) {
+                            restoreSelectedSearchResultFocus(returnKey)
+                        } else if (focusFirstResultOnNextPublish) {
+                            val focused = lm?.findViewByPosition(0)?.requestFocus() == true
+                            if (focused) focusFirstResultOnNextPublish = false
                         }
                     }
-                    return
                 }
-                adapter.submitList(firstBatch)
             }
         }
         // P2-1: media matches land immediately; the EPG phase below fetches short guides

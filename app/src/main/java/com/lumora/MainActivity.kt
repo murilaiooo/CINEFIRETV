@@ -557,6 +557,10 @@ class MainActivity : AppCompatActivity() {
      *  down, and OK on a channel adds it and brings the grid straight back. Back returns to
      *  the grid without adding; an explicit tab choice abandons the session. */
     internal var isMultiviewAddMode = false
+    /** Selected pane to retune when Live browse is in multiview replace mode.
+     *  Null means the same browse workflow adds a new screen. Never infer from
+     *  selected index alone, since a browse can be cancelled or abandoned. */
+    internal var multiviewReplacePaneIndex: Int? = null
 
     internal var allChannels = listOf<Channel>()
     internal var liveChannels = listOf<Channel>()
@@ -1217,6 +1221,11 @@ class MainActivity : AppCompatActivity() {
     /** Query to restore once the player/detail opened from a search result closes, so picking
      *  a result doesn't destroy the session (Back returns to the results, query intact). */
     internal var pendingSearchRestore: String? = null
+    /** Stable identity of the selected Search tile. After playback/detail Back, returning
+     * to the query must focus this tile so RIGHT opens the adjacent result on a TV remote,
+     * not strand focus on the keyboard or an invisible old RecyclerView. */
+    internal var pendingSearchResultFocusKey: Any? = null
+    internal var pendingSearchResultFocusQuery: String? = null
     /** Set when a search was started by something other than typing - picking a recent-search
      *  chip - where the user has already committed to a query and wants its results, not the
      *  keyboard. The next non-empty publish moves focus onto the first result and clears this.
@@ -2387,12 +2396,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun goHomeFromBack() {
+        // Native TV browsing uses its own top header. The legacy tabHome is GONE in that
+        // mode, but requestFocus() can still report success for the hidden FrameLayout:
+        // focus then gets trapped in invisible chrome after Back from Sports/More.
+        val native = usesNativeDiscovery()
         selectHome()
-        // Same focus-handoff reason as above: whatever was focused belonged to the tab that
-        // just went GONE. The Home tab button is always present and is where a user landing
-        // on Home by pressing the tab would be anyway.
+        if (native) return  // CatalogBrowserView.show() owns the real focus handoff.
         binding.tabHome.post {
-            if (!binding.tabHome.requestFocus()) binding.homeContent.requestFocus()
+            if (binding.tabHome.isShown && binding.tabHome.requestFocus()) return@post
+            if (binding.homeContent.isShown) binding.homeContent.requestFocus()
         }
     }
 
@@ -2569,6 +2581,48 @@ class MainActivity : AppCompatActivity() {
      *  the row's download button instead, and an unresolved neighbour there falls through to the
      *  same broken default search. Activity-level dispatch always sees the key, and resolving the
      *  holder from whatever view actually has focus covers both cases. */
+    private fun isPlayerTransportKey(keyCode: Int): Boolean = when (keyCode) {
+        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+        android.view.KeyEvent.KEYCODE_HEADSETHOOK,
+        android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
+        android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+        android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD,
+        android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+        android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> true
+        else -> false
+    }
+
+    /** The single transport handler for both early dispatch and onKeyDown fallback. */
+    private fun handlePlayerTransportKey(keyCode: Int): Boolean {
+        if (!isPlayerVisible) return false
+        when (keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            android.view.KeyEvent.KEYCODE_HEADSETHOOK -> {
+                playerManager.togglePlayPause()
+                userPausedPlayback = !playerManager.playWhenReady
+                updatePlayPauseIcon()
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                playerManager.play()
+                userPausedPlayback = false
+                updatePlayPauseIcon()
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                playerManager.pause()
+                userPausedPlayback = true
+                updatePlayPauseIcon()
+            }
+            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+            android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> playerManager.seekBy(30_000)
+            android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+            android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> playerManager.seekBy(-15_000)
+            else -> return false
+        }
+        showControls()
+        return true
+    }
+
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // A few projected hosts route controller keys to the Activity instead of the dialog
         // window. Keep the disclaimer usable in that path too, including hosts that emit only
@@ -2602,6 +2656,43 @@ class MainActivity : AppCompatActivity() {
                         disclaimer.getButton(AlertDialog.BUTTON_POSITIVE)?.performClick()
                     }
                     return true
+                }
+            }
+            return true
+        }
+        // Remote media keys must be claimed even during transient focus handoffs
+        // between player surface/layouts. Checking hasWindowFocus() here caused
+        // intermittent PAUSE loss during long playback navigation sessions: the
+        // Activity could receive a key during a focus transition and reject it.
+        // A non-cancelled Android dialog still owns its own keys; multiview does too.
+        if (isPlayerVisible && !isMultiviewVisible &&
+            resumePromptDialog?.isShowing != true &&
+            playbackFailureDialog?.isShowing != true &&
+            isPlayerTransportKey(event.keyCode)
+        ) {
+            val repeatSeek = event.keyCode in intArrayOf(
+                android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+                android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD,
+                android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+                android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD,
+            )
+            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+                (event.repeatCount == 0 || repeatSeek)
+            ) {
+                if (BuildConfig.DEBUG && event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                    android.util.Log.d("PlayerRemoteKey",
+                        "PAUSE DOWN focus=${hasWindowFocus()} beforePlayWhenReady=${playerManager.playWhenReady}")
+                }
+                handlePlayerTransportKey(event.keyCode)
+            } else if (event.action == android.view.KeyEvent.ACTION_UP) {
+                // Some remotes/hosts deliver only the UP edge while the player window
+                // moves focus. PLAY and PAUSE are idempotent, unlike PLAY_PAUSE, so
+                // apply a last-chance correction only when the requested state is wrong.
+                when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE ->
+                        if (playerManager.playWhenReady) handlePlayerTransportKey(event.keyCode)
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY ->
+                        if (!playerManager.playWhenReady) handlePlayerTransportKey(event.keyCode)
                 }
             }
             return true
@@ -2794,37 +2885,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Dedicated transport keys. Nothing in the Activity claimed these, so a remote's
-        // play/pause reached the media session (or nothing at all) and the overlay never
-        // appeared - no visible response to the press, and the button's icon stayed stale.
-        // Handled here so the on-screen controls react the same way they do to a click.
-        if (isPlayerVisible) {
-            when (keyCode) {
-                android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                android.view.KeyEvent.KEYCODE_HEADSETHOOK -> {
-                    playerManager.togglePlayPause(); userPausedPlayback = !playerManager.playWhenReady; updatePlayPauseIcon(); showControls(); return true
-                }
-                android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                    playerManager.play(); userPausedPlayback = false; updatePlayPauseIcon(); showControls(); return true
-                }
-                android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                    playerManager.pause(); userPausedPlayback = true; updatePlayPauseIcon(); showControls(); return true
-                }
-                // Same seek steps the on-screen buttons use. Remotes split across two
-                // codes for this pair - the transport keys on a media remote send
-                // FAST_FORWARD/REWIND, the +10/-10 style keys on newer TV remotes send
-                // SKIP_FORWARD/SKIP_BACKWARD - and neither was claimed, so a press went
-                // to the media session (which has no seek command wired) and did nothing.
-                android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
-                android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> {
-                    playerManager.seekBy(30_000); showControls(); return true
-                }
-                android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
-                android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> {
-                    playerManager.seekBy(-15_000); showControls(); return true
-                }
-            }
-        }
+        // Fallback for hosts that bypass Activity.dispatchKeyEvent for media controls.
+        if (handlePlayerTransportKey(keyCode)) return true
 
         // Side menu: on live, DPAD_LEFT opens it (TV remotes have no touch; the phone gets
         // the btnPlayerMenu hamburger instead) - on VOD the same key rewinds instead, see
@@ -2880,8 +2942,18 @@ class MainActivity : AppCompatActivity() {
             if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && !isPlayerSideMenuOpen() &&
                 nowPlayingChannel?.mediaType != MediaType.LIVE && !binding.controlsOverlay.hasFocus()
             ) {
-                playerManager.seekBy(30_000)
-                showControls(takeFocus = false)
+                // A recycled browse View can retain Android focus after its parent is GONE.
+                // If focus is now in that invisible tree while the player controls are
+                // already visible, blindly seeking again traps every RIGHT press: none
+                // can ever enter Subtitles, Audio, Quality or Versions. Restore focus
+                // to the bar first. Preserve the fullscreen 30s shortcut when controls
+                // are hidden, and keep repeat-seek available when a visible view owns focus.
+                if (binding.controlsOverlay.isShown && currentFocus?.isShown != true) {
+                    showControls()
+                } else {
+                    playerManager.seekBy(30_000)
+                    showControls(takeFocus = false)
+                }
                 return true
             }
         }

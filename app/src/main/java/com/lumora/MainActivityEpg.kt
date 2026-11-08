@@ -787,7 +787,22 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     // auto-hide timer while the bar is already up, and the narrower test dragged focus
     // back to play/pause from whatever button the user had walked to (or had just
     // clicked - btnRewind/btnFastForward call showControls() themselves).
-    if (takeFocus && !binding.controlsOverlay.hasFocus()) binding.btnPlayPause.requestFocus()
+    if (takeFocus && !binding.controlsOverlay.hasFocus()) {
+        binding.btnPlayPause.requestFocus()
+        // The player may be opened directly from another screen before the
+        // newly-visible overlay has joined the laid-out focus tree. In that
+        // frame requestFocus() can be accepted without leaving a valid focused
+        // child; all subsequent D-pad RIGHT presses then go behind the player.
+        // Retry after layout, but never steal an established control/dialog
+        // focus or re-open chrome the viewer already dismissed.
+        binding.controlsOverlay.post {
+            if (isPlayerVisible && hasWindowFocus() && binding.controlsOverlay.isShown &&
+                !binding.controlsOverlay.hasFocus() && !isPlayerSideMenuOpen()
+            ) {
+                binding.btnPlayPause.requestFocus()
+            }
+        }
+    }
     refreshPlayerControlsTimeout()
 }
 

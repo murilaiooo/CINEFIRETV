@@ -576,9 +576,10 @@
          panes or explain a connection/decoder limit. -->
     <string name="mv_multiview">Multiview</string>
     <string name="mv_add_pane">Add screen</string>
-    <string name="mv_change">Change</string>
+    <string name="mv_change">Change channel</string>
+    <string name="mv_selected_pane">Screen %1$d of %2$d · %3$s</string>
     <string name="mv_fullscreen">Fullscreen</string>
-    <string name="mv_close_pane">Close</string>
+    <string name="mv_close_pane">Close screen</string>
     <string name="mv_exit">Exit</string>
     <string name="mv_status_offline">Offline \u00b7 retrying</string>
     <string name="mv_status_connecting">Connecting\u2026</string>
@@ -589,6 +590,7 @@
     <string name="mv_toast_decoder_limit">This device could not start another stream \u2014 multiview screens reduced to %1$d</string>
     <string name="mv_toast_decoder_stream">This device could not start another stream here \u2014 press OK on the screen to retry</string>
     <string name="mv_add_mode_hint">Browse to a channel and press OK to add it as a screen \u2014 Back returns to the grid</string>
+    <string name="mv_replace_mode_hint">Choose a channel in Live TV to replace the selected screen. Back cancels the change.</string>
     <string name="mv_toast_already_on_screen">That channel is already on a screen</string>
     <string name="mv_toast_no_live">No live channels are loaded yet</string>
     <string name="mv_settings_title">Multiview</string>

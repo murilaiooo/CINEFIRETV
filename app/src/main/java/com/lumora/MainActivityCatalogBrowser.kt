@@ -70,6 +70,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
             playTitle = { onDiscoverItemClick(it, playWhenReady = true) },
             resumeTitle = { onHomeItemClick(it) },
             favoriteTitle={toggleFavoriteVodItem(it)},
+            search={showSearchDialog()},
             live={
                 if(!hasLiveIptvProvider())AlertDialog.Builder(this).setTitle(R.string.catalog_live).setMessage(R.string.catalog_live_empty)
                     .setPositiveButton(R.string.catalog_settings){_,_->showProviderSettings()}.setNegativeButton(R.string.catalog_cancel,null).show()

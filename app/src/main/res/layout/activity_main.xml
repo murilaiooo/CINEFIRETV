@@ -2608,22 +2608,23 @@
             android:orientation="vertical"
             android:visibility="gone" />
 
-        <!-- Multiview action bar: always up while the grid is open (there is no auto-hide -
-             every action has to be one D-pad move away, Down). It floats above the screen
-             edge, but with no panel behind it - the purple action pills carry themselves
-             against the video. The status line names the selected screen and its current
-             programme; the buttons act on it. -->
+        <!-- Multiview action rail: kept visible while the grid is open. A compact
+             raised Sapphire surface distinguishes selected-screen controls from the
+             two moving video panes. Button focus remains independently outlined. -->
         <LinearLayout
             android:id="@+id/multiviewBar"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp"
             android:layout_marginBottom="@dimen/multiview_bar_bottom_gap"
+            android:background="@drawable/bg_mv_bar_panel"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/player_controls_safe_horizontal_inset"
-            android:paddingVertical="10dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp"
             android:visibility="gone">
 
             <TextView

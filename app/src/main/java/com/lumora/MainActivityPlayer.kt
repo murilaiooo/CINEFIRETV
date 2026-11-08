@@ -2576,7 +2576,8 @@ internal fun MainActivity.maybeShowResumePrompt() {
 
     playerManager.pause()
     // Stored so hidePlayer()/beginStreamAttempt() can take it down with the playback it
-    // belongs to - non-cancelable, an abandoned one owned the window and swallowed Back.
+    // belongs to. The dialog must also honor the remote's Back command: otherwise an
+    // already-watched search result traps the viewer in an un-cancelable popup.
     resumePromptDialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.play_resume_playback_title))
         .setMessage(getString(R.string.play_resume_message, formatTime(saved.positionMs)))
@@ -2590,7 +2591,17 @@ internal fun MainActivity.maybeShowResumePrompt() {
             if (!isPlayerVisible) return@setNegativeButton
             playerManager.seekTo(0); playerManager.play()
         }
-        .setCancelable(false)
+        .setCancelable(true)
+        .setOnCancelListener {
+            // Back cancels the prompt and leaves playback, rather than letting a
+            // paused/invisible video or a stale modal trap the TV remote. The normal
+            // hidePlayer() path restores Details, and Search is reopened when the
+            // user backs out of those details (if that is where they came from).
+            if (isPlayerVisible) {
+                hidePlayer()
+                restoreSearchIfPending()
+            }
+        }
         .show()
 }
 

@@ -284,7 +284,9 @@ internal fun MainActivity.returnToMultiviewGrid(addChannel: Channel?) {
  */
 internal fun MainActivity.enterMultiviewAddMode() {
     if (isMultiviewAddMode || !isMultiviewEnabled()) return
-    if (multiviewPanes.size >= multiviewPaneLimit()) {
+    // Replacing a pane uses the exact same categorized Live browse as adding one.
+    // The pane-cap applies only when allocating another decoder, not retuning one.
+    if (multiviewReplacePaneIndex == null && multiviewPanes.size >= multiviewPaneLimit()) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_toast_pane_limit, multiviewPaneLimit()), Toast.LENGTH_SHORT).show()
         return
     }
@@ -321,7 +323,11 @@ internal fun MainActivity.enterMultiviewAddMode() {
         val index = target?.let { ch -> liveAdapter.currentList.indexOfFirst { it.id == ch.id } } ?: -1
         focusLiveChannelRow(if (index >= 0) index else 0)
     }
-    com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_add_mode_hint), Toast.LENGTH_LONG).show()
+    com.lumora.ui.LumoraToast.makeText(
+        this,
+        getString(if (multiviewReplacePaneIndex != null) R.string.mv_replace_mode_hint else R.string.mv_add_mode_hint),
+        Toast.LENGTH_LONG
+    ).show()
 }
 
 /**
@@ -359,6 +365,23 @@ internal fun MainActivity.addChannelToMultiviewFromBrowse(channel: Channel) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_toast_already_on_screen), Toast.LENGTH_SHORT).show()
         return
     }
+    val replacing = multiviewReplacePaneIndex
+    if (replacing != null) {
+        val pane = multiviewPanes.getOrNull(replacing)
+        if (pane == null || pane.released) {
+            cancelMultiviewAddMode()
+            return
+        }
+        // Only the chosen pane changes identity. Other players have been stopped
+        // for low-end Fire TV decoding budgets, and resume their own feeds below.
+        multiviewReplacePaneIndex = null
+        isMultiviewAddMode = false
+        pane.channel = channel
+        multiviewSelectedIndex = replacing
+        com.lumora.diagnostics.SessionLog.event("multiview", "replace pane ${replacing + 1}")
+        returnToMultiviewGrid(addChannel = null)
+        return
+    }
     if (multiviewPanes.size >= multiviewPaneLimit()) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.mv_toast_pane_limit, multiviewPaneLimit()), Toast.LENGTH_SHORT).show()
         return
@@ -373,6 +396,7 @@ internal fun MainActivity.addChannelToMultiviewFromBrowse(channel: Channel) {
  *  the dropdown without a session, in which case this just leaves plain Live TV. */
 internal fun MainActivity.cancelMultiviewAddMode() {
     if (!isMultiviewAddMode) return
+    multiviewReplacePaneIndex = null
     isMultiviewAddMode = false
     if (multiviewPanes.any { !it.released }) {
         com.lumora.diagnostics.SessionLog.event("multiview", "add cancelled")
@@ -384,6 +408,7 @@ internal fun MainActivity.cancelMultiviewAddMode() {
  *  its stopped panes are released, since there is no longer any way back to them. */
 internal fun MainActivity.abandonMultiviewAddMode() {
     if (!isMultiviewAddMode) return
+    multiviewReplacePaneIndex = null
     isMultiviewAddMode = false
     com.lumora.diagnostics.SessionLog.event("multiview", "add abandoned")
     teardownMultiview()
@@ -409,6 +434,7 @@ internal fun MainActivity.teardownMultiview() {
     multiviewPickerDialog?.setOnDismissListener(null)
     multiviewPickerDialog?.dismiss()
     multiviewPickerDialog = null
+    multiviewReplacePaneIndex = null
     multiviewPanes.forEach { releaseMultiviewPane(it) }
     multiviewPanes = emptyList()
     binding.multiviewGrid.removeAllViews()
@@ -888,7 +914,9 @@ internal fun MainActivity.refreshMultiviewPaneUi(pane: MultiviewPane) {
 /** The bar's single line: selected channel, then "· programme" once the guide answers. */
 internal fun MainActivity.refreshMultiviewStatus() {
     val pane = multiviewPanes.getOrNull(multiviewSelectedIndex) ?: return
-    binding.multiviewStatus.text = pane.channel.name
+    fun selectedLabel(channelName: String): String =
+        getString(R.string.mv_selected_pane, multiviewSelectedIndex + 1, multiviewPanes.size, channelName)
+    binding.multiviewStatus.text = selectedLabel(pane.channel.name)
     val channelId = pane.channel.id
     if (channelId.isBlank() || pane.channel.mediaType != MediaType.LIVE) return
     scope.launch {
@@ -897,7 +925,7 @@ internal fun MainActivity.refreshMultiviewStatus() {
         if (!isMultiviewVisible) return@launch
         val current = multiviewPanes.getOrNull(multiviewSelectedIndex)
         if (current == null || current.channel.id != channelId) return@launch
-        binding.multiviewStatus.text = "${current.channel.name}  \u00b7  ${program.title}"
+        binding.multiviewStatus.text = "${selectedLabel(current.channel.name)}  \u00b7  ${program.title}"
     }
 }
 
@@ -1070,7 +1098,12 @@ private fun MainActivity.moveMultiviewBarFocus(delta: Int) {
 
 internal fun MainActivity.promptChangeSelectedMultiviewPane() {
     val pane = multiviewPanes.getOrNull(multiviewSelectedIndex) ?: return
-    showMultiviewChannelPicker { channel -> playMultiviewPane(pane, channel) }
+    if (pane.released || !isMultiviewVisible || isMultiviewAddMode) return
+    // Reuse the real TV Live browser: its genres, shelves, filters, hidden-channel
+    // rules and remote navigation. The old flat dialog could not scale to thousands
+    // of channels and behaved differently from the initial Add selection.
+    multiviewReplacePaneIndex = pane.index
+    enterMultiviewAddMode()
 }
 
 /** A plain channel list for assigning a pane. Channels already on screen are left out -
