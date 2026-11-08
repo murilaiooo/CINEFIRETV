@@ -905,6 +905,7 @@ internal fun MainActivity.showProviderSettings() {
     val m3uUrl = dialogView.findViewById<EditText>(R.id.settingsM3uUrl)
     val uaInput = dialogView.findViewById<EditText>(R.id.settingsUserAgent)
     val backupCheckBox = dialogView.findViewById<CheckBox>(R.id.settingsProviderBackup)
+    val m3uAmbiguousVodBox = dialogView.findViewById<CheckBox>(R.id.settingsM3uAmbiguousVod)
     val backupHint = dialogView.findViewById<View>(R.id.settingsProviderBackupHint)
     val maxConnInput = dialogView.findViewById<EditText>(R.id.settingsProviderMaxConn)
     val maxConnGroup = dialogView.findViewById<View>(R.id.settingsProviderMaxConnGroup)
@@ -1549,6 +1550,7 @@ internal fun MainActivity.showProviderSettings() {
         iptvListSection.visibility = View.GONE
         providerNameInput.setText(existing?.name ?: "")
         backupCheckBox.isChecked = existing?.backup == true
+        m3uAmbiguousVodBox.isChecked = existing?.type == "m3u" && existing.m3uAmbiguousAsVod
         maxConnInput.setText(existing?.maxConnections?.takeIf { it > 0 }?.toString() ?: "")
         if (existing != null) {
             iptvFormTitle.text = getString(R.string.sett_editing_provider, existing.name)
@@ -2636,7 +2638,8 @@ internal fun MainActivity.showProviderSettings() {
                     moviesEnabled = prevConfig?.moviesEnabled ?: true, seriesEnabled = prevConfig?.seriesEnabled ?: true,
                     url = url, userAgent = uaInput.text.toString().trim().ifBlank { null },
                     backup = wantBackup,
-                    maxConnections = maxConnInput.text.toString().trim().toIntOrNull()?.coerceIn(0, 20) ?: 0
+                    maxConnections = maxConnInput.text.toString().trim().toIntOrNull()?.coerceIn(0, 20) ?: 0,
+                    m3uAmbiguousAsVod = m3uAmbiguousVodBox.isChecked
                 ))
             }
             "xtream" -> {
