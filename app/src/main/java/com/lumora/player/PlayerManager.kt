@@ -417,6 +417,24 @@ class PlayerManager(
         // A pending coroutine can outlive the activity (release() only runs at suspension
         // points); calling into a released ExoPlayer throws. Refuse rather than crash.
         if (released) return
+        // Last line of the no-torrent policy (issue #13): whatever path produced this URL
+        // (IPTV row, Continue Watching, plugin, Stremio, Versions, failover, replay), a
+        // magnet/info-hash/.torrent hand-off never reaches Media3 or an external player.
+        // Listeners get an ordinary playback error, so the normal failover/next-version
+        // handling runs instead of a silent spinner.
+        if (com.lumora.isTorrentHandOff(url)) {
+            lastResolvedStream = null
+            lastPlayCall = null
+            player.stop()
+            player.clearMediaItems()
+            val refused = PlaybackException(
+                "Torrent and magnet sources are disabled in this build",
+                null,
+                PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            )
+            listeners.forEach { it.onPlayerError(refused) }
+            return
+        }
         lastResolvedStream = ResolvedStream(url, userAgent, headers)
         // Recorded before the position is overridden below, so a replay of a replay still
         // carries the original arguments and only the position changes.
