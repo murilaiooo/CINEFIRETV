@@ -1291,6 +1291,7 @@ class MainActivity : AppCompatActivity() {
     internal val liveShelfAdapter = ShelfAdapter(
         onItemClick = { channel -> rememberBrowseFocus(); onChannelOkPress(channel) },
         onItemLongClick = { channel, _ -> showLiveChannelActions(channel) },
+        onSeeAllClick = { shelf -> showLiveSeeAll(shelf) },
         showPinButton = false,
         cardStyle = ShelfAdapter.CardStyle.CHANNEL,
         isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) }
@@ -1298,6 +1299,18 @@ class MainActivity : AppCompatActivity() {
         topRowFocusUpTargetId = R.id.tabLive
         categoryActionsEnabled = false
     }
+    /** Category currently shown in the full-width Live TV grid. Null means shelves. */
+    internal var liveSeeAllShelf: ContentShelf? = null
+
+    internal val liveGridAdapter = com.lumora.adapter.LiveChannelGridAdapter(
+        onPlay = { channel -> rememberBrowseFocus(); onChannelOkPress(channel) },
+        onActions = { channel -> showLiveChannelActions(channel) },
+        isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) },
+        onFocused = { channel -> lastFocusedLiveChannel = channel },
+        onTop = { if (liveCatalogTopBar?.isShown == true) liveCatalogTopBar?.focus(1)
+                  else binding.tabLive.requestFocus() },
+    )
+
     /** The Live category rows last handed to the rail renderer - the live shelves are built
      *  from these (the rail adapter's own list commits asynchronously). */
     internal var liveCategoryRowsSnapshot: List<com.lumora.model.CategoryFilter> = emptyList()
@@ -2382,17 +2395,26 @@ class MainActivity : AppCompatActivity() {
         focusFirstItemWhenReady(binding.categorySidebar)
     }
 
-    /** True when a Films/Series tab is showing one category's (or one See All row's) grid
-     *  rather than its shelves. Live TV is excluded on purpose - it always has a row
-     *  selected (see selectTab), so there's no shelf level there to go back up to. */
+    /** Back from any See All grid returns to its original shelf, not Home. */
     private fun isTabDrilledIn(): Boolean =
-        !showingHome && !showingDiscover && !showingDownloads && !showingSports && !showingCatchup && activeTab != 0 &&
-            (selectedShelfItems != null || selectedRowId != null ||
-                selectedCategoryIds != null || selectedBrandChannelIds != null)
+        !showingHome && !showingDiscover && !showingDownloads && !showingSports && !showingCatchup &&
+            ((activeTab == 0 && liveSeeAllShelf != null) ||
+                (activeTab != 0 && (selectedShelfItems != null || selectedRowId != null ||
+                    selectedCategoryIds != null || selectedBrandChannelIds != null)))
 
     /** Clears the current category selection, putting the tab back on its shelf list - the
      *  same state selectTab() leaves Films/Series in. */
     private fun resetTabToShelves() {
+        if (activeTab == 0 && liveSeeAllShelf != null) {
+            liveSeeAllShelf = null
+            val list = binding.liveShelves
+            list.stopScroll()
+            list.layoutManager = LinearLayoutManager(this)
+            list.adapter = liveShelfAdapter
+            // Return to the exact category's See All action and restore its scroll.
+            if (!returnToSeeAllOrigin(list, liveShelfAdapter)) focusFirstShelfCard(list)
+            return
+        }
         selectedShelfItems = null
         selectedRowId = null
         selectedCategoryIds = null

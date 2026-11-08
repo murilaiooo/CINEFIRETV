@@ -40,12 +40,18 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
                 showingCatchup -> binding.catchupContent
                 activeTab == 1 -> binding.seriesContent
                 activeTab == 2 -> binding.filmsContent
+                activeTab == 0 && isShelfBrowse() -> binding.liveShelves
                 else -> binding.liveContent
             }
-            val focused = (content as? androidx.recyclerview.widget.RecyclerView)
-                ?.findViewHolderForAdapterPosition(0)?.itemView
-            if (focused?.requestFocus() != true && !content.requestFocus()) {
-                binding.categorySidebar.requestFocus()
+            if (activeTab == 0 && isShelfBrowse()) {
+                if (binding.liveShelves.adapter === liveGridAdapter) focusFirstLiveGridCard()
+                else focusFirstShelfCard(binding.liveShelves)
+            } else {
+                val focused = (content as? androidx.recyclerview.widget.RecyclerView)
+                    ?.findViewHolderForAdapterPosition(0)?.itemView
+                if (focused?.requestFocus() != true && !content.requestFocus()) {
+                    binding.categorySidebar.requestFocus()
+                }
             }
         },
     ).also {

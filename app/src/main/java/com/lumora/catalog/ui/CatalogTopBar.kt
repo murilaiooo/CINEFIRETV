@@ -68,10 +68,13 @@ internal class CatalogTopBar(
         fun attach(button: View, width: Int) {
             button.tag = "catalog-navigation"
             button.setOnKeyListener { _, code, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    onDown()
-                    true
-                } else false
+                if (event.action != KeyEvent.ACTION_DOWN) false else when (code) {
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { onDown(); true }
+                    // There is no focusable content above the top navigation.
+                    // Letting UP fall through can jump sideways to Home.
+                    KeyEvent.KEYCODE_DPAD_UP -> true
+                    else -> false
+                }
             }
             nav.addView(button, LinearLayout.LayoutParams(width, context.dp(42)))
             navButtons += button

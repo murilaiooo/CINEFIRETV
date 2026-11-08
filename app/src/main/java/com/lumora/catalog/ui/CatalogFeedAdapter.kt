@@ -1,6 +1,7 @@
 package com.lumora.catalog.ui
 
 import android.content.Context
+import android.graphics.Rect
 import android.os.Parcelable
 import android.view.Gravity
 import android.view.KeyEvent
@@ -51,7 +52,7 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         return when(type) {
             0->{
                 lateinit var holder:Holder
-                val hero=CatalogHeroView(c,images,scope,{ actions.open(it) },actions::play,{actions.focused(it,"hero")},{move(holder.bindingAdapterPosition,1)})
+                val hero=CatalogHeroView(c,images,scope,{ actions.open(it) },actions::play,{actions.focused(it,"hero")},{move(holder.bindingAdapterPosition,1)},actions::focusNavigation)
                 hero.layoutParams=(hero.layoutParams as RecyclerView.LayoutParams).apply{leftMargin=-c.dp(32);rightMargin=-c.dp(32)}
                 holder=HeroHolder(hero);holder
             }
@@ -78,14 +79,28 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         val row = currentList.getOrNull(position) ?: return
         if (isNonInteractive(row)) { move(position, 1); return }
         val request = ++focusRequest
-        outer.smoothScrollToPosition(position)
+        // D-pad moves must not start a new smooth scroll when the destination is
+        // already mounted: that can reverse the scroll direction and bounce rows.
+        // Stop an outdated animation, focus a visible row directly, and only
+        // scroll when RecyclerView has not laid out the target yet.
+        outer.stopScroll()
+        val visible = outer.findViewHolderForAdapterPosition(position) as? Holder
+        val bounds = Rect()
+        val target = visible?.itemView
+        // isShown can be true for a recycled/attached row whose card is mostly
+        // outside the viewport. Focusing it makes RecyclerView scroll backwards
+        // and then forwards during DOWN traversal.
+        val inViewport = target != null && target.getGlobalVisibleRect(bounds) &&
+            bounds.height() >= target.height * 0.8f
+        if (inViewport && visible?.focus() == true) return
+        outer.scrollToPosition(position)
         fun attempt(remaining: Int) {
             if (request != focusRequest || !outer.isShown || currentList.getOrNull(position)?.key != row.key) return
             val holder=outer.findViewHolderForAdapterPosition(position) as? Holder
             if(holder?.focus()==true)return
             if(remaining>0)outer.postDelayed({attempt(remaining-1)},35)
         }
-        outer.post{attempt(8)}
+        outer.post{attempt(16)}
     }
     internal abstract inner class Holder(view:View):RecyclerView.ViewHolder(view) {
         abstract fun bind(row:CatalogFeedRow)

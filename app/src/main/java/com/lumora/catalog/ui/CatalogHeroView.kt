@@ -13,7 +13,7 @@ import kotlinx.coroutines.*
 
 internal class CatalogHeroView(context:Context,private val images:CatalogImages,
     private val scope:CoroutineScope,private val open:(Channel)->Unit,private val play:(Channel)->Unit,
-    private val focused:(View)->Unit,private val down:()->Unit):FrameLayout(context) {
+    private val focused:(View)->Unit,private val down:()->Unit,private val up:()->Unit):FrameLayout(context) {
     private val art=ImageView(context).apply{scaleType=ImageView.ScaleType.CENTER_CROP;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
     private val title=context.label("",36f,true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END}
     private val logo=ImageView(context).apply{scaleType=ImageView.ScaleType.FIT_START;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
@@ -42,7 +42,11 @@ internal class CatalogHeroView(context:Context,private val images:CatalogImages,
         addView(dots,LayoutParams(-2,context.dp(46),Gravity.END or Gravity.BOTTOM).apply{rightMargin=context.dp(32);bottomMargin=context.dp(18)})
         listOf(primary,info).forEach{button->
             button.onFocusChangeListener=OnFocusChangeListener{v,has->if(has)focused(v)}
-            button.setOnKeyListener{_,key,event->if(event.action==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN){down();true}else false}
+            button.setOnKeyListener{_,key,event->if(event.action!=KeyEvent.ACTION_DOWN)false else when(key){
+                KeyEvent.KEYCODE_DPAD_DOWN->{down();true}
+                KeyEvent.KEYCODE_DPAD_UP->{up();true}
+                else->false
+            }}
         }
         layoutParams=androidx.recyclerview.widget.RecyclerView.LayoutParams(-1,context.dp(342))
     }
@@ -63,7 +67,11 @@ internal class CatalogHeroView(context:Context,private val images:CatalogImages,
                     contentDescription=context.getString(R.string.catalog_next_featured,index+1,row.items.size)+": "+item.name
                     setOnClickListener{select(index)}
                     onFocusChangeListener=OnFocusChangeListener{v,has->if(has)focused(v)}
-                    setOnKeyListener{_,key,event->if(event.action==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN){down();true}else false}
+                    setOnKeyListener{_,key,event->if(event.action!=KeyEvent.ACTION_DOWN)false else when(key){
+                        KeyEvent.KEYCODE_DPAD_DOWN->{down();true}
+                        KeyEvent.KEYCODE_DPAD_UP->{up();true}
+                        else->false
+                    }}
                 }
                 button.addView(View(context).apply{background=context.surface(4,R.color.text_primary)},LayoutParams(context.dp(6),context.dp(6),Gravity.CENTER))
                 dots.addView(button,LinearLayout.LayoutParams(context.dp(26),context.dp(40)))

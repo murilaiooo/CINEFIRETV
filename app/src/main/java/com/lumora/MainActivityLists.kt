@@ -293,6 +293,15 @@ internal fun MainActivity.canApplyStartScreen(screen: String?): Boolean =
 internal fun MainActivity.selectTab(index: Int) {
     if (index != 0 && usesNativeDiscovery()) { showNativeDiscovery(if (index == 2) com.lumora.catalog.CatalogKind.MOVIE else com.lumora.catalog.CatalogKind.SERIES); return }
     leaveNativeDiscovery()
+    // A fresh tab selection starts at its shelves, not a stale category grid.
+    if (liveSeeAllShelf != null) {
+        liveSeeAllShelf = null
+        binding.liveShelves.stopScroll()
+        binding.liveShelves.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        binding.liveShelves.adapter = liveShelfAdapter
+        seeAllReturnTitle = null
+        seeAllReturnState = null
+    }
     activeSettingsOverlay?.dismiss()
     activeSearchOverlay?.dismiss()
     activeTab = index

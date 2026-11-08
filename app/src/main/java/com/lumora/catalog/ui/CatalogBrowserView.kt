@@ -518,6 +518,16 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         else -> 0
     }
 
-    override fun focusNavigation() { navButtons[navigationIndex()].requestFocus() }
+    override fun focusNavigation() {
+        // When going UP from the hero into the persistent navigation, return
+        // the viewport to the actual beginning. Otherwise the hero remains
+        // half clipped underneath the top bar after traversing a long page.
+        if (feed.findFocus() != null) {
+            adapter.cancelPendingFocus()
+            feed.stopScroll()
+            (feed.layoutManager as GridLayoutManager).scrollToPositionWithOffset(0, 0)
+        }
+        navButtons[navigationIndex()].requestFocus()
+    }
     override fun focused(view:View,key:String,index:Int){state.focused=WeakReference(view);state.focusKey=key;state.focusIndex=index}
 }

@@ -129,6 +129,47 @@ internal fun assembleBrowseShelves(
 /** Marks the closing "All" shelf - not a provider category, so never pinnable. */
 internal const val ALL_SHELF_CATEGORY_ID = "__all_shelf__"
 
+/** The same See All drill-down as Films/Series, retaining the Live channel tile style.
+ * No category scan or network request: a shelf already holds its full, filtered channel list.
+ * A saved parent RecyclerView state lets BACK return to that exact shelf/button. */
+internal fun MainActivity.showLiveSeeAll(shelf: ContentShelf) {
+    if (activeTab != 0 || !isShelfBrowse() || shelf.items.isEmpty()) return
+    val grid = binding.liveShelves
+    if (liveSeeAllShelf != null) return
+    rememberSeeAllOrigin(grid, shelf)
+    liveSeeAllShelf = shelf
+
+    val width = (grid.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) -
+        grid.paddingLeft - grid.paddingRight
+    val minimumWidth = 168 * resources.displayMetrics.density
+    val columns = (width / minimumWidth).toInt().coerceIn(2, 6)
+    val manager = androidx.recyclerview.widget.GridLayoutManager(this, columns).apply {
+        spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int) = if (position == 0) columns else 1
+        }
+    }
+    // The same view owns both shelves and grid: top chrome, channel hide state,
+    // playback source grouping and the existing player remain unchanged.
+    grid.stopScroll()
+    grid.layoutManager = manager
+    liveGridAdapter.show(shelf.title, shelf.items, columns)
+    grid.adapter = liveGridAdapter
+    grid.scrollToPosition(0)
+    focusFirstLiveGridCard()
+}
+
+/** Focus first playable card (position 1; position 0 is the category heading). */
+internal fun MainActivity.focusFirstLiveGridCard(attempts: Int = 10) {
+    val list = binding.liveShelves
+    fun attempt(remaining: Int) {
+        if (list.adapter !== liveGridAdapter || liveGridAdapter.channelCount == 0) return
+        val card = list.findViewHolderForAdapterPosition(1)?.itemView
+        if (card?.requestFocus() == true) return
+        if (remaining > 0) list.post { attempt(remaining - 1) }
+    }
+    list.post { attempt(attempts) }
+}
+
 /** Rebuilds the live shelves from the last category rows and submits them. [focusFirst] puts
  *  the D-pad on the first card once the rows are laid out (tab entry). */
 internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
@@ -149,8 +190,17 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
     if (!isShelfBrowse() || activeTab != 0) return
     showBrowseEmpty(0, shelves.isEmpty())
     liveShelfAdapter.submitList(shelves) {
-        liveShelfAdapter.refreshVisibleCards()
-        if (focusFirst) focusFirstShelfCard(binding.liveShelves)
+        val opened = liveSeeAllShelf
+        if (opened != null && binding.liveShelves.adapter === liveGridAdapter) {
+            // Keep the opened category in sync with updated visibility and source lists.
+            shelves.firstOrNull { it.title == opened.title }?.let { refreshed ->
+                liveSeeAllShelf = refreshed
+                liveGridAdapter.show(refreshed.title, refreshed.items, liveGridAdapter.spanCount)
+            }
+        } else {
+            liveShelfAdapter.refreshVisibleCards()
+            if (focusFirst) focusFirstShelfCard(binding.liveShelves)
+        }
     }
 }
 
