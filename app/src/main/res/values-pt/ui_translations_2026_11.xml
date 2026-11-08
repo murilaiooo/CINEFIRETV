@@ -393,6 +393,7 @@ Atual: v%2$s
     <string name="sett_remove_provider_message">Os canais deste provedor deixarão de aparecer.</string>
     <string name="sett_provider_backup">Usar como fonte reserva</string>
     <string name="sett_m3u_ambiguous_vod">Entradas sem tipo são filmes e séries (lista sob demanda)</string>
+    <string name="player_buffered_ahead">%1$d segundos carregados à frente</string>
     <string name="sett_provider_backup_hint">Oculto na navegação. Ainda reproduz se a fonte principal falhar.</string>
     <string name="sett_provider_backup_badge">Reserva</string>
     <string name="sett_provider_backup_needed">Mantenha pelo menos uma fonte visível</string>
