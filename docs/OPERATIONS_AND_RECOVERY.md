@@ -2,16 +2,16 @@
 
 This runbook records a conservative process for the authorized Windows computer and Hisense 58U6HF Fire TV. It does not contain a live ADB IP, signing secret or private user configuration. Always confirm the real on-device state and user's explicit requested action before installing/changing anything.
 
-## Current Windows workspace (2026-11-07)
+## Current Windows workspace (2026-11-08)
 
 - **Single source of truth:** `I:\codex\CINEFIRETV` on local branch `main`, synchronized with `https://github.com/murilaiooo/CINEFIRETV/tree/main`. No other local CINEFIRETV checkout, local feature branches, or linked worktrees remain. Older remote branch names may still be visible on GitHub for historical reference.
 - **Current application code and catalogs:** Git-tracked app sources, tests and assets on `main`. Cinejoy movie and episode manifests are stored under `app/src/main/assets/`. Do not load deleted raw input duplicates or old APKs from historic audit paths.
 - **Current build outputs:** `app/build/outputs/apk/release/app-release.apk` (signed release) and `app/build/outputs/apk/debug/app-debug.apk` (emulator/debug). Build outputs are generated and must be rebuilt after code changes; never infer their freshness from filenames alone.
-- **Protected local data:** `private/current/tv-data-backup-after-20261106.json` preserves the last verified TV data export; `private/current/TV-installed-5813-backup.apk` is the **older APK still installed on the TV**, retained solely as rollback evidence. `private/current/qa-evidence/` retains the essential emulator test logs. Neither the data backup nor rollback APK is the new version of the app. All of `private/` remains Git-ignored.
+- **Protected local data:** `private/current/tv-data-backup-after-20261106.json` is a historical TV export. `private/imports/20261108/tv-before-deploy/` contains fresh pre-update and post-update TV exports plus the APK that was installed before upgrading. `private/current/TV-installed-5813-backup.apk` is **old rollback evidence**, no longer the APK installed on TV. The physical TV now runs signed CINEFIRETV **5814** (`5.8-cinefire.3`). All of `private/` remains Git-ignored; do not commit personal sources or private backups.
 - **Signing:** retain the active root `keystore.properties`, `private/signing/`, and `local.properties`. Do not publish, delete, or overwrite these credential-bearing files.
 - **Required toolchain:** `private/build-toolchain/` holds the working native QuickJS wrapper, Zig compiler and Microsoft OpenJDK 17 at `private/build-toolchain/microsoft-jdk17/jdk-17.0.21.0.2+1`. Configure `JAVA_HOME` and prepend its `bin` to `PATH` for reliable release builds and JVM QA; JDK 21 previously caused native JVM crashes.
 - **Historical cleanup:** obsolete audit trees, captured screenshots, duplicate old release APKs, legacy WIP copies and large archived emulator logs were removed locally. Evidence from completed work remains in Git-tracked `docs/qa/`, including the mass-series QA report and its seven emulator screenshots. Other independent projects under `I:\codex` were not touched.
-- **Deployment boundary:** updating `main` or compiling locally does **not** update the physical Hisense TV. Inspect its installed signature/version and request authorization before replacing its currently installed app.
+- **Deployment boundary:** updating `main` or compiling locally does **not** update the physical Hisense TV. Version 5814 was explicitly authorized, installed in place and verified on 2026-11-08. For any further changes, inspect the installed signature/version and obtain new authorization before replacing the currently installed app. Imported private playlists live outside the APK under the app's external files directory and must be transferred separately.
 
 
 ## Source and signing separation

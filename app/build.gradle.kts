@@ -44,8 +44,8 @@ android {
         applicationId = "com.lumora"
         minSdk = 25
         targetSdk = 36
-        versionCode = 5813
-        versionName = "5.8-cinefire.2"
+        versionCode = 5814
+        versionName = "5.8-cinefire.3"
         // In-process view-focus stress avoids the Android 9 UIAutomator idle-state failure.
         // Only the debug AndroidTest APK declares this runner; release remains unchanged.
         testInstrumentationRunner = "com.lumora.qa.Issue20ViewStressInstrumentation"

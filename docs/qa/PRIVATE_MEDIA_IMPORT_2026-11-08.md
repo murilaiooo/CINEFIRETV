@@ -2,7 +2,7 @@
 
 ## Scope
 
-User supplied two private lists. The source links, playlists, provider credentials, and device backups are intentionally **not committed** to GitHub. All installation and testing was done **only on `emulator-5554`** (`com.lumora.debug`); the physical Fire TV and signed production app were not accessed or changed.
+User supplied two private lists. The source links, playlists, provider credentials and device backups are intentionally **not committed** to GitHub. Initial integration and QA were performed on `emulator-5554` (`com.lumora.debug`); the subsequent explicitly authorized release build was installed and opened on the physical Hisense Fire TV. See the deployment notes below.
 
 ## Imported and preserved
 
@@ -23,4 +23,7 @@ User supplied two private lists. The source links, playlists, provider credentia
 
 - The app continues using the existing per-source version picker and failover; no duplicate top-level cards are necessary for alternate Live feeds.
 - Supplemental movie links are read from the app-specific private `files/imports/cinejoy_movie_sources.txt` on cold launch. The new M3U provider refers to app-specific `files/imports/zlive_verified.m3u`. Their bytes are *not* in the APK or repository.
-- The data is currently installed only in the emulator's debug profile. A future physical release installation would require an explicitly authorized, certificate-compatible migration of the same private data. GitHub source integration alone does **not** update the user's physical TV or its installed release data.
+- On 2026-11-08 the user explicitly authorized deployment to the physical Hisense Fire TV. The **signed CINEFIRETV `5.8-cinefire.3` (versionCode `5814`)** was compiled, verified against the existing installed release certificate, and installed with `adb install -r` without uninstalling or clearing data. The app was opened on the TV, and its startup log confirmed the private playlist initialization with **256** entries. The TV is running the updated `com.lumora` release.
+- The two private import files were transferred to the release app's private external files directory before the first launch and verified using SHA-256. The app automatically registered the new Live M3U source alongside all existing providers and consumed the additional movie index from the same private directory. These files are **not embedded in the APK**, and must be transferred separately when setting up another device.
+- A fresh backup was exported from the TV immediately before installing; a second export after installing confirmed **all 9 prior IPTV providers were unchanged**, plus **1 new Live provider**, with **15 EPG sources, 2 favorite series and 20 user files** retained. Both exports and the previous installed APK backup are private under `private/imports/20261108/tv-before-deploy/`.
+- The app's updated TV activity was confirmed as resumed/foreground, with no observed AndroidRuntime fatal exception during the installation smoke test. Playback of all individual streams on TV was **not** claimed or exhaustively tested; earlier six emulator media probes were UNKNOWN.

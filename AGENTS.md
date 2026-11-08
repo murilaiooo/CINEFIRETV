@@ -30,5 +30,5 @@ Writable intended remote: `https://github.com/murilaiooo/CINEFIRETV`. The origin
 
 - Use only `I:\codex\CINEFIRETV` as the source checkout. Previous `lumorav2` and date-suffixed worktrees have been retired.
 - Use `private/` inside this checkout for local backups, signing materials, test artifacts, previous releases and portable build tools; it is Git-ignored. Never commit anything from `private/`.
-- Current integration branch: `main`, with the `codex/vod-navigation-reliability-20261105` source included. The physical TV still runs the earlier verified release APK; source integration does not imply a new TV installation or public release clearance.
+- Current integration branch: `main`, with the `codex/vod-navigation-reliability-20261105` source included. On 2026-11-08 the user expressly authorized installation of signed **CINEFIRETV `5.8-cinefire.3` (`versionCode=5814`)** on the physical TV. Old release `5813` and pre/post-update private backups are retained for recovery. Future TV installations still require explicit authorization.
 - Do not create additional CINEFIRETV project directories under `I:\codex`. Use ordinary Git branches in this checkout until another workflow is explicitly authorized.

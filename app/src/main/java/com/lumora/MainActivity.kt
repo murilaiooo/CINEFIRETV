@@ -1463,6 +1463,9 @@ class MainActivity : AppCompatActivity() {
         binding.root.post { handleDroppedBackupFiles() }
 
         prefs = getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+        // Register the separately delivered, private Live TV playlist once before the
+        // normal cache-first provider load. Never replace existing personal data.
+        com.lumora.data.PrivateLiveImportBootstrap.installIfPresent(this, prefs)
         // Which screen the app opens on (Settings → General). Read here, before anything
         // renders, and taken by the first paint - see pendingStartScreen.
         pendingStartScreen = startScreenPref()
