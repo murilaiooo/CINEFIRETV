@@ -253,8 +253,14 @@ class Run:
         self.sections[label] = self.sections.get(label, 0) + 1
         self.transitions += 1
         self.record("section", section=label)
+        # Leave the top bar for the content, as a viewer does after picking a section.
+        self.key(*["DPAD_DOWN"] * self.random.randint(1, 3), pause=1.0)
 
     def browse(self) -> None:
+        root = self.ui()
+        node = focused_node(root) if root is not None else None
+        if node is not None and bounds(node)[1] < TOP_BAR_MAX_Y:
+            self.key("DPAD_DOWN", pause=0.8)  # never wander the top bar: RIGHT there switches sections
         moves = self.random.choices(["DPAD_RIGHT", "DPAD_DOWN", "DPAD_LEFT", "DPAD_UP"],
                                     weights=[6, 3, 2, 1], k=self.random.randint(4, 18))
         for code in moves:
@@ -289,6 +295,7 @@ class Run:
         if any(s == expected or s.startswith(expected + " ") for s in shown):
             self.detail_matches += 1
             self.unique_titles.add(expected)
+            self.record("detail_match", title=title)
         elif set(shown) <= before or has_top_bar(detail):
             # Still on a browse screen: the OK started a live channel inline, toggled a
             # filter or opened a menu. Not a detail page, so nothing to compare.
@@ -343,11 +350,11 @@ class Run:
     # --- main loop ------------------------------------------------------------------
     def step(self) -> None:
         roll = self.random.random()
-        if roll < 0.18:
+        if roll < 0.12:
             self.go_section(self.random.choice(SECTIONS))
-        elif roll < 0.58:
+        elif roll < 0.45:
             self.browse()
-        elif roll < 0.88:
+        elif roll < 0.92:
             self.open_detail(play=self.random.random() < 0.25)
         else:
             self.search()
