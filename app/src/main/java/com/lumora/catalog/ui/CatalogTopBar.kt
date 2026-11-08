@@ -121,6 +121,16 @@ internal class CatalogTopBar(
         }
     }
 
+    /** The original Live TV selector contains Live TV, Multiview and Catch Up.
+     * Keep it one tab, with a visible chevron to advertise its D-pad menu. */
+    fun setLiveMenuAvailable(available: Boolean) {
+        (navButtons.getOrNull(1) as? android.widget.TextView)?.apply {
+            val title = context.getString(R.string.catalog_live)
+            text = if (available) "$title ▾" else title
+            contentDescription = if (available) "$title, ${context.getString(R.string.mv_multiview)}" else title
+        }
+    }
+
     fun select(index: Int) {
         navButtons.forEachIndexed { i, view -> view.isSelected = i == index }
     }

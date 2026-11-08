@@ -77,6 +77,9 @@ class ShelfAdapter(
      *  PosterGridAdapter.topRowFocusUpTargetId. */
     var topRowFocusUpTargetId: Int = View.NO_ID
 
+    /** Shared Live TV top bar is dynamically created, so it has no fixed R.id.tabLive. */
+    var topShelfExternalFocusProvider: (() -> View?)? = null
+
     /** Told whenever a poster takes focus, with the shelf it sits on - drives the Home
      *  spotlight, which shows the focused title large above the shelves. */
     var onItemFocused: ((Channel, ContentShelf?) -> Unit)? = null
@@ -146,7 +149,9 @@ class ShelfAdapter(
                     if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     when (keyCode) {
                         android.view.KeyEvent.KEYCODE_DPAD_UP ->
-                            if (bindingAdapterPosition == 0) focusOutsideTopShelf() else false
+                            if (bindingAdapterPosition == 0) focusOutsideTopShelf()
+                            else if (cardStyle == CardStyle.CHANNEL) focusPreviousShelfHeader()
+                            else false
                         android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusFirstPoster()
                         else -> false
                     }
@@ -255,9 +260,26 @@ class ShelfAdapter(
         private fun focusOutsideTopShelf(): Boolean {
             val root = itemView.rootView
             val search = homeHeroUpTarget(root)
-            val target = search ?: topRowFocusUpTargetId.takeIf { it != View.NO_ID }
-                ?.let { root.findViewById<View>(it) }
+            val target = topShelfExternalFocusProvider?.invoke()?.takeIf { it.isShown }
+                ?: search ?: topRowFocusUpTargetId.takeIf { it != View.NO_ID }
+                    ?.let { root.findViewById<View>(it) }
             return target?.takeIf { it.isShown }?.requestFocus() ?: true
+        }
+
+        /** UP from a Live category header moves to the previous category header,
+         * without traversing hundreds of horizontal channel cards. */
+        private fun focusPreviousShelfHeader(): Boolean {
+            val outer = itemView.parent as? RecyclerView ?: return false
+            val position = bindingAdapterPosition - 1
+            if (position < 0) return focusOutsideTopShelf()
+            fun tryFocus(): Boolean {
+                val prev = outer.findViewHolderForAdapterPosition(position) as? ShelfViewHolder
+                return prev?.firstVisibleHeaderAction()?.requestFocus() == true
+            }
+            if (tryFocus()) return true
+            outer.scrollToPosition(position)
+            outer.post { if (!tryFocus()) outer.post { tryFocus() } }
+            return true
         }
 
         private fun focusFirstPoster(): Boolean {
@@ -363,6 +385,14 @@ private class ShelfPosterAdapter(
                 if (event.action == android.view.KeyEvent.ACTION_DOWN) {
                     if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                         return@setOnKeyListener verticalMove?.invoke(1, v) ?: false
+                    }
+                    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP &&
+                        cardStyle == ShelfAdapter.CardStyle.CHANNEL) {
+                        // Every Live shelf has its own See All button directly above its cards.
+                        val seeAll = endOfRowAction?.invoke()
+                        if (seeAll?.isShown == true && seeAll.requestFocus()) {
+                            return@setOnKeyListener true
+                        }
                     }
                     if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && !isTopShelfProvider()) {
                         return@setOnKeyListener verticalMove?.invoke(-1, v) ?: false

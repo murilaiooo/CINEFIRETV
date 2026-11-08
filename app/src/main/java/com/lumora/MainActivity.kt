@@ -1297,6 +1297,7 @@ class MainActivity : AppCompatActivity() {
         isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) }
     ).apply {
         topRowFocusUpTargetId = R.id.tabLive
+        topShelfExternalFocusProvider = { liveCatalogTopBar?.navButtons?.getOrNull(1) }
         categoryActionsEnabled = false
     }
     /** Category currently shown in the full-width Live TV grid. Null means shelves. */

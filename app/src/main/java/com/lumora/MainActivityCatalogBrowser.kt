@@ -59,6 +59,7 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
         liveCatalogTopBar = it
     }
     header.visibility = View.VISIBLE
+    header.setLiveMenuAvailable(isMultiviewEnabled() || catchupChannels().isNotEmpty())
     header.select(selectedIndex)
     binding.navRail.visibility = View.GONE
     if (takeFocus) header.post { if (header.isShown) header.focus(selectedIndex) }

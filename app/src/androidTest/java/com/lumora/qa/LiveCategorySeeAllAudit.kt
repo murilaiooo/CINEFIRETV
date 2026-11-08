@@ -76,10 +76,18 @@ internal object LiveCategorySeeAllAudit {
                     ?.seeAllButtonIfShown() != null
             }
         }
+        // Actual remote-control path: from any visible channel card, UP must
+        // focus this category's See All button (never 100s of RIGHT presses).
         ui(inst) {
             val holder = list.findViewHolderForAdapterPosition(index) as ShelfAdapter.ShelfViewHolder
-            check(holder.seeAllButtonIfShown()!!.requestFocus())
+            val card = holder.itemsList.layoutManager?.findViewByPosition(0)
+            check(card?.requestFocus() == true) { "Cannot focus first visible Live channel" }
         }
+        press(inst, KeyEvent.KEYCODE_DPAD_UP)
+        check(ui(inst) {
+            val holder = list.findViewHolderForAdapterPosition(index) as? ShelfAdapter.ShelfViewHolder
+            holder?.seeAllButtonIfShown() === activity.currentFocus
+        }) { "DPAD_UP from Live channel did not focus category See All" }
         shot(inst, activity, "01-shelf-see-all.png")
         press(inst, KeyEvent.KEYCODE_DPAD_CENTER)
         until("Live category grid") {
