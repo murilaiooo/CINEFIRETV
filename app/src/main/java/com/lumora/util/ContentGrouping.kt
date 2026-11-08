@@ -700,11 +700,20 @@ fun cleanVodCategoryLabel(raw: String): String = vodCategoryLabelMemo.memoize(ra
 }
 
 /** Same as [normalizeLiveChannelName] but additionally singular-stems each word, for use as a dedup/grouping key (never for display - see [lightStem]). */
+// Source labels such as "Backup", "Backup 3" and "Test" are alternate links,
+// not different TV channels. Preserve the original text on version picker chips.
+private val LIVE_ALTERNATIVE_SUFFIX = Regex("""(?i)\s+(?:backup(?:\s+\d+)?|test)\s*$""")
+private fun withoutLiveAlternativeSuffix(name: String): String {
+    var cleaned = name.trim()
+    repeat(3) { cleaned = LIVE_ALTERNATIVE_SUFFIX.replace(cleaned, "").trim() }
+    return cleaned
+}
+
 fun normalizeLiveChannelKey(name: String): String = liveChannelKeyMemo.memoize(name) {
     // Plain ' ' split, not the regex: stripDecorativeTags (inside normalizeLiveChannelName)
     // has already collapsed every whitespace run to a single space, so this is the same
     // partition without a Matcher per channel.
-    normalizeLiveChannelName(name)
+    normalizeLiveChannelName(withoutLiveAlternativeSuffix(name))
         .split(' ')
         .filter { it.isNotBlank() }
         .joinToString(" ") { lightStem(it) }
@@ -842,7 +851,7 @@ fun groupLiveQualityVersions(
         // Version list (picker/failover) keeps full raw names, since "NOW:" vs "VIP:"
         // is a real distinguishing detail there - only the row people actually browse
         // shows the cleaned name.
-        val cleanedName = stripDecorativeTags(best.name).ifBlank { best.name }
+        val cleanedName = stripDecorativeTags(withoutLiveAlternativeSuffix(best.name)).ifBlank { best.name }
         representatives.add(if (cleanedName != best.name) best.copy(name = cleanedName) else best)
         // Blank ids would all land on the same key and hand every channel the same version
         // list - a provider that doesn't supply ids should get no version grouping at all,

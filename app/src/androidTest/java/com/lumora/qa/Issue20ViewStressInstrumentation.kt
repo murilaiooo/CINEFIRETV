@@ -83,6 +83,9 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                 else if (mode == "nativelifecycle") NativeDiscoveryLifecycleAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "realliveplayback") RealLivePlaybackAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "liveaudit") LiveStreamHealthAudit.run(this, activity as com.lumora.MainActivity, options)
+                else if (mode == "privateimport" || mode == "privateverify")
+                    PrivateMediaImportAudit.run(activity as com.lumora.MainActivity, mode == "privateimport")
+                else if (mode == "privateprobe") PrivateMediaImportAudit.probe(activity as com.lumora.MainActivity)
                 else if (mode == "liveworking") LiveWorkingChannelsDiscoveryAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "knownmultiview") KnownWorkingLiveMultiviewAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "searchreturn") SearchReturnStressAudit.run(this, activity as com.lumora.MainActivity)
@@ -245,7 +248,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
-            "topheader", "liveaudit", "versiondots", "focusprobe", "nativelifecycle", "realliveplayback", "liveworking", "knownmultiview", "searchreturn", "searchwatchreturn", "paramountprobe", "paramountadjacent", "uninterruptedqa", "resumeonback", "searchedges", "realplaybackstress", "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
+            "topheader", "privateimport", "privateverify", "privateprobe", "liveaudit", "versiondots", "focusprobe", "nativelifecycle", "realliveplayback", "liveworking", "knownmultiview", "searchreturn", "searchwatchreturn", "paramountprobe", "paramountadjacent", "uninterruptedqa", "resumeonback", "searchedges", "realplaybackstress", "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
             "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }

@@ -5,6 +5,7 @@ import android.util.Log
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.util.cleanVodTitle
+import java.io.File
 import java.io.Reader
 import java.text.Normalizer
 import java.util.Locale
@@ -42,6 +43,25 @@ internal class ImportedMovieSources private constructor(
         )
     }
 
+    /** Merge a private, additive index without replacing an existing user's film source.
+     * Ambiguous title/year keys are dropped; authoritative TMDB IDs remain distinct. */
+    internal fun withAdditionalSources(extra: ImportedMovieSources): ImportedMovieSources {
+        val combinedUrls = LinkedHashMap(urlsByMovieId)
+        for ((id, url) in extra.urlsByMovieId) combinedUrls.putIfAbsent(id, url)
+        val combinedTitles = LinkedHashMap(movieIdsByTitleYear)
+        val collisions = HashSet<String>()
+        for ((key, id) in extra.movieIdsByTitleYear) {
+            if (key in collisions) continue
+            val existing = combinedTitles[key]
+            if (existing == null) combinedTitles[key] = id
+            else if (existing != id) {
+                combinedTitles.remove(key)
+                collisions.add(key)
+            }
+        }
+        return ImportedMovieSources(combinedUrls, combinedTitles)
+    }
+
     companion object {
         private const val ASSET_NAME = "cinejoy_movie_sources.txt"
         private const val TAG = "ImportedMovieSources"
@@ -60,8 +80,23 @@ internal class ImportedMovieSources private constructor(
             return synchronized(this) {
                 cached ?: run {
                     val parsed = try {
-                        context.applicationContext.assets.open(ASSET_NAME)
+                        val packaged = context.applicationContext.assets.open(ASSET_NAME)
                             .bufferedReader(Charsets.UTF_8).use(::parse)
+                        // Additional user-supplied links stay in the app's private on-device files,
+                        // never in the public repository or baked into a release APK.
+                        val privateIndex = context.applicationContext.getExternalFilesDir(null)
+                            ?.let { File(it, "imports/cinejoy_movie_sources.txt") }
+                        if (privateIndex?.isFile == true) {
+                            try {
+                                val additional = privateIndex.bufferedReader(Charsets.UTF_8).use(::parse)
+                                val merged = packaged.withAdditionalSources(additional)
+                                Log.i(TAG, "Loaded ${additional.size} additional links; total ${merged.size}")
+                                merged
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Optional private index failed; keeping packaged sources", e)
+                                packaged
+                            }
+                        } else packaged
                     } catch (e: Exception) {
                         Log.e(TAG, "Unable to load the supplied movie link index", e)
                         ImportedMovieSources(emptyMap(), emptyMap())
