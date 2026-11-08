@@ -36,6 +36,8 @@ class BaseApplication : Application() {
         com.lumora.util.PosterLoader.trimMemory(level)
         com.lumora.catalog.ui.CatalogImages.trimMemory(level)
         android.util.Log.i("LumoraMemory", "onTrimMemory level=$level")
+        // Issue #31 evidence: artwork disk-cache effectiveness, logged when the UI hides.
+        if (level >= TRIM_MEMORY_UI_HIDDEN) com.lumora.util.ImageHttp.statsLine()?.let { android.util.Log.i("LumoraImages", it) }
     }
 
     override fun onCreate() {

@@ -40,7 +40,7 @@ internal class CatalogImages(private val scope:CoroutineScope) {
         }
     }
     private suspend fun download(url:String):ByteArray=suspendCancellableCoroutine {continuation->
-        val call=BaseApplication.instance.okHttpClient.newCall(Request.Builder().url(url).build())
+        val call=com.lumora.util.ImageHttp.http().newCall(Request.Builder().url(url).build())
         continuation.invokeOnCancellation{call.cancel()}
         call.enqueue(object:Callback {
             override fun onFailure(call:Call,e:IOException){if(continuation.isActive)continuation.resumeWithException(e)}
