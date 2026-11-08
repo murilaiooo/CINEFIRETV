@@ -1398,6 +1398,14 @@ class MainActivity : AppCompatActivity() {
     /** A viewer navigating the track/transport controls keeps them open until Back. */
     internal var playerControlsPinned = false
     internal val hideControlsRunnable = Runnable { hideControls() }
+    /** While paused, keeps the buffered-ahead track current (issue #32); stops on play/close. */
+    internal val pausedBufferRunnable = object : Runnable {
+        override fun run() {
+            if (!isPlayerVisible || playerManager.isPlaying) return
+            updateBufferedProgress()
+            mainHandler.postDelayed(this, 1000)
+        }
+    }
     internal val progressRunnable = object : Runnable {
         override fun run() {
             if (playerManager.isPlaying) {
