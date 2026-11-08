@@ -35,9 +35,78 @@ fun Channel.catalogIdentityKey(): CatalogIdentityKey? {
     )
 }
 
-/** DiffUtil identity must not confuse provider collisions or blank stream URLs. */
-fun Channel.sameCatalogIdentity(other: Channel): Boolean =
-    catalogIdentityKey()?.let { it == other.catalogIdentityKey() } == true
+/**
+ * DiffUtil identity must not confuse provider collisions or blank stream URLs.
+ *
+ * Field-by-field and allocation-free on purpose (issue #30): this runs inside DiffUtil
+ * over shelves of tens of thousands of cards and inside catalog scans on the main thread.
+ * Building two [CatalogIdentityKey]s plus their discriminator strings per comparison
+ * produced millions of short-lived objects per refresh and kept the concurrent GC
+ * running back to back. The result is the same as comparing [catalogIdentityKey]s.
+ */
+fun Channel.sameCatalogIdentity(other: Channel): Boolean {
+    val kind = identityKind()
+    if (kind == IDENTITY_NONE || kind != other.identityKind()) return false
+    if (mediaType != other.mediaType || sourceProviderId != other.sourceProviderId ||
+        pluginId != other.pluginId || season != other.season || episodeNum != other.episodeNum
+    ) return false
+    return when (kind) {
+        IDENTITY_ID -> id == other.id
+        IDENTITY_URL -> url == other.url && name == other.name
+        else -> pluginToken == other.pluginToken && name == other.name
+    }
+}
+
+private const val IDENTITY_NONE = 0
+private const val IDENTITY_ID = 1
+private const val IDENTITY_URL = 2
+private const val IDENTITY_PLUGIN = 3
+
+/** Which field [catalogIdentityKey] would use as its discriminator, without allocating it. */
+private fun Channel.identityKind(): Int = when {
+    id.isNotBlank() -> IDENTITY_ID
+    url.isNotBlank() -> IDENTITY_URL
+    !pluginToken.isNullOrBlank() -> IDENTITY_PLUGIN
+    else -> IDENTITY_NONE
+}
+
+/**
+ * First-match lookup by catalog identity for a large, immutable channel list. Replaces
+ * `list.firstOrNull { it.sameCatalogIdentity(item) }` linear scans that ran once per
+ * Home/Continue Watching tile over every channel (issue #30). Order of [channels] is kept,
+ * so the result is the same element the linear scan returned.
+ */
+class CatalogIdentityIndex(private val channels: List<Channel>) {
+    private val byId = HashMap<String, Any>(channels.size * 2)
+    private val withoutId = ArrayList<Channel>()
+
+    init {
+        for (channel in channels) {
+            if (channel.id.isBlank()) {
+                withoutId += channel
+                continue
+            }
+            when (val existing = byId[channel.id]) {
+                null -> byId[channel.id] = channel
+                is Channel -> byId[channel.id] = arrayListOf(existing, channel)
+                is MutableList<*> -> @Suppress("UNCHECKED_CAST") (existing as MutableList<Channel>).add(channel)
+            }
+        }
+    }
+
+    fun isFor(list: List<Channel>): Boolean = list === channels
+
+    fun find(item: Channel): Channel? {
+        if (item.id.isNotBlank()) {
+            return when (val candidates = byId[item.id]) {
+                null -> null
+                is Channel -> candidates.takeIf { it.sameCatalogIdentity(item) }
+                else -> (candidates as List<*>).firstOrNull { (it as Channel).sameCatalogIdentity(item) } as Channel?
+            }
+        }
+        return withoutId.firstOrNull { it.sameCatalogIdentity(item) }
+    }
+}
 
 /** The identity of an actual requested source, including the provider that owns its id. */
 fun Channel.playbackSourceIdentity(): Any = catalogIdentityKey() ?: this

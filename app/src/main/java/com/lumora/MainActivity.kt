@@ -563,6 +563,8 @@ class MainActivity : AppCompatActivity() {
     internal var multiviewReplacePaneIndex: Int? = null
 
     internal var allChannels = listOf<Channel>()
+    /** Identity lookup for [allChannels]; rebuilt lazily whenever that list instance changes. */
+    internal var allChannelsIdentityIndex: com.lumora.model.CatalogIdentityIndex? = null
     internal var liveChannels = listOf<Channel>()
     /** The live list indexed by channel id - see [liveChannelsById]. Rebuilt whenever the
      *  list itself is replaced (the list is only ever reassigned, never mutated in place). */
@@ -707,6 +709,7 @@ class MainActivity : AppCompatActivity() {
     internal var stremioCatalogJob: Job? = null
     internal var stremioCatalogMoreJob: Job? = null
     internal var stremioCatalogLastLoadMoreAt = 0L
+    internal var stremioCatalogLastPagedSaveAt = 0L
     internal var stremioCatalogSignature: String? = null
     internal var stremioCatalogFetchedAt = 0L
     internal val jsPluginEngine by lazy { JsPluginEngine() }
