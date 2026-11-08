@@ -143,7 +143,7 @@ object IptvProviderStore {
         return migrated
     }
 
-    private fun toJson(c: IptvProviderConfig): JSONObject = JSONObject().apply {
+    internal fun toJson(c: IptvProviderConfig): JSONObject = JSONObject().apply {
         put("id", c.id)
         put("type", c.type)
         put("name", c.name)
@@ -158,9 +158,10 @@ object IptvProviderStore {
         c.userAgent?.let { put("userAgent", it) }
         c.discoveredBy?.let { put("discoveredBy", it) }
         if (c.maxConnections > 0) put("maxConnections", c.maxConnections)
+        if (c.m3uAmbiguousAsVod) put("m3uAmbiguousAsVod", true)
     }
 
-    private fun fromJson(o: JSONObject): IptvProviderConfig? {
+    internal fun fromJson(o: JSONObject): IptvProviderConfig? {
         // An entry with no id can't be looked up again (favourites/positions key off it), and
         // minting a fresh id here would hand out a different one on every load without ever
         // persisting it - orphaning anything keyed by a previous minted id. Drop the entry.
@@ -183,7 +184,8 @@ object IptvProviderStore {
             password = o.optString("password").takeIf { it.isNotBlank() },
             userAgent = o.optString("userAgent").takeIf { it.isNotBlank() },
             discoveredBy = o.optString("discoveredBy").takeIf { it.isNotBlank() },
-            maxConnections = o.optInt("maxConnections", 0)
+            maxConnections = o.optInt("maxConnections", 0),
+            m3uAmbiguousAsVod = o.optBoolean("m3uAmbiguousAsVod", false)
         )
     }
 }

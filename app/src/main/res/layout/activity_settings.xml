@@ -899,6 +899,26 @@
                             android:padding="@dimen/settings_gap"
                             android:textColor="@color/text_primary"
                             android:textSize="@dimen/settings_text_body" />
+
+                        <!-- Issue #15: explicit owner override for playlists whose entries carry
+                             no tvg-type and no channel identity. Off = deterministic default
+                             (ambiguous entries stay in Live TV). -->
+                        <CheckBox
+                            android:id="@+id/settingsM3uAmbiguousVod"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/settings_gap"
+                            android:background="@drawable/bg_toolbar_button"
+                            android:buttonTint="@color/primary"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="@font/inter_medium"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="8dp"
+                            android:stateListAnimator="@animator/focus_scale_flat"
+                            android:text="@string/sett_m3u_ambiguous_vod"
+                            android:textColor="@color/text_primary"
+                            android:textSize="@dimen/settings_text_caption" />
                     </LinearLayout>
 
                     <!-- Xtream Fields -->

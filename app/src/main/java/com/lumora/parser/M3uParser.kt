@@ -62,7 +62,7 @@ object M3uParser {
     private val XTREAM_STREAM_PATH = Regex("""/(live|movie|series)/[^/]+/[^/]+/[^/]+$""")
 
     /** Parse an M3U playlist from a URL using the provided OkHttp client. */
-    suspend fun parseFromUrl(url: String, client: OkHttpClient): ParseResult =
+    suspend fun parseFromUrl(url: String, client: OkHttpClient, ambiguousAsVod: Boolean = false): ParseResult =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(normalizeServerUrl(url))
                 .header("User-Agent", "VLC/3.0.18 LibVLC/3.0.18")
@@ -79,18 +79,18 @@ object M3uParser {
                 throw Exception("Empty response body")
             }
             val reader = BufferedReader(InputStreamReader(body.byteStream(), Charsets.UTF_8))
-            reader.use { parse(it) }
+            reader.use { parse(it, ambiguousAsVod = ambiguousAsVod) }
         }
 
     /** Parse M3U content from a string. [baseDir] resolves relative stream entries
      *  against the playlist file's directory - a local file can list `movies/film.mp4`
      *  next to itself, which is meaningless without the directory it was read from.
      *  Null (remote playlists, whose entries are absolute URLs) leaves them untouched. */
-    fun parse(content: String, baseDir: File? = null): ParseResult =
-        parse(content.lineSequence().iterator(), baseDir)
+    fun parse(content: String, baseDir: File? = null, ambiguousAsVod: Boolean = false): ParseResult =
+        parse(content.lineSequence().iterator(), baseDir, ambiguousAsVod)
 
     /** Parse M3U content from a BufferedReader (streaming). */
-    fun parse(reader: BufferedReader, baseDir: File? = null): ParseResult {
+    fun parse(reader: BufferedReader, baseDir: File? = null, ambiguousAsVod: Boolean = false): ParseResult {
         return parse(object : Iterator<String> {
             private var nextLine: String? = reader.readLine()
             override fun hasNext(): Boolean = nextLine != null
@@ -99,7 +99,7 @@ object M3uParser {
                 nextLine = reader.readLine()
                 return current
             }
-        }, baseDir)
+        }, baseDir, ambiguousAsVod)
     }
 
     /**
@@ -131,7 +131,11 @@ object M3uParser {
         group: String?,
         url: String,
         name: String = "",
-        hasChannelIdentity: Boolean = false
+        hasChannelIdentity: Boolean = false,
+        /** Owner override (provider setting, issue #15): entries that reach the ambiguous
+         *  fallback are on-demand titles - SERIES when they carry SxxEyy or a series group,
+         *  else MOVIE. Every stronger signal above still wins. */
+        ambiguousAsVod: Boolean = false
     ): MediaType {
         // 1. The provider saying so directly. Nothing beats this.
         when (tvgType?.trim()?.lowercase().orEmpty()) {
@@ -162,9 +166,11 @@ object M3uParser {
         // Require positive VOD context instead of sending unrelated country/provider
         // groups into Movies. An unknown group stays LIVE until the playlist supplies
         // a reliable hint, keeping 24/7 channels out of the on-demand catalogue.
-        if (urlExtension(lowerUrl) !in VOD_FILE_EXTENSIONS) return MediaType.LIVE
         val lower = group?.lowercase().orEmpty()
-        if (SERIES_GROUP_KEYWORDS.any { lower.contains(it) } || m3uEpisodeTag(name) != null) return MediaType.SERIES
+        val seriesHint = SERIES_GROUP_KEYWORDS.any { lower.contains(it) } || m3uEpisodeTag(name) != null
+        if (ambiguousAsVod) return if (seriesHint) MediaType.SERIES else MediaType.MOVIE
+        if (urlExtension(lowerUrl) !in VOD_FILE_EXTENSIONS) return MediaType.LIVE
+        if (seriesHint) return MediaType.SERIES
         if (MOVIE_GROUP_KEYWORDS.any { lower.contains(it) } || MOVIE_YEAR_IN_TITLE.containsMatchIn(name)) {
             return MediaType.MOVIE
         }
@@ -180,7 +186,7 @@ object M3uParser {
         return if (dot in 0 until segment.length - 1) segment.substring(dot + 1) else null
     }
 
-    private fun parse(lineIterator: Iterator<String>, baseDir: File? = null): ParseResult {
+    private fun parse(lineIterator: Iterator<String>, baseDir: File? = null, ambiguousAsVod: Boolean = false): ParseResult {
         var header: String? = null
         val channels = mutableListOf<Channel>()
         var currentExtInf: String? = null
@@ -216,7 +222,7 @@ object M3uParser {
                 }
                 line.startsWith("#") -> { /* skip other tags */ }
                 else -> {
-                    val channel = parseChannel(line, currentExtInf, baseDir, pendingKodi, pendingVlcOpts)
+                    val channel = parseChannel(line, currentExtInf, baseDir, pendingKodi, pendingVlcOpts, ambiguousAsVod)
                     if (channel != null) channels.add(channel)
                     currentExtInf = null
                     pendingKodi.clear()
@@ -233,7 +239,8 @@ object M3uParser {
         extInf: String?,
         baseDir: File? = null,
         kodiProps: Map<String, String> = emptyMap(),
-        vlcOpts: List<String> = emptyList()
+        vlcOpts: List<String> = emptyList(),
+        ambiguousAsVod: Boolean = false
     ): Channel? {
         if (url.isBlank()) return null
         val trimmed = url.trim()
@@ -294,7 +301,8 @@ object M3uParser {
 
         val mediaType = classifyMediaType(
             tvgType, group, cleanUrl, name,
-            hasChannelIdentity = !tvgId.isNullOrBlank() || !tvgChno.isNullOrBlank() || !catchup.isNullOrBlank()
+            hasChannelIdentity = !tvgId.isNullOrBlank() || !tvgChno.isNullOrBlank() || !catchup.isNullOrBlank(),
+            ambiguousAsVod = ambiguousAsVod
         )
         // m3u_plus panels list every episode as its own entry ("Show (2026) S01E02").
         // Stamp the episode number and the parent show id (the categoryId slot Xtream

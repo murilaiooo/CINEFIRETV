@@ -47,6 +47,7 @@
     <string name="sett_remove_provider_confirm">Remove %1$s?</string>
     <string name="sett_remove_provider_message">This provider\'s channels will no longer appear.</string>
     <string name="sett_provider_backup">Use as backup source</string>
+    <string name="sett_m3u_ambiguous_vod">Untyped entries are movies and series (on-demand list)</string>
     <string name="sett_provider_backup_hint">Hidden from browsing. Still plays if the main source fails.</string>
     <string name="sett_provider_backup_badge">Backup</string>
     <string name="sett_provider_backup_needed">Keep at least one visible source</string>
