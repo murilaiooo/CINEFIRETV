@@ -83,11 +83,13 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
     }
 }
 
-/** Catalog changes only touch movie/series shelves. Never reclassify thousands of live channels. */
-private suspend fun MainActivity.publishStremioShelves() {
+/** Catalog changes only touch movie/series shelves. Never reclassify thousands of live channels.
+ *  [films]/[series] limit the rebuild to the section whose catalogs actually changed: a page
+ *  of series must not rebuild every film shelf as well (issue #30 allocation churn). */
+private suspend fun MainActivity.publishStremioShelves(films: Boolean = true, series: Boolean = true) {
     if (hasProviderConfigured()) {
-        refreshFilmShelvesIfShowing(force = true)
-        refreshSeriesShelvesIfShowing(force = true)
+        if (films) refreshFilmShelvesIfShowing(force = true)
+        if (series) refreshSeriesShelvesIfShowing(force = true)
     } else {
         classifyAndShow(preserveUi = true)
     }
@@ -121,8 +123,17 @@ internal fun MainActivity.loadMoreStremioCatalogsWhenNeeded() {
         android.util.Log.i("LumoraCatalog", "Paged catalogs: " +
             stremioFilmShelves.sumOf { it.items.size } + " films, " +
             stremioSeriesShelves.sumOf { it.items.size } + " series")
-        stremioCatalogClient.saveCached(signature, combined)
-        publishStremioShelves()
+        // The on-disk snapshot only holds each shelf's first titles, so later pages rarely
+        // change it. Rewrite it at most once a minute while the viewer keeps paging.
+        val savedAt = System.currentTimeMillis()
+        if (savedAt - stremioCatalogLastPagedSaveAt >= 60_000L) {
+            stremioCatalogLastPagedSaveAt = savedAt
+            stremioCatalogClient.saveCached(signature, combined)
+        }
+        publishStremioShelves(
+            films = updated.any { it.type == com.lumora.model.MediaType.MOVIE },
+            series = updated.any { it.type == com.lumora.model.MediaType.SERIES },
+        )
 
         // A See All grid is already showing the older page. Extend it in place, preserving
         // scroll/focus rather than sending the viewer back to the first poster.

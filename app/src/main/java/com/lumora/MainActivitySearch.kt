@@ -451,12 +451,10 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
             else buildEpgSearchResults(query, filter)
         }
         val mediaResults = withContext(Dispatchers.Default) {
-            val lower = query.lowercase()
-            // P1-2: compiled once per query, not per comparison - the boundary regex was
-            // built inside searchRank (called by the comparator), so sorting ~50k titles
-            // compiled ~1.5M Patterns and cost seconds on a TV stick.
-            val boundaryRegex = Regex("\\b" + Regex.escape(lower))
-            val source = searchableCatalogEntries(
+            // Issue #33: titles are case/accent-folded once per catalog snapshot (cached by
+            // list identity), so a keystroke is a substring scan over prepared keys instead
+            // of lower-casing every title of a six-figure catalog again.
+            com.lumora.util.searchCatalog(
                 live = liveChannels,
                 films = filmList,
                 series = seriesList,
@@ -467,21 +465,10 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                     MainActivity.SearchFilter.LIVE -> MediaType.LIVE
                     MainActivity.SearchFilter.MOVIE -> MediaType.MOVIE
                     MainActivity.SearchFilter.SERIES -> MediaType.SERIES
-                }
-            )
-            // Lowercase each title once: the comparator used to call searchRank (and lowercase)
-            // per comparison, allocating a fresh String per element per compare - on a
-            // six-figure series list that is seconds of GC churn for a single query.
-            val ranked = ArrayList<Pair<Channel, String>>(4096)
-            val seen = HashSet<Any>()
-            for (channel in source) {
-                val name = channel.name.lowercase()
-                if (name.contains(lower) && seen.add(channel.catalogIdentityKey() ?: channel)) {
-                    ranked.add(channel to name)
-                }
-            }
-            ranked.sortWith(compareBy({ searchRankLower(it.second, lower, boundaryRegex) }, { it.second }))
-            ranked.map { SearchResultItem.Media(it.first) }
+                },
+                query = query,
+                cache = searchKeyCache,
+            ).map { SearchResultItem.Media(it) }
         }
         // Stale run (query changed or overlay dismissed while this was in flight) - the
         // EPG fetches make runs long enough that publishing late would clobber newer
@@ -592,12 +579,7 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                 MainActivity.SearchFilter.SERIES -> MediaType.SERIES
             }
             val all = mergeTmdbSearchTitles(mediaResults.map { it.channel }, remoteResults, type)
-            val q = query.lowercase()
-            val wordStart = Regex("\\b" + Regex.escape(q))
-            all.sortedWith(compareBy(
-                { searchRankLower(it.name.lowercase(), q, wordStart) },
-                { it.name.lowercase() }
-            )).map { SearchResultItem.Media(it) }
+            com.lumora.util.rankSearchResults(all, query).map { SearchResultItem.Media(it) }
         }
         if (runId != searchRunId) return@launch
         if (merged.isNotEmpty()) publish(merged)

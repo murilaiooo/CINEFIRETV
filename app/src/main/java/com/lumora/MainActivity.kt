@@ -563,6 +563,10 @@ class MainActivity : AppCompatActivity() {
     internal var multiviewReplacePaneIndex: Int? = null
 
     internal var allChannels = listOf<Channel>()
+    /** Identity lookup for [allChannels]; rebuilt lazily whenever that list instance changes. */
+    internal var allChannelsIdentityIndex: com.lumora.model.CatalogIdentityIndex? = null
+    /** Folded search keys per catalog list snapshot (issue #33). */
+    internal val searchKeyCache = com.lumora.util.SearchKeyCache()
     internal var liveChannels = listOf<Channel>()
     /** The live list indexed by channel id - see [liveChannelsById]. Rebuilt whenever the
      *  list itself is replaced (the list is only ever reassigned, never mutated in place). */
@@ -707,6 +711,7 @@ class MainActivity : AppCompatActivity() {
     internal var stremioCatalogJob: Job? = null
     internal var stremioCatalogMoreJob: Job? = null
     internal var stremioCatalogLastLoadMoreAt = 0L
+    internal var stremioCatalogLastPagedSaveAt = 0L
     internal var stremioCatalogSignature: String? = null
     internal var stremioCatalogFetchedAt = 0L
     internal val jsPluginEngine by lazy { JsPluginEngine() }
@@ -1398,6 +1403,14 @@ class MainActivity : AppCompatActivity() {
     /** A viewer navigating the track/transport controls keeps them open until Back. */
     internal var playerControlsPinned = false
     internal val hideControlsRunnable = Runnable { hideControls() }
+    /** While paused, keeps the buffered-ahead track current (issue #32); stops on play/close. */
+    internal val pausedBufferRunnable = object : Runnable {
+        override fun run() {
+            if (!isPlayerVisible || playerManager.isPlaying) return
+            updateBufferedProgress()
+            mainHandler.postDelayed(this, 1000)
+        }
+    }
     internal val progressRunnable = object : Runnable {
         override fun run() {
             if (playerManager.isPlaying) {

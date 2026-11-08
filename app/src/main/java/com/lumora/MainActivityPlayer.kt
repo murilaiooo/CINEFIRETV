@@ -650,6 +650,7 @@ internal fun MainActivity.setupPlayerControls() {
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updatePlayPauseIcon()
+            mainHandler.removeCallbacks(pausedBufferRunnable)
             if (isPlaying) {
                 mainHandler.post(progressRunnable)
                 val channel = nowPlayingChannel
@@ -670,7 +671,11 @@ internal fun MainActivity.setupPlayerControls() {
                         }
                     }, 2_600L)
                 }
-            } else mainHandler.removeCallbacks(progressRunnable)
+            } else {
+                mainHandler.removeCallbacks(progressRunnable)
+    mainHandler.removeCallbacks(pausedBufferRunnable)
+                mainHandler.post(pausedBufferRunnable)
+            }
         }
         override fun onCues(cues: androidx.media3.common.text.CueGroup) {
             binding.playerSubtitleView.setCues(cues.cues)

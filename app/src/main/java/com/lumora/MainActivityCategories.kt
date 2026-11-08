@@ -2151,6 +2151,25 @@ internal fun MainActivity.updatePlayPauseIcon() {
     )
 }
 
+/**
+ * Issue #32: the seek bar's secondary track shows how far Media3 has actually loaded
+ * (bufferedPosition), so pausing a slow 4K title to let it fill shows real progress instead
+ * of a guess. Media3 keeps loading while paused only up to the LoadControl's duration and
+ * byte caps; the bar stops where the player stops.
+ */
+internal fun MainActivity.updateBufferedProgress() {
+    if (!isPlayerVisible) return
+    val dur = playerManager.duration
+    if (dur <= 0 || nowPlayingChannel?.mediaType == MediaType.LIVE) {
+        binding.seekBar.secondaryProgress = 0
+        return
+    }
+    val buffered = playerManager.getExoPlayer().bufferedPosition.coerceIn(0L, dur)
+    binding.seekBar.secondaryProgress = ((buffered.toFloat() / dur) * 100).toInt()
+    val ahead = ((buffered - playerManager.currentPosition).coerceAtLeast(0L) / 1000).toInt()
+    binding.seekBar.contentDescription = getString(R.string.player_buffered_ahead, ahead)
+}
+
 internal fun MainActivity.updateProgress() {
     if (!isPlayerVisible) return
     if (binding.seekBar.isPressed) return
@@ -2162,6 +2181,7 @@ internal fun MainActivity.updateProgress() {
         binding.seekBar.progress = ((pos.toFloat() / dur) * 100).toInt()
         binding.seekBar.keyProgressIncrement = maxOf(1, (30_000f / dur * 100).toInt())
     }
+    updateBufferedProgress()
     binding.seekBar.isEnabled = dur > 0
 
     // Ticks every ~1s while playing; persist progress every ~5s instead of every tick.

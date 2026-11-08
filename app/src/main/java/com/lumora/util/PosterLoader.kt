@@ -45,6 +45,9 @@ object PosterLoader {
 
     fun getCached(url: String): Bitmap? = cache.get(url)
 
+    /** Memory-pressure response (issue #35); see [imageCacheKeepFraction]. */
+    fun trimMemory(level: Int) = cache.trimForMemoryLevel(level)
+
     suspend fun fetch(url: String): Bitmap? {
         getCached(url)?.let { return it }
         val job = inFlight.computeIfAbsent(url) {
@@ -71,7 +74,7 @@ object PosterLoader {
      *  up as posters that silently never appeared. */
     private fun download(url: String): Bitmap? = runCatching {
         val request = Request.Builder().url(url).build()
-        BaseApplication.instance.okHttpClient.newCall(request).execute().use { response ->
+        ImageHttp.http().newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@runCatching null
             val bytes = response.body?.bytes() ?: return@runCatching null
             if (bytes.isEmpty()) return@runCatching null

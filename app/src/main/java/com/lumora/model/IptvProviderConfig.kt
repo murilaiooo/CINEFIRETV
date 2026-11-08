@@ -39,5 +39,9 @@ data class IptvProviderConfig(
     // How many simultaneous streams this subscription allows (0 = unknown). Set by the
     // user in the provider form; multiview reads it to size the pane grid and to warn
     // when the same account is about to carry more panes than it will admit.
-    val maxConnections: Int = 0
+    val maxConnections: Int = 0,
+    // M3U only (issue #15): the owner states that entries with no tvg-type, no Xtream path,
+    // no channel identity and no 24/7 marker are on-demand titles. Off by default, so an
+    // ambiguous entry stays in Live TV unless the playlist or the owner says otherwise.
+    val m3uAmbiguousAsVod: Boolean = false
 )

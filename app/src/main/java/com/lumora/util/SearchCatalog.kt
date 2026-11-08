@@ -4,6 +4,7 @@ package com.lumora.util
 import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
+import com.lumora.model.catalogIdentityKey
 
 /**
  * Search must cover everything a viewer can open in Films/Series, including plugin
@@ -25,9 +26,18 @@ fun mergeTmdbSearchTitles(
     val ids = HashSet<String>()
     val names = HashSet<String>()
     fun titleKey(channel: Channel): String {
-        val normalized = channel.name.lowercase(java.util.Locale.ROOT)
-            .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("")
-            .replace(Regex("\\s+"), " ").trim()
+        // One pass, one builder: the old map/joinToString/Regex chain allocated a String
+        // per character of every local result on every keystroke (issue #33).
+        val lower = channel.name.lowercase(java.util.Locale.ROOT)
+        val sb = StringBuilder(lower.length)
+        var space = false
+        for (c in lower) {
+            if (c.isLetterOrDigit()) {
+                if (space && sb.isNotEmpty()) sb.append(' ')
+                sb.append(c); space = false
+            } else space = true
+        }
+        val normalized = sb.toString()
         return "${channel.mediaType}:$normalized:${channel.year.orEmpty()}"
     }
     fun remember(channel: Channel) {
@@ -66,4 +76,125 @@ fun searchableCatalogEntries(
         MediaType.MOVIE -> sequenceOf(films.asSequence(), pluginFilms).flatten()
         MediaType.SERIES -> sequenceOf(series.asSequence(), pluginSeries).flatten()
     }
+}
+
+/**
+ * Case- and accent-folded form of a title for instant search (issue #33): "Pokémon" and
+ * "POKEMON" both become "pokemon", Arabic diacritics are dropped the same way. Computed
+ * once per catalog entry by [SearchKeyCache], never per keystroke.
+ */
+fun searchKey(text: String): String {
+    var ascii = true
+    for (c in text) if (c.code >= 0x80) { ascii = false; break }
+    if (ascii) return text.lowercase(java.util.Locale.ROOT)
+    val decomposed = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+    val out = StringBuilder(decomposed.length)
+    for (c in decomposed) {
+        if (Character.getType(c) != Character.NON_SPACING_MARK.toInt()) out.append(c)
+    }
+    return out.toString().lowercase(java.util.Locale.ROOT)
+}
+
+/** [key] without a trailing release year or bracketed tag: "breaking bad (2008)" -> "breaking bad". */
+internal fun bareTitleKey(key: String): String {
+    var current = key.trimEnd()
+    while (true) {
+        val match = TRAILING_TAG.find(current) ?: break
+        if (match.range.first == 0) break
+        current = current.substring(0, match.range.first).trimEnd()
+    }
+    return current.trimEnd(' ', '-', '|', ':', '.')
+}
+
+private val TRAILING_TAG = Regex("""\s*(?:\((?:19|20)\d{2}\)|\[[^\]]*]|[-|]\s*(?:19|20)\d{2}|(?:19|20)\d{2})$""")
+
+/**
+ * Lower is better: exact title (also ignoring a trailing year/tag), then prefix, then a
+ * word-boundary hit, then any substring. Inputs are already [searchKey]-folded.
+ */
+internal fun searchRankKey(key: String, query: String): Int = when {
+    key == query -> 0
+    // Only a prefix hit can be "the exact title plus a year/tag", so the tag regex runs
+    // for prefix hits alone, not for every substring hit of a short query.
+    key.startsWith(query) -> if (bareTitleKey(key) == query) 0 else 1
+    wordBoundaryHit(key, query) -> 2
+    else -> 3
+}
+
+private fun wordBoundaryHit(key: String, query: String): Boolean {
+    var from = key.indexOf(query, 1)
+    while (from > 0) {
+        if (!key[from - 1].isLetterOrDigit()) return true
+        from = key.indexOf(query, from + 1)
+    }
+    return false
+}
+
+/**
+ * Folded search keys per catalog list instance. Catalog lists are immutable snapshots that
+ * are replaced, never mutated, on provider refresh, so identity is a safe cache key; a small
+ * bounded set of entries covers live/films/series and plugin shelves at once.
+ */
+class SearchKeyCache(private val maxLists: Int = 64) {
+    private val entries = LinkedHashMap<Int, MutableList<Pair<List<Channel>, Array<String>>>>()
+    private var count = 0
+
+    @Synchronized
+    fun keysFor(list: List<Channel>): Array<String> {
+        val hash = System.identityHashCode(list)
+        entries[hash]?.firstOrNull { it.first === list }?.let { return it.second }
+        val keys = Array(list.size) { searchKey(list[it].name) }
+        entries.getOrPut(hash) { ArrayList(1) }.add(list to keys)
+        if (++count > maxLists) {
+            val eldest = entries.keys.first()
+            count -= entries.remove(eldest)?.size ?: 0
+        }
+        return keys
+    }
+}
+
+/**
+ * Local catalog search over every searchable list (issue #33): substring match on the
+ * folded key, de-duplicated by catalog identity, ranked exact > prefix > word > substring,
+ * then alphabetically. Nothing is truncated here; the UI pages the result.
+ */
+fun searchCatalog(
+    live: List<Channel>,
+    films: List<Channel>,
+    series: List<Channel>,
+    pluginFilmShelves: List<ContentShelf>,
+    pluginSeriesShelves: List<ContentShelf>,
+    filter: MediaType?,
+    query: String,
+    cache: SearchKeyCache,
+): List<Channel> {
+    val q = searchKey(query.trim())
+    if (q.isEmpty()) return emptyList()
+    val lists = ArrayList<List<Channel>>()
+    if (filter == null || filter == MediaType.LIVE) lists += live
+    if (filter == null || filter == MediaType.MOVIE) { lists += films; pluginFilmShelves.forEach { lists += it.items } }
+    if (filter == null || filter == MediaType.SERIES) { lists += series; pluginSeriesShelves.forEach { lists += it.items } }
+    class Hit(val channel: Channel, val key: String, val rank: Int)
+    val hits = ArrayList<Hit>()
+    val seen = HashSet<Any>()
+    for (list in lists) {
+        val keys = cache.keysFor(list)
+        for (i in keys.indices) {
+            val key = keys[i]
+            if (!key.contains(q)) continue
+            val channel = list[i]
+            if (seen.add(channel.catalogIdentityKey() ?: channel)) {
+                hits += Hit(channel, key, searchRankKey(key, q))
+            }
+        }
+    }
+    hits.sortWith(compareBy<Hit>({ it.rank }, { it.key }))
+    return hits.map { it.channel }
+}
+
+/** Ranks an already-merged result list (local + TMDB) without re-folding per comparison. */
+fun rankSearchResults(items: List<Channel>, query: String): List<Channel> {
+    val q = searchKey(query.trim())
+    val keyed = items.map { channel -> searchKey(channel.name).let { key -> Triple(channel, key, searchRankKey(key, q)) } }
+    return keyed.sortedWith(compareBy({ it.third }, { it.second })).map { it.first }
 }

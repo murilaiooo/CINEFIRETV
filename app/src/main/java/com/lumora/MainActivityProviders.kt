@@ -1003,8 +1003,8 @@ internal suspend fun MainActivity.fetchM3uChannels(config: IptvProviderConfig): 
     if (raw.isBlank()) return FetchResult.Failure("no URL")
     return try {
         val result = withContext(Dispatchers.IO) {
-            if (isLocalFileUrl(raw)) parseLocalPlaylist(raw)
-            else M3uParser.parseFromUrl(raw, BaseApplication.instance.okHttpClient)
+            if (isLocalFileUrl(raw)) parseLocalPlaylist(raw, config.m3uAmbiguousAsVod)
+            else M3uParser.parseFromUrl(raw, BaseApplication.instance.okHttpClient, config.m3uAmbiguousAsVod)
         }
         // Content-type gates: an M3U file lists live and VOD in one parse - drop the
         // types this provider has switched off, per mediaType.
@@ -1035,12 +1035,12 @@ internal suspend fun MainActivity.fetchM3uChannels(config: IptvProviderConfig): 
  *  the persisted read permission taken when the file was picked; `file://` URIs and raw
  *  absolute paths open as files, with relative stream entries resolved against the
  *  playlist's own directory (see M3uParser.parse). */
-private fun MainActivity.parseLocalPlaylist(raw: String): M3uParser.ParseResult {
+private fun MainActivity.parseLocalPlaylist(raw: String, ambiguousAsVod: Boolean = false): M3uParser.ParseResult {
     val trimmed = raw.trim()
     if (trimmed.startsWith("content:", ignoreCase = true)) {
         val uri = android.net.Uri.parse(trimmed)
         val stream = contentResolver.openInputStream(uri) ?: throw Exception("can't open file")
-        stream.use { return M3uParser.parse(java.io.BufferedReader(java.io.InputStreamReader(it, Charsets.UTF_8))) }
+        stream.use { return M3uParser.parse(java.io.BufferedReader(java.io.InputStreamReader(it, Charsets.UTF_8)), ambiguousAsVod = ambiguousAsVod) }
     }
     val file = if (trimmed.startsWith("file:", ignoreCase = true)) {
         val path = android.net.Uri.parse(trimmed).path ?: throw Exception("bad file URI")
@@ -1050,7 +1050,7 @@ private fun MainActivity.parseLocalPlaylist(raw: String): M3uParser.ParseResult 
     }
     if (!file.exists()) throw Exception("file not found")
     if (!file.canRead()) throw Exception("can't read file")
-    file.inputStream().bufferedReader(Charsets.UTF_8).use { return M3uParser.parse(it, file.parentFile) }
+    file.inputStream().bufferedReader(Charsets.UTF_8).use { return M3uParser.parse(it, file.parentFile, ambiguousAsVod) }
 }
 
 internal suspend fun MainActivity.fetchXtreamChannels(config: IptvProviderConfig, onExpiry: (String?) -> Unit): FetchResult {

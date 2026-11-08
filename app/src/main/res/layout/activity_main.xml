@@ -3021,6 +3021,7 @@
                         android:paddingVertical="12dp"
                         android:progressBackgroundTint="#40FFFFFF"
                         android:progressTint="@color/primary"
+                        android:secondaryProgressTint="#80FFFFFF"
                         android:thumb="@drawable/seek_thumb"
                         android:thumbOffset="9dp"
                         android:splitTrack="false" />

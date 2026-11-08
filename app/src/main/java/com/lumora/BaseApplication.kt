@@ -30,6 +30,20 @@ class BaseApplication : Application() {
     var carConnectionType: Int = -1
         private set
 
+    /** Issue #35: release artwork caches when Fire OS reports memory pressure. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.lumora.util.PosterLoader.trimMemory(level)
+        com.lumora.catalog.ui.CatalogImages.trimMemory(level)
+        android.util.Log.i("LumoraMemory", "onTrimMemory level=$level")
+        // Issue #31 evidence: artwork disk-cache effectiveness, logged when the UI hides.
+        if (level >= TRIM_MEMORY_UI_HIDDEN) com.lumora.util.ImageHttp.statsLine()?.let { android.util.Log.i("LumoraImages", it) }
+        // Issue #34 evidence: sanitized request matrix (debug builds only).
+        if (BuildConfig.DEBUG && level >= TRIM_MEMORY_UI_HIDDEN) {
+            com.lumora.diagnostics.NetworkStats.report().forEach { android.util.Log.i("LumoraNet", it) }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         ProductionLocalRestore.restoreOnce(this)
@@ -87,6 +101,10 @@ class BaseApplication : Application() {
             .followRedirects(true)
             .followSslRedirects(true)
             .connectionPool(okhttp3.ConnectionPool(4, 30, TimeUnit.SECONDS))
+            .apply {
+                // Issue #34: sanitized endpoint accounting in debug builds only.
+                if (BuildConfig.DEBUG) addInterceptor(com.lumora.diagnostics.NetworkStats.interceptor)
+            }
             .addInterceptor(JellyfinAuthInterceptor())
             .addInterceptor(PlexAuthInterceptor())
             .cache(Cache(File(cacheDir, "okhttp_cache"), 50L * 1024 * 1024))  // 50MB disk cache

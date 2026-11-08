@@ -267,7 +267,10 @@ internal class StreamResolver(
             // single-source path can land here - the search path arms nothing until it plays.
             if (!ownsSession()) return
             // Dynamic search sources must not hand magnets or torrent payloads to Media3.
-            if (!isAllowedNonTorrentDirectUrl(url)) {
+            // A torrent-derived source (Stremio infoHash, even with an HTTP url beside it, or
+            // a natively-resolving plugin) is refused here too: a manual pick arrives as
+            // onlySource and never passes through onFound's filter (issue #13).
+            if (source.isTorrent || !isAllowedNonTorrentDirectUrl(url)) {
                 advance?.invoke()
                 return
             }
