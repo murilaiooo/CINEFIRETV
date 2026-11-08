@@ -45,6 +45,9 @@ object PosterLoader {
 
     fun getCached(url: String): Bitmap? = cache.get(url)
 
+    /** Memory-pressure response (issue #35); see [imageCacheKeepFraction]. */
+    fun trimMemory(level: Int) = cache.trimForMemoryLevel(level)
+
     suspend fun fetch(url: String): Bitmap? {
         getCached(url)?.let { return it }
         val job = inFlight.computeIfAbsent(url) {

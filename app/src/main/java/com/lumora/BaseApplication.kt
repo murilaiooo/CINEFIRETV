@@ -30,6 +30,14 @@ class BaseApplication : Application() {
     var carConnectionType: Int = -1
         private set
 
+    /** Issue #35: release artwork caches when Fire OS reports memory pressure. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.lumora.util.PosterLoader.trimMemory(level)
+        com.lumora.catalog.ui.CatalogImages.trimMemory(level)
+        android.util.Log.i("LumoraMemory", "onTrimMemory level=$level")
+    }
+
     override fun onCreate() {
         super.onCreate()
         ProductionLocalRestore.restoreOnce(this)

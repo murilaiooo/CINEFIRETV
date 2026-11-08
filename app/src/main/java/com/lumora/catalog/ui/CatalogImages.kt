@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.widget.ImageView
+import com.lumora.util.trimForMemoryLevel
 import com.lumora.BaseApplication
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
@@ -54,6 +55,8 @@ internal class CatalogImages(private val scope:CoroutineScope) {
         })
     }
     companion object {
+        /** Memory-pressure response (issue #35); see [com.lumora.util.imageCacheKeepFraction]. */
+        fun trimMemory(level:Int){ cache.trimForMemoryLevel(level) }
         private val cache=object:LruCache<String,Bitmap>((Runtime.getRuntime().maxMemory()/10).coerceAtMost(24L*1024*1024).toInt()) {
             override fun sizeOf(key:String,value:Bitmap)=value.byteCount
         }
