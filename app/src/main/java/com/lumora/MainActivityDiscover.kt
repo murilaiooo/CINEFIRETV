@@ -1202,7 +1202,10 @@ internal fun MainActivity.focusHomeShelfPoster(shelfIndex: Int, itemPosition: In
  *  before that snapshot existed. The title check can over-match a legitimate film with
  *  "adult" in its name, which is the right way round to be wrong here. */
 internal fun MainActivity.isAdultHomeItem(item: Channel): Boolean {
-    val catalog = allChannels.firstOrNull { it.sameCatalogIdentity(item) }
+    val channels = allChannels
+    val index = allChannelsIdentityIndex?.takeIf { it.isFor(channels) }
+        ?: com.lumora.model.CatalogIdentityIndex(channels).also { allChannelsIdentityIndex = it }
+    val catalog = index.find(item)
     return isAdultCategory(catalog?.categoryName ?: item.categoryName, catalog?.group ?: item.group) ||
         isAdultCategory(item.name)
 }

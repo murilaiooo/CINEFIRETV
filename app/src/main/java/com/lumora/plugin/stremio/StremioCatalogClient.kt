@@ -87,11 +87,19 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         }.getOrNull()
     }
 
-    /** Atomic replacement: a failed or partial fetch must never destroy the last-good cache. */
+    /**
+     * Atomic replacement: a failed or partial fetch must never destroy the last-good cache.
+     *
+     * The snapshot is a fast first paint, not the catalog: each shelf keeps only its first
+     * [StremioCatalogSnapshot.MAX_ITEMS_PER_SHELF] titles (later pages load again on demand).
+     * Before issue #30 every scroll page serialized the whole growing catalog (40k+ cards),
+     * produced a string far above [MAX_CACHE_BYTES], copied it to bytes and then discarded
+     * it - hundreds of MB of garbage per page that kept the concurrent GC saturated.
+     */
     suspend fun saveCached(signature: String, pages: List<Page>): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             if (pages.isEmpty()) return@runCatching false
-            val json = StremioCatalogSnapshot.encode(signature, pages)
+            val json = StremioCatalogSnapshot.encode(signature, StremioCatalogSnapshot.bounded(pages))
             if (json.toByteArray(Charsets.UTF_8).size > MAX_CACHE_BYTES) return@runCatching false
             val target = File(context.noBackupFilesDir, CACHE_FILE)
             val temp = File(context.noBackupFilesDir, CACHE_FILE + ".tmp")

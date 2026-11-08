@@ -13,8 +13,18 @@ internal object StremioCatalogSnapshot {
     private const val VERSION = 1
     private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     private const val MAX_PAGES = 128
-    // The serialized file's byte ceiling bounds disk use; no per-shelf title cap.
+    /** Titles per shelf kept for the next launch's first paint. Browsing is not capped:
+     *  later pages are fetched again from the addon when the viewer reaches the edge. */
+    internal const val MAX_ITEMS_PER_SHELF = 300
     private val gson = Gson()
+
+    /** Trims every shelf to its first [MAX_ITEMS_PER_SHELF] titles; untouched shelves are reused. */
+    fun bounded(pages: List<StremioCatalogClient.Page>): List<StremioCatalogClient.Page> =
+        pages.map { page ->
+            val items = page.shelf.items
+            if (items.size <= MAX_ITEMS_PER_SHELF) page
+            else page.copy(shelf = page.shelf.copy(items = items.subList(0, MAX_ITEMS_PER_SHELF).toList()))
+        }
 
     private data class Saved(
         val version: Int,

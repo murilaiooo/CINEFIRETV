@@ -21,17 +21,20 @@ internal fun buildVodGenreShelves(items: List<Channel>): List<ContentShelf> {
     )
     val grouped = LinkedHashMap<String, LinkedHashMap<String, Channel>>()
     for (item in items) {
-        val descriptions = item.genres?.takeIf { it.isNotEmpty() }
-            ?: listOfNotNull(item.categoryName, item.group)
-        val matches = genres.asSequence().filter { (_, words) ->
-            descriptions.any { description ->
-                val lower = description.lowercase(Locale.ROOT)
-                words.any(lower::contains)
+        // Lower-case each description once per title, not once per genre (issue #30): with
+        // tens of thousands of addon cards the per-genre lowercase() calls were a large
+        // share of the allocation churn on every catalog page.
+        val descriptions = (item.genres?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(item.categoryName, item.group))
+            .map { it.lowercase(Locale.ROOT) }
+        var matched = false
+        for ((name, words) in genres) {
+            if (descriptions.any { lower -> words.any(lower::contains) }) {
+                grouped.getOrPut(name) { LinkedHashMap() }.putIfAbsent(item.id, item)
+                matched = true
             }
-        }.map { it.first }.toList()
-        for (name in matches.ifEmpty { listOf("Other") }) {
-            grouped.getOrPut(name) { LinkedHashMap() }.putIfAbsent(item.id, item)
         }
+        if (!matched) grouped.getOrPut("Other") { LinkedHashMap() }.putIfAbsent(item.id, item)
     }
     return (genres.map { it.first } + "Other").mapNotNull { name ->
         grouped[name]?.takeIf { it.isNotEmpty() }?.let { channels ->
