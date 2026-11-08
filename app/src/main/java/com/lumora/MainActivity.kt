@@ -563,6 +563,8 @@ class MainActivity : AppCompatActivity() {
     internal var multiviewReplacePaneIndex: Int? = null
 
     internal var allChannels = listOf<Channel>()
+    /** Folded search keys per catalog list snapshot (issue #33). */
+    internal val searchKeyCache = com.lumora.util.SearchKeyCache()
     internal var liveChannels = listOf<Channel>()
     /** The live list indexed by channel id - see [liveChannelsById]. Rebuilt whenever the
      *  list itself is replaced (the list is only ever reassigned, never mutated in place). */
