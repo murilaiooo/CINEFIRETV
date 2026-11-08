@@ -143,6 +143,16 @@ class Run:
             self.emu.launch()
             time.sleep(2.5)
 
+    def back_to_browse(self, where: str, limit: int = 4) -> None:
+        """BACK one step at a time until a browse screen (top bar) is showing. Never presses
+        BACK on a browse screen, where it would leave the app."""
+        for _ in range(limit):
+            root = self.ui()
+            if root is not None and has_top_bar(root):
+                return
+            self.key("BACK", pause=1.2)
+        self.ensure_foreground(where)
+
     def ui(self, name: str = "_stress.xml"):
         """Current hierarchy, or None when UI Automator cannot reach an idle state (a
         playing trailer/video or the search cursor animates continuously). That is a
@@ -228,13 +238,9 @@ class Run:
                          and bounds(n)[1] < TOP_BAR_MAX_Y), None)
         node = find(self.ui())
         if node is None:
-            # A detail page, player or dialog is on top: BACK out (bounded) and retry once.
-            for _ in range(4):
-                self.key("BACK", pause=0.8)
-                self.ensure_foreground("go_section")
-                node = find(self.ui())
-                if node is not None:
-                    break
+            # A detail page, player or dialog is on top: unwind to a browse screen.
+            self.back_to_browse("go_section")
+            node = find(self.ui())
         if node is None:
             self.record("section_unavailable", section=label)
             return
@@ -285,8 +291,6 @@ class Run:
             # filter or opened a menu. Not a detail page, so nothing to compare.
             self.detail_checks -= 1
             self.record("ok_no_navigation", title=title)
-            self.key("BACK", pause=1.0)
-            self.ensure_foreground("ok_no_navigation")
             return
         else:
             self.mismatches.append({"t": round(self.elapsed(), 1), "focused": title, "shown": shown[:15]})
@@ -299,6 +303,10 @@ class Run:
             self.key("BACK", pause=1.5)
         self.key("BACK", pause=1.5)
         after = self.ui()
+        if after is not None and not has_top_bar(after):
+            # Still inside detail/player overlays (e.g. a source dialog): unwind safely.
+            self.back_to_browse("open_detail")
+            after = self.ui()
         if after is None:
             return
         self.transitions += 1
@@ -327,10 +335,7 @@ class Run:
         for code in ["DPAD_DOWN"] * self.random.randint(1, 4) + ["DPAD_RIGHT"] * self.random.randint(0, 4):
             self.key(code, pause=0.3)
         self.key("DPAD_CENTER", pause=3.0)
-        self.key("BACK", pause=1.2)
-        for _ in range(2):
-            self.key("BACK", pause=0.8)
-        self.ensure_foreground("search")
+        self.back_to_browse("search")
 
     # --- main loop ------------------------------------------------------------------
     def step(self) -> None:
