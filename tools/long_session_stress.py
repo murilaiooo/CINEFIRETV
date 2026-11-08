@@ -84,6 +84,9 @@ def focused_card_title(root) -> str | None:
         candidates.append(desc)
     for title in candidates:
         n = norm(title)
+        # Filter/preference chips ("Região: DE", "Serviço: ...") change user settings on OK.
+        if n.startswith(("regiao", "servico", "genero", "ano ", "idioma", "ordenar")):
+            return None
         if n and n not in NON_TITLES and not re.fullmatch(r"[0-9 ]+", n) and len(n) > 1:
             return title
     return None
