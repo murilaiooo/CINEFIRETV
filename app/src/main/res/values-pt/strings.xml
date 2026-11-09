@@ -541,8 +541,8 @@
     <string name="sx_live">AO VIVO</string>
     <string name="sx_half_time">Intervalo</string>
     <string name="sx_full_time">Encerrado</string>
-    <string name="sx_today_at">Hoje %1$s</string>
-    <string name="sx_tomorrow_at">Amanhã %1$s</string>
+    <string name="sx_today_at">Hoje, %1$s</string>
+    <string name="sx_tomorrow_at">Amanhã, %1$s</string>
     <string name="sx_starts_in">Em %1$d min</string>
     <string name="sx_until">Até %1$s</string>
     <string name="sx_no_source">Sem transmissão verificada</string>
@@ -570,4 +570,10 @@
     <string name="sx_today">Hoje</string>
     <string name="sx_tomorrow">Amanhã</string>
     <string name="sx_no_source_short">Sem transmissão</string>
+    <string name="sx_page_title">Esportes ao vivo</string>
+    <string name="sx_page_subtitle">Acompanhe jogos ao vivo e os próximos jogos dos principais campeonatos.</string>
+    <string name="sx_versus">%1$s vs %2$s</string>
+    <string name="sx_first_half">%1$s (1º tempo)</string>
+    <string name="sx_second_half">%1$s (2º tempo)</string>
+    <string name="nav_sports">Sports</string>
 </resources>

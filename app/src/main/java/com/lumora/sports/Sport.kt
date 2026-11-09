@@ -53,7 +53,7 @@ enum class Sport(
     GOLF("golf", R.string.sports_name_golf, R.drawable.ic_sport_golf),
     RUGBY("rugby", R.string.sports_name_rugby, R.drawable.ic_sport_rugby, "https://v1.rugby.api-sports.io"),
     AMERICAN_FOOTBALL("american-football", R.string.sports_name_american_football, R.drawable.ic_sport_american_football, "https://v1.american-football.api-sports.io", bodyKey = "game"),
-    BASKETBALL("basketball", R.string.sports_name_basketball, R.drawable.ic_sports, "https://v1.basketball.api-sports.io"),
+    BASKETBALL("basketball", R.string.sports_name_basketball, R.drawable.ic_sport_basketball, "https://v1.basketball.api-sports.io"),
     BASEBALL("baseball", R.string.sports_name_baseball, R.drawable.ic_sports, "https://v1.baseball.api-sports.io"),
     HOCKEY("hockey", R.string.sports_name_hockey, R.drawable.ic_sports, "https://v1.hockey.api-sports.io"),
     HANDBALL("handball", R.string.sports_name_handball, R.drawable.ic_sports, "https://v1.handball.api-sports.io"),

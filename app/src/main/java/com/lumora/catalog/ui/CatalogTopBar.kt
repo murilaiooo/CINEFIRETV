@@ -105,7 +105,7 @@ internal class CatalogTopBar(
 
         tab(R.string.catalog_home, actions.home)
         tab(R.string.catalog_live, actions.live)
-        tab(R.string.tab_sports, actions.sports)
+        tab(R.string.nav_sports, actions.sports)
         tab(R.string.catalog_movies, actions.movies)
         tab(R.string.catalog_series, actions.series)
         icon(R.drawable.ic_search, R.string.catalog_search, actions.search)

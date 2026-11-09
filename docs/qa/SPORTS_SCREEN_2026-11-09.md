@@ -31,3 +31,8 @@ Private captures: `private/qa/sports-redesign-20261109/` (before_*, after_*, s*_
 - Upcoming matches cover today's local day, so the feeds' daily allowance is not doubled.
 - SportAPI.ai sends no competition logos. Rows show the sport glyph instead of guessing.
 - The reference image from the request was not available to this session. The layout follows the written description.
+
+## Reference-image pass, 2026-11-09
+
+After the reference image arrived, the screen was reworked to follow its composition: a page title (Esportes ao vivo + subtitle); a shorter hero with the AO VIVO pill and competition, `Home vs Away` title, meta line, score with a green period (football minute rendered as `47' (2º tempo)`), Assistir/Detalhes (with info icon), and the provider crests as artwork on the right; equal-width category tiles with icon and label; compact full-width rows (competition, crest + team, score box or `Hoje, 19:30`, green `● AO VIVO` pill, period or verified channel, TV icon, chevron). The nav label is `Sports`, as requested. Re-verified on the emulator: filter keeps focus, a row without a source opens details, the FA Cup row played TNT Sports 1 (Berkhamsted pre-match), and Back returned to the same row. Unit tests: 558 run, 0 failures. Captures: `ref_*` in the private QA folder.
+

@@ -217,6 +217,7 @@ private fun MainActivity.renderSports(loading: Boolean = false) {
     val screen = sportsScreen ?: return
     val data = sportsData
     val rows = ArrayList<Row>()
+    rows += Row.Title(getString(R.string.sx_page_title), getString(R.string.sx_page_subtitle))
     if (data == null) {
         rows += Row.Hero(null, loading = true)
         rows += Row.Notice(getString(R.string.sx_loading), loading = true)

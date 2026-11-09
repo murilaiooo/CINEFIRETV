@@ -615,8 +615,8 @@
     <string name="sx_live">LIVE</string>
     <string name="sx_half_time">Half-time</string>
     <string name="sx_full_time">Full time</string>
-    <string name="sx_today_at">Today %1$s</string>
-    <string name="sx_tomorrow_at">Tomorrow %1$s</string>
+    <string name="sx_today_at">Today, %1$s</string>
+    <string name="sx_tomorrow_at">Tomorrow, %1$s</string>
     <string name="sx_starts_in">In %1$d min</string>
     <string name="sx_until">Until %1$s</string>
     <string name="sx_no_source">No verified broadcast</string>
@@ -644,4 +644,10 @@
     <string name="sx_today">Today</string>
     <string name="sx_tomorrow">Tomorrow</string>
     <string name="sx_no_source_short">No broadcast</string>
+    <string name="sx_page_title">Live sports</string>
+    <string name="sx_page_subtitle">Follow live matches and upcoming fixtures from the main competitions.</string>
+    <string name="sx_versus">%1$s vs %2$s</string>
+    <string name="sx_first_half">%1$s (1st half)</string>
+    <string name="sx_second_half">%1$s (2nd half)</string>
+    <string name="nav_sports">Sports</string>
 </resources>
