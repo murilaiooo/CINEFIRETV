@@ -106,6 +106,10 @@ object SportsChannelMatcher {
         val score: Int
     ) {
         val isStrong: Boolean get() = score >= SCORE_BOTH_TEAMS
+
+        /** A guide listing on this channel names both sides (title or description). Competition
+         *  and channel-name hits are never enough to call a broadcast verified. */
+        val isVerified: Boolean get() = score >= SCORE_TEAMS_FROM_DESCRIPTION
     }
 
     /** Competition names too generic to be evidence on their own - every league has a cup. */

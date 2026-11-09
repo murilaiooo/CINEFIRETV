@@ -162,7 +162,10 @@ class ApiSportsClient(private val client: OkHttpClient) {
             status = status,
             statusText = statusText,
             homeScore = homeScore,
-            awayScore = awayScore
+            awayScore = awayScore,
+            homeLogo = teams.optJSONObject("home")?.optString("logo").httpsOrNull(),
+            awayLogo = teams.optJSONObject("away")?.optString("logo").httpsOrNull(),
+            leagueLogo = league?.optString("logo").httpsOrNull()
         )
     }
 
@@ -215,6 +218,9 @@ class ApiSportsClient(private val client: OkHttpClient) {
     }
 
 }
+
+internal fun String?.httpsOrNull(): String? =
+    this?.trim()?.takeIf { it.startsWith("https://") }
 
 /** Same as optInt but null (rather than 0) when absent/null - the score "not played yet" state. */
 internal fun JSONObject.optIntOrNull(key: String): Int? {

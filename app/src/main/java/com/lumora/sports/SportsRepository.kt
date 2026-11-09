@@ -38,6 +38,9 @@ object SportsRepository {
      *  enough that a scoreboard left open through a match stays roughly honest. */
     private const val MEM_TTL_MS = 15 * 60 * 1000L
 
+    /** Floor for any caller-requested age: protects the providers' daily allowance. */
+    private const val MIN_REFRESH_MS = 90 * 1000L
+
     /** How old a disk copy may be and still be painted on a cold start. A board from this
      *  morning is a better first screen than a spinner, and the refresh runs straight after. */
     private const val DISK_TTL_MS = 12 * 60 * 60 * 1000L
@@ -51,7 +54,7 @@ object SportsRepository {
      *  invisible for as long as the disk copy lives: up to half a day of live games sitting in
      *  the wrong section, on a build that already contains the fix. A stored board from another
      *  version is discarded instead, and the next open refetches. */
-    private const val CACHE_VERSION = 2
+    private const val CACHE_VERSION = 3
 
     /** What a day's worth of board loads is allowed to spend of each provider's allowance.
      *
@@ -79,10 +82,17 @@ object SportsRepository {
     private const val FEED_READ_TIMEOUT_MS = 12_000L
 
     /** Board for [nowMillis]'s local day, from cache when it is fresh enough. */
-    suspend fun board(context: Context, nowMillis: Long = System.currentTimeMillis(), forceRefresh: Boolean = false): SportsDayBoard {
+    suspend fun board(
+        context: Context,
+        nowMillis: Long = System.currentTimeMillis(),
+        forceRefresh: Boolean = false,
+        /** How old a cached board may be before it is fetched again. The Sports screen asks
+         *  for less while games are in play, so scores stay honest without a ticker. */
+        maxAgeMs: Long = MEM_TTL_MS
+    ): SportsDayBoard {
         val day = SportsTime.localDayKey(nowMillis)
         val cached = loadCache(context)
-        if (!forceRefresh && cached != null && cached.day == day && nowMillis - cached.fetchedAt < MEM_TTL_MS) {
+        if (!forceRefresh && cached != null && cached.day == day && nowMillis - cached.fetchedAt < maxAgeMs.coerceAtLeast(MIN_REFRESH_MS)) {
             return cached.copy(fromCache = true)
         }
 
@@ -413,6 +423,9 @@ object SportsRepository {
                 put("statusText", fixture.statusText ?: JSONObject.NULL)
                 put("homeScore", fixture.homeScore ?: JSONObject.NULL)
                 put("awayScore", fixture.awayScore ?: JSONObject.NULL)
+                put("homeLogo", fixture.homeLogo ?: JSONObject.NULL)
+                put("awayLogo", fixture.awayLogo ?: JSONObject.NULL)
+                put("leagueLogo", fixture.leagueLogo ?: JSONObject.NULL)
             })
         }
         root.put("fixtures", array)
@@ -445,7 +458,10 @@ object SportsRepository {
                 status = runCatching { SportsStatus.valueOf(item.optString("status")) }.getOrDefault(SportsStatus.SCHEDULED),
                 statusText = item.optString("statusText").takeIf { it.isNotBlank() && it != "null" },
                 homeScore = item.optIntOrNull("homeScore"),
-                awayScore = item.optIntOrNull("awayScore")
+                awayScore = item.optIntOrNull("awayScore"),
+                homeLogo = item.optString("homeLogo").httpsOrNull(),
+                awayLogo = item.optString("awayLogo").httpsOrNull(),
+                leagueLogo = item.optString("leagueLogo").httpsOrNull()
             )
         }
         return SportsDayBoard(day, fixtures, emptyList(), fetchedAt, fromCache = true, configured = true)

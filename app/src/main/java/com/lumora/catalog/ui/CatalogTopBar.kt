@@ -24,6 +24,7 @@ internal class CatalogTopBar(
     internal data class Actions(
         val home: () -> Unit,
         val live: () -> Unit,
+        val sports: () -> Unit,
         val movies: () -> Unit,
         val series: () -> Unit,
         val search: () -> Unit,
@@ -104,6 +105,7 @@ internal class CatalogTopBar(
 
         tab(R.string.catalog_home, actions.home)
         tab(R.string.catalog_live, actions.live)
+        tab(R.string.tab_sports, actions.sports)
         tab(R.string.catalog_movies, actions.movies)
         tab(R.string.catalog_series, actions.series)
         icon(R.drawable.ic_search, R.string.catalog_search, actions.search)
@@ -115,16 +117,32 @@ internal class CatalogTopBar(
             topMargin = context.dp(16)
         })
 
-        navButtons.forEachIndexed { i, view ->
-            view.nextFocusLeftId = navButtons[(i - 1).coerceAtLeast(0)].id
-            view.nextFocusRightId = navButtons[(i + 1).coerceAtMost(navButtons.lastIndex)].id
+        relinkFocus()
+    }
+
+    /** LEFT/RIGHT links over the visible buttons only: a link to a GONE view eats the press. */
+    private fun relinkFocus() {
+        val visible = navButtons.filter { it.visibility == View.VISIBLE }
+        visible.forEachIndexed { i, view ->
+            view.nextFocusLeftId = visible[(i - 1).coerceAtLeast(0)].id
+            view.nextFocusRightId = visible[(i + 1).coerceAtMost(visible.lastIndex)].id
         }
+    }
+
+    /** Sports sits right after Live TV, but only when a live IPTV lineup backs it and the
+     *  user has not hidden it in Settings (the same gate as the legacy tab). */
+    fun setSportsAvailable(available: Boolean) {
+        val button = navButtons.getOrNull(SPORTS) ?: return
+        val visibility = if (available) View.VISIBLE else View.GONE
+        if (button.visibility == visibility) return
+        button.visibility = visibility
+        relinkFocus()
     }
 
     /** The original Live TV selector contains Live TV, Multiview and Catch Up.
      * Keep it one tab, with a visible chevron to advertise its D-pad menu. */
     fun setLiveMenuAvailable(available: Boolean) {
-        (navButtons.getOrNull(1) as? android.widget.TextView)?.apply {
+        (navButtons.getOrNull(LIVE) as? android.widget.TextView)?.apply {
             val title = context.getString(R.string.catalog_live)
             text = if (available) "$title ▾" else title
             contentDescription = if (available) "$title, ${context.getString(R.string.mv_multiview)}" else title
@@ -136,6 +154,19 @@ internal class CatalogTopBar(
     }
 
     fun focus(index: Int) {
-        navButtons[index.coerceIn(navButtons.indices)].requestFocus()
+        val target = navButtons[index.coerceIn(navButtons.indices)]
+        if (target.visibility == View.VISIBLE) target.requestFocus() else navButtons[LIVE].requestFocus()
+    }
+
+    companion object {
+        /** Positions in [navButtons]. Sports follows Live TV (see setSportsAvailable). */
+        const val HOME = 0
+        const val LIVE = 1
+        const val SPORTS = 2
+        const val MOVIES = 3
+        const val SERIES = 4
+        const val SEARCH = 5
+        const val SETTINGS = 6
+        const val MORE = 7
     }
 }

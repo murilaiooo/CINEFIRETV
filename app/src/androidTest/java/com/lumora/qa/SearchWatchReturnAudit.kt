@@ -101,7 +101,7 @@ internal object SearchWatchReturnAudit {
             (0 until browser.childCount).map{browser.getChildAt(it)}
                 .filterIsInstance<CatalogTopBar>().single()
         }
-        main { check(bar.navButtons[4].requestFocus()) }
+        main { check(bar.navButtons[CatalogTopBar.SEARCH].requestFocus()) }
         remote(KeyEvent.KEYCODE_DPAD_CENTER)
         await("instant unified Search") {
             activity.activeSearchOverlay?.view?.findViewById<EditText>(R.id.searchInput)?.isShown == true

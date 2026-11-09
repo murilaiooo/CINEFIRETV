@@ -128,11 +128,16 @@ internal fun MainActivity.updateTopChromeVisibility() {
  * Sports stays on screen in simple mode along with Live and Home - unlike Series/Films/Discover
  * it is a live-television screen (every row ends in a channel), which is the mode's whole point.
  */
+internal fun MainActivity.sportsNavigationAvailable(): Boolean =
+    hasLiveIptvProvider() && !com.lumora.sports.SportsConfig.isTabHidden(prefs)
+
 internal fun MainActivity.updateSportsTabVisibility() {
-    val show = hasLiveIptvProvider() && !com.lumora.sports.SportsConfig.isTabHidden(prefs)
+    val show = sportsNavigationAvailable()
     val visibility = if (show) View.VISIBLE else View.GONE
     binding.tabSports.visibility = visibility
     binding.navSports.visibility = visibility
+    liveCatalogTopBar?.setSportsAvailable(show)
+    catalogBrowser?.setSportsAvailable(show)
     if (!show && showingSports) selectTab(0)
     // The neighbourhood links have to be rebuilt either way: a nextFocusId pointing at a GONE
     // view resolves to nothing and eats the press on API 25 (see updateChromeFocusChain).

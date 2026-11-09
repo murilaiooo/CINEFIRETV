@@ -433,7 +433,7 @@ internal fun MainActivity.selectTab(index: Int) {
         setStatus("", visible = false)
         applyStatus()
     }
-    showLegacyCatalogTopBar(selectedIndex = when (index) { 1 -> 3; 2 -> 2; else -> 1 })
+    showLegacyCatalogTopBar(selectedIndex = when (index) { 1 -> com.lumora.catalog.ui.CatalogTopBar.SERIES; 2 -> com.lumora.catalog.ui.CatalogTopBar.MOVIES; else -> com.lumora.catalog.ui.CatalogTopBar.LIVE })
 }
 
 // ── Lists ──────────────────────────────────────
@@ -1926,6 +1926,10 @@ internal fun MainActivity.showEpgSourceListDialog() {
 }
 
 internal fun MainActivity.restoreTabFocus() {
+    if (showingSports && sportsScreen?.isShown == true) {
+        sportsScreen?.let { screen -> screen.post { screen.restoreFocus() } }
+        return
+    }
     if (catalogBrowser?.restoreFocus() == true) return
     val target = when {
         showingHome -> binding.tabHome

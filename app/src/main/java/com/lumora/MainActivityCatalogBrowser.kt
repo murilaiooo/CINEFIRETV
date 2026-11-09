@@ -17,7 +17,7 @@ internal fun MainActivity.usesNativeDiscovery()=isTv&&!isSimpleMode()&&!catalogL
  * TV live channels reuse the very same header class as the catalog.
  * Only the content below it differs. No duplicate legacy top navigation.
  */
-internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, selectedIndex: Int = 1) {
+internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, selectedIndex: Int = CatalogTopBar.LIVE) {
     if (!isTv || isSimpleMode()) return
     val header = liveCatalogTopBar ?: CatalogTopBar(
         this,
@@ -28,15 +28,19 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
                 if (hasMenu && activeTab == 0 && !showingSports) showLiveTabMenu()
                 else selectTab(0)
             },
+            sports = { if (showingSports) refreshSportsBoard(forceRefresh = true) else selectSports() },
             movies = { showNativeDiscovery(CatalogKind.MOVIE) },
             series = { showNativeDiscovery(CatalogKind.SERIES) },
             search = { showSearchDialog() },
             settings = { showProviderSettings() },
             more = { showCatalogMore() },
         ),
-        onDown = {
+        onDown = onDown@{
+            if (showingSports) {
+                sportsScreen?.restoreFocus("hero")
+                return@onDown
+            }
             val content = when {
-                showingSports -> binding.sportsPane
                 showingCatchup -> binding.catchupContent
                 activeTab == 1 -> binding.seriesContent
                 activeTab == 2 -> binding.filmsContent
@@ -59,6 +63,7 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
         liveCatalogTopBar = it
     }
     header.visibility = View.VISIBLE
+    header.setSportsAvailable(sportsNavigationAvailable())
     header.setLiveMenuAvailable(isMultiviewEnabled() || catchupChannels().isNotEmpty())
     header.select(selectedIndex)
     binding.navRail.visibility = View.GONE
@@ -83,6 +88,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
                     .setPositiveButton(R.string.catalog_settings){_,_->showProviderSettings()}.setNegativeButton(R.string.catalog_cancel,null).show()
                 else {leaveNativeDiscovery();selectTab(0)}
             },
+            sports = { leaveNativeDiscovery(); selectSports() },
             settings = { showProviderSettings() }, more = { showCatalogMore() },
             routeChanged={selected->showingHome=selected==null;activeTab=when(selected){CatalogKind.MOVIE->2;CatalogKind.SERIES->1;null->activeTab}},
             configure={saved->showTmdbKeyDialog(saved)},
@@ -101,6 +107,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
         ).also{view->binding.mainContent.addView(view,FrameLayout.LayoutParams(-1,-1));catalogBrowser=view}
     }
     hideLegacyChromeForCatalog()
+    browser.setSportsAvailable(sportsNavigationAvailable())
     browser.show(kind, takeFocus)
 }
 
@@ -133,9 +140,6 @@ private fun MainActivity.showCatalogMore(){
         getString(R.string.catalog_legacy_search) to {showSearchDialog()},
         getString(R.string.catalog_configure) to {showTmdbKeyDialog{catalogBrowser?.show(null)}},
         getString(R.string.catalog_settings) to {showProviderSettings()}
-    ) + listOfNotNull(
-        (getString(R.string.tab_sports) to { leaveNativeDiscovery(); selectSports() })
-            .takeIf { hasLiveIptvProvider() && binding.tabSports.visibility == View.VISIBLE }
     )
     AlertDialog.Builder(this).setTitle(R.string.catalog_more).setItems(entries.map{it.first}.toTypedArray()){_,index->entries[index].second()}.setNegativeButton(R.string.catalog_cancel,null).show()
 }

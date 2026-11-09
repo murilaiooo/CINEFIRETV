@@ -75,3 +75,9 @@ Final continuation also reproduced and fixed asynchronous Home focus theft and c
 The native catalog extends Midnight Sapphire with a cinematic hero, 32dp safe gutters, a protected top navigation band, square provider logos, landscape upcoming films, and a portrait discovery grid. Focus and provider type selection have separate treatments. Live TV is in the top bar and continues through the existing Live surface.
 
 [Local verification and comparisons](qa/CINEJOY_CATALOG_2026-11-07.md) record the actual EGO Lite and Android 9 captures, independent design review, catalog/playback boundary and scope of testing.
+
+
+## Sports screen rebuild, 2026-11-09
+
+The old Sports board was replaced by a new screen (featured match, categories, Ao vivo agora, Próximos jogos, guide listings, results), and Esportes now sits after TV ao vivo in the shared top bar. Broadcasts are offered only when a guide listing names both sides. [Emulator verification and limits](qa/SPORTS_SCREEN_2026-11-09.md). No physical-TV acceptance is claimed.
+

@@ -67,7 +67,7 @@ internal object ParamountAdjacentSearchAudit {
             (0 until browser.childCount).map{browser.getChildAt(it)}
                 .filterIsInstance<CatalogTopBar>().single()
         }
-        main{check(header.navButtons[4].requestFocus())}
+        main{check(header.navButtons[CatalogTopBar.SEARCH].requestFocus())}
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         await("instant search"){activity.activeSearchOverlay?.view?.isShown==true}
         val initial=main{activity.activeSearchOverlay!!.view}

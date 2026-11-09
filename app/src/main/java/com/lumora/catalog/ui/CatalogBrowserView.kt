@@ -22,7 +22,7 @@ import java.util.Locale
 internal class CatalogBrowserView(context:Context,private val repository:CatalogRepository,
     private val scope:CoroutineScope,private val openTitle:(Channel)->Unit,
     private val playTitle:(Channel)->Unit,private val resumeTitle:(Channel)->Unit,
-    private val favoriteTitle:(Channel)->Unit,private val live:()->Unit,
+    private val favoriteTitle:(Channel)->Unit,private val live:()->Unit,private val sports:()->Unit,
     private val search:()->Unit,private val settings:()->Unit,private val more:()->Unit,
     private val routeChanged:(CatalogKind?)->Unit,
     private val configure:(()->Unit)->Unit,private val history:()->List<Channel>,
@@ -50,6 +50,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         CatalogTopBar.Actions(
             home = { show(null) },
             live = live,
+            sports = sports,
             movies = { show(CatalogKind.MOVIE) },
             series = { show(CatalogKind.SERIES) },
             // One shared, instant-results Search for Live, Movies and Series.
@@ -566,11 +567,13 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         loadPage(state, next)
     }
     private fun navigationIndex(): Int = when {
-        state.search != null -> 4
-        state.kind == CatalogKind.MOVIE -> 2
-        state.kind == CatalogKind.SERIES -> 3
-        else -> 0
+        state.search != null -> CatalogTopBar.SEARCH
+        state.kind == CatalogKind.MOVIE -> CatalogTopBar.MOVIES
+        state.kind == CatalogKind.SERIES -> CatalogTopBar.SERIES
+        else -> CatalogTopBar.HOME
     }
+
+    fun setSportsAvailable(available: Boolean) = topBar.setSportsAvailable(available)
 
     override fun focusNavigation() {
         // When going UP from the hero into the persistent navigation, return

@@ -60,7 +60,7 @@ internal object UnifiedTopHeaderAudit {
             activity.catalogBrowser?.isShown == true && native().navButtons[0].isSelected
         }}
         val nativeHeader = main { native() }
-        check(main { nativeHeader.navButtons.size == 7 && nativeHeader.isShown })
+        check(main { nativeHeader.navButtons.size == 8 && nativeHeader.isShown })
         capture("01-native-home")
         val originalGeometry = location(nativeHeader)
 
@@ -85,18 +85,18 @@ internal object UnifiedTopHeaderAudit {
         }
         capture("02-live-tv")
 
-        main { check(liveHeader.navButtons[2].performClick()) }
+        main { check(liveHeader.navButtons[CatalogTopBar.MOVIES].performClick()) }
         waitFor("native Movies") { main {
             activity.catalogBrowser?.isShown == true &&
-                nativeHeader.navButtons[2].isSelected &&
+                nativeHeader.navButtons[CatalogTopBar.MOVIES].isSelected &&
                 liveHeader.visibility == View.GONE
         }}
         capture("03-movies")
 
-        main { check(nativeHeader.navButtons[3].performClick()) }
+        main { check(nativeHeader.navButtons[CatalogTopBar.SERIES].performClick()) }
         waitFor("native Series") { main {
             activity.catalogBrowser?.isShown == true &&
-                nativeHeader.navButtons[3].isSelected
+                nativeHeader.navButtons[CatalogTopBar.SERIES].isSelected
         }}
         capture("04-series")
 

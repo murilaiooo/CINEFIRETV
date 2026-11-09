@@ -34,7 +34,7 @@ internal object ParamountLiveSearchProbe {
             (0 until b.childCount).map{b.getChildAt(it)}
                 .filterIsInstance<CatalogTopBar>().single()
         }
-        main { check(nativeHeader.navButtons[4].performClick()) }
+        main { check(nativeHeader.navButtons[CatalogTopBar.SEARCH].performClick()) }
         await("instant Search"){activity.activeSearchOverlay?.view?.isShown==true}
         val root=main{activity.activeSearchOverlay!!.view}
         val input=root.findViewById<EditText>(R.id.searchInput)

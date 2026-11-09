@@ -1,5 +1,7 @@
 package com.lumora.qa
 
+import com.lumora.catalog.ui.CatalogTopBar
+
 import android.app.Instrumentation
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -40,7 +42,7 @@ internal object LiveTabSelectorAudit {
         val live = ui(inst) { header.navButtons[1] as TextView }
         val showChoice = ui(inst) { live.text.toString() }
         check(showChoice.contains("▾")) { "Live selector missing chevron: $showChoice" }
-        check(ui(inst) { header.navButtons.size == 7 }) {
+        check(ui(inst) { header.navButtons.size == 8 }) {
             "Multiview must be part of the existing selection, not a separate tab"
         }
         ui(inst) { check(live.requestFocus()) }

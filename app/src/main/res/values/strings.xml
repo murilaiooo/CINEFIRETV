@@ -603,4 +603,45 @@
     <string name="mv_provider_max_conn">Max connections</string>
     <string name="mv_provider_max_conn_hint">How many streams this subscription allows at once (blank = unknown)</string>
     <string name="mv_provider_max_conn_label">Simultaneous connections</string>
+    <!-- Sports screen (2026-11 rebuild) -->
+    <string name="sx_live_now">Live now</string>
+    <string name="sx_upcoming">Upcoming matches</string>
+    <string name="sx_on_tv">Sport on your channels now</string>
+    <string name="sx_results">Results</string>
+    <string name="sx_all">All sports</string>
+    <string name="sx_watch">Watch</string>
+    <string name="sx_details">Details</string>
+    <string name="sx_close">Close</string>
+    <string name="sx_live">LIVE</string>
+    <string name="sx_half_time">Half-time</string>
+    <string name="sx_full_time">Full time</string>
+    <string name="sx_today_at">Today %1$s</string>
+    <string name="sx_tomorrow_at">Tomorrow %1$s</string>
+    <string name="sx_starts_in">In %1$d min</string>
+    <string name="sx_until">Until %1$s</string>
+    <string name="sx_no_source">No verified broadcast</string>
+    <string name="sx_no_source_caption">None of your channels lists this match in its TV guide, so there is nothing to play yet. The match stays here with its live information.</string>
+    <string name="sx_on_channel">On %1$s</string>
+    <string name="sx_channels_more">%1$s +%2$d</string>
+    <string name="sx_broadcasts">Verified broadcasts</string>
+    <string name="sx_pick_source">Choose a broadcast</string>
+    <string name="sx_kickoff">Kick-off %1$s</string>
+    <string name="sx_loading">Loading today\'s matches…</string>
+    <string name="sx_error_title">Match data could not be loaded</string>
+    <string name="sx_error_caption">Check the connection and try again. Sport on your channels is still listed when the guide has it.</string>
+    <string name="sx_stale">Could not update. Showing matches from %1$s.</string>
+    <string name="sx_retry">Try again</string>
+    <string name="sx_updated">Updated %1$s</string>
+    <string name="sx_empty_title">Nothing on right now</string>
+    <string name="sx_empty_caption">No matches or live sport were found for today in this category.</string>
+    <string name="sx_empty_live">No matches in play right now.</string>
+    <string name="sx_no_feeds_caption">No match data source is configured. Add a SportAPI.ai key in Settings › Sports to see scores and fixtures.</string>
+    <string name="sx_feed_issue">%1$s is unavailable right now, so some sports may be missing.</string>
+    <string name="sx_featured_live">Featured live match</string>
+    <string name="sx_featured_next">Featured upcoming match</string>
+    <string name="sx_featured_tv">On air now</string>
+    <string name="sx_score_desc">%1$s %2$s, %3$s %4$s</string>
+    <string name="sx_today">Today</string>
+    <string name="sx_tomorrow">Tomorrow</string>
+    <string name="sx_no_source_short">No broadcast</string>
 </resources>

@@ -42,7 +42,7 @@ internal object SearchEdgeFlowsAudit {
             (0 until root.childCount).map{root.getChildAt(it)}.filterIsInstance<CatalogTopBar>().single()
         }
         fun open() {
-            main {check(bar.navButtons[4].performClick())}
+            main {check(bar.navButtons[CatalogTopBar.SEARCH].performClick())}
             await("instant search opened") {
                 activity.activeSearchOverlay?.view?.findViewById<EditText>(R.id.searchInput)?.isShown==true
             }

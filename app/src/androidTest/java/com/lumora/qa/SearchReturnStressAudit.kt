@@ -52,7 +52,7 @@ internal object SearchReturnStressAudit {
             val b=activity.catalogBrowser ?: error("Native catalog missing")
             (0 until b.childCount).map { b.getChildAt(it) }.filterIsInstance<CatalogTopBar>().single()
         }
-        main { check(bar.navButtons[4].requestFocus()) }
+        main { check(bar.navButtons[CatalogTopBar.SEARCH].requestFocus()) }
         ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         val remoteOpened = runCatching {
             await("search open by remote", 2500) {
@@ -62,7 +62,7 @@ internal object SearchReturnStressAudit {
         if (!remoteOpened) {
             Log.w(TAG, "Native top-bar search did not open on instrumented OK; " +
                 "opening actual same button via performClick for Back/focus regression")
-            main { check(bar.navButtons[4].performClick()) }
+            main { check(bar.navButtons[CatalogTopBar.SEARCH].performClick()) }
         }
         await("native search opened") { activity.activeSearchOverlay?.view?.isShown == true }
         val dir=File(activity.getExternalFilesDir(null),"qa-search-return").apply{mkdirs()}

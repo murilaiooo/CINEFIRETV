@@ -25,6 +25,7 @@ class SportApiClient(private val client: OkHttpClient) {
     private companion object {
         const val TAG = "SportsSportApi"
         const val BASE = "https://sportapi.ai/api/fixtures/date"
+        const val LOGO_BASE = "https://sportapi.ai/logos/"
     }
 
     fun fixtures(key: String, date: String): SportsFetchResult {
@@ -103,8 +104,18 @@ class SportApiClient(private val client: OkHttpClient) {
                 else -> item.optString("status").takeIf { it.isNotBlank() }
             },
             homeScore = item.optIntOrNull("home_score"),
-            awayScore = item.optIntOrNull("away_score")
+            awayScore = item.optIntOrNull("away_score"),
+            homeLogo = logoUrl(item.optString("home_logo")),
+            awayLogo = logoUrl(item.optString("away_logo"))
         )
+    }
+
+    /** The feed names a crest file ("espn-9761.png"); the provider serves it from /logos/. */
+    internal fun logoUrl(name: String?): String? {
+        val file = name?.trim()?.takeIf { it.isNotBlank() && it != "null" } ?: return null
+        if (file.startsWith("https://")) return file
+        if (!file.matches(Regex("""[A-Za-z0-9._-]+"""))) return null
+        return "$LOGO_BASE$file"
     }
 
     private fun normaliseStatus(raw: String, minute: String?): SportsStatus {

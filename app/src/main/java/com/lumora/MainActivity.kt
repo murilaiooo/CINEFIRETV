@@ -867,14 +867,15 @@ class MainActivity : AppCompatActivity() {
     /** The in-flight board load, so a second load (a re-entry, a manual refresh) cancels the
      *  first instead of letting a slow provider land on top of a newer board. */
     internal var sportsLoadJob: Job? = null
-    /** The last matched board, so the sport filter can re-cut the day without re-querying the
-     *  guide or the feeds. Null on the guide-only board, which has no sports to filter by. */
-    internal var sportsBoardState: SportsBoardState? = null
-    /** Set when entering the tab, consumed by the board's next commit: submitList() diffs
-     *  asynchronously, so a focus request posted before the commit lands finds no rows yet. */
-    internal var sportsFocusFirstRowPending = false
-    /** The channel chooser, held so a second press while it is open replaces it rather than
-     *  stacking a second dialog on the same window. */
+    /** Keeps scores current while the Sports screen is on screen; cancelled when it leaves. */
+    internal var sportsRefreshJob: Job? = null
+    /** The last matched load, so a category change re-cuts the day without touching the
+     *  network or the guide. */
+    internal var sportsData: com.lumora.sports.SportsScreenData? = null
+    /** The Sports screen (built on first visit and kept, so Back and the player return to it). */
+    internal var sportsScreen: com.lumora.sports.ui.SportsScreenView? = null
+    internal var sportsCategory: com.lumora.sports.Sport? = null
+    /** The details or source dialog, held so a second press replaces rather than stacks it. */
     internal var sportsChannelDialog: android.app.Dialog? = null
     /** Catch Up is a pane of its own rather than a fourth catalogue tab: it browses the
      *  same live channels through a different axis (time), and every tab-indexed path
@@ -1408,12 +1409,6 @@ class MainActivity : AppCompatActivity() {
         onClick = { record -> playDownload(record) },
         onDelete = { record -> deleteDownload(record) }
     ).apply { topRowFocusUpTargetId = R.id.tabDownloads }
-    /** The Sports board's list. Built here rather than in MainActivitySports.kt so its lambdas
-     *  have the Activity as their receiver, like every other adapter above. */
-    internal val sportsAdapter = com.lumora.adapter.SportsAdapter(
-        onEventClick = { event -> onSportsEventClick(event) },
-        onGuideEventClick = { channel -> playItem(channel) }
-    )
     /** A viewer navigating the track/transport controls keeps them open until Back. */
     internal var playerControlsPinned = false
     internal val hideControlsRunnable = Runnable { hideControls() }
@@ -2341,7 +2336,7 @@ class MainActivity : AppCompatActivity() {
         showingCatchup -> binding.catchupCategoryList
         showingDiscover -> binding.discoverGrid
         showingDownloads -> binding.downloadsContent
-        showingSports -> binding.sportsContent
+        showingSports && sportsScreen != null -> sportsScreen!!.list
         activeTab == 1 -> binding.seriesContent
         activeTab == 2 -> binding.filmsContent
         isShelfBrowse() -> binding.liveShelves

@@ -19,19 +19,19 @@ internal class CatalogImages(private val scope:CoroutineScope) {
     private val jobs=java.util.WeakHashMap<ImageView,Job>()
     private val limit=Semaphore(4)
     fun clear(view:ImageView){jobs.remove(view)?.cancel();view.animate().cancel();view.setImageDrawable(null);view.tag=null}
-    fun load(view:ImageView,url:String?,hero:Boolean=false,onResult:((Boolean)->Unit)?=null) {
+    fun load(view:ImageView,url:String?,hero:Boolean=false,alpha:Boolean=false,onResult:((Boolean)->Unit)?=null) {
         if(view.tag==url&&view.drawable!=null){onResult?.invoke(true);return}
         if(view.tag==url&&onResult==null&&jobs[view]?.isActive==true)return
         clear(view);if(url.isNullOrBlank()){onResult?.invoke(false);return};view.tag=url
         jobs[view]=scope.launch {
             try {
-                val key="$hero:$url"
+                val key="$hero:$alpha:$url"
                 val bitmap=cache.get(key)?:withContext(Dispatchers.IO) {limit.withPermit {
                     val bytes=download(url)
                     val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-                    var sample=1;val width=if(hero)1280 else 342
+                    var sample=1;val width=if(hero)1280 else if(alpha)192 else 342
                     while(bounds.outWidth/(sample*2)>=width)sample*=2
-                    val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.RGB_565}
+                    val options=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=if(alpha)Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565}
                     BitmapFactory.decodeByteArray(bytes,0,bytes.size,options)?.also{cache.put(key,it)}
                 }}
                 ensureActive();if(view.tag!=url)return@launch

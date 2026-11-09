@@ -117,7 +117,11 @@ data class SportsFixture(
     /** The provider's own status text ("67'", "HT", "FT", "Postponed") - shown verbatim. */
     val statusText: String?,
     val homeScore: Int?,
-    val awayScore: Int?
+    val awayScore: Int?,
+    /** Crest/logo URLs exactly as the provider published them - null when it sent none. */
+    val homeLogo: String? = null,
+    val awayLogo: String? = null,
+    val leagueLogo: String? = null
 )
 
 /**
