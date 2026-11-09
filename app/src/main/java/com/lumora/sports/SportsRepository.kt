@@ -19,16 +19,14 @@ import java.util.concurrent.TimeUnit
  *
  * Two things shape the whole design here.
  *
- * **Requests are the scarce resource.** API-Sports' free tier is 100 requests a day *and* 10 a
- * minute, and a board costs one request per calendar day per sport (two, near the day boundary -
- * see [SportsTime.feedDates]). So a load is cached in memory for a quarter of an hour, written
+ * **Requests are not free.** A board costs one request per league board per calendar day (two days
+ * near the day boundary - see [SportsTime.feedDates]), and SportAPI.ai has a daily allowance. So a load is cached in memory for a quarter of an hour, written
  * to disk so a cold start paints the board it had instead of spending the allowance again, and
  * only refreshed when something actually asks for it (entering the tab, or the manual refresh).
  *
- * **Providers disagree.** Football is covered by both feeds; sportapi.ai leads (2000 requests a
- * day, and its short team names match guide titles better), with API-Sports alongside it as a
- * second pass when both are configured. The union is then deduplicated on league + teams +
- * kick-off window, keeping whichever copy knows more (a live score beats a null one).
+ * **Providers disagree.** ESPN is the primary feed; SportAPI.ai adds the football competitions ESPN
+ * does not carry. The union is deduplicated on sport + both teams + kick-off window (league names
+ * differ between providers), keeping whichever copy knows more, ESPN's on a tie.
  */
 object SportsRepository {
 
@@ -58,11 +56,10 @@ object SportsRepository {
 
     /** What a day's worth of board loads is allowed to spend of each provider's allowance.
      *
-     * API-Sports' free tier is 100 requests a day *and* 10 a minute, and a board costs one per
-     * calendar date per sport - five sports at two dates is ten. Left at the provider's own
-     * number the tab would spend the key on the first ten opens of the day and then start
-     * failing; held under it, the tab keeps working all day and says so when it stops. */
-    private const val API_SPORTS_DAILY_REQUESTS = 80
+    * Held under each provider's own number, so the tab keeps working all day and says so when it
+     * stops. */
+    /** ESPN has no published quota; this only caps a runaway refresh loop. */
+    private const val ESPN_DAILY_REQUESTS = 6_000
     private const val SPORTAPI_DAILY_REQUESTS = 1_500
 
     /** Shown when the day's allowance is spent - a status line, not an error: the board still
@@ -152,7 +149,7 @@ object SportsRepository {
             .readTimeout(FEED_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
         val dates = SportsTime.feedDates(nowMillis)
-        val apiSports = ApiSportsClient(client)
+        val espn = EspnClient(client)
         val sportApi = SportApiClient(client)
         val budget = SportsBudget(context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE))
 
@@ -161,9 +158,17 @@ object SportsRepository {
                 val fixtures = mutableListOf<SportsFixture>()
                 val statuses = mutableListOf<SportsProviderStatus>()
 
-                // Football: sportapi.ai first when it has a key, API-Sports too when it also
-                // has one - the two cover slightly different competitions, and the dedupe pass
-                // collapses the overlap.
+                // ESPN first: it is the primary source (no key, the major leagues, crests, live
+                // clock and listed broadcasters). One board per league path and date.
+                for (path in sport.espn) {
+                    val merge = runProvider("ESPN", sport, listOf(""), dates, budget, ESPN_DAILY_REQUESTS) { _, date ->
+                        espn.fixtures(sport, path, date)
+                    }
+                    fixtures += merge.fixtures
+                    merge.status?.let(statuses::add)
+                }
+                // SportAPI.ai second, for football: it covers competitions ESPN does not, and the
+                // dedupe pass below keeps ESPN's copy wherever both list the same fixture.
                 if (sport.sportApi) {
                     val keys = SportsConfig.sportApiKeys()
                     if (keys.isNotEmpty()) {
@@ -174,24 +179,6 @@ object SportsRepository {
                         merge.status?.let(statuses::add)
                     }
                 }
-                val apiKeys = SportsConfig.apiSportsKeys(sport)
-                val sportsPrefs = context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE)
-                if (apiKeys.isNotEmpty() && accountRefusedToday(sportsPrefs, "API-Sports")) {
-                    // The provider refused the account itself today: asking again spends the
-                    // allowance and the tab's time for the same refusal.
-                    statuses += SportsProviderStatus("API-Sports", sport, ok = false, detail = ACCOUNT_REFUSED)
-                } else if (apiKeys.isNotEmpty()) {
-                    val merge = runProvider("API-Sports", sport, apiKeys, dates, budget, API_SPORTS_DAILY_REQUESTS) { key, date ->
-                        apiSports.fixtures(sport, key, date)
-                    }
-                    fixtures += merge.fixtures
-                    merge.status?.let(statuses::add)
-                    val detail = merge.status?.detail.orEmpty().lowercase()
-                    if (merge.fixtures.isEmpty() && ("suspended" in detail || "\"access\"" in detail)) {
-                        markAccountRefused(sportsPrefs, "API-Sports")
-                    }
-                }
-                // Same fixture from both feeds, now that both halves are in.
                 val merged = dedupe(fixtures)
                 Log.i(TAG, "fetch ${sport.id}: ${merged.size} fixtures")
                 Pair(merged, statuses)
@@ -201,16 +188,6 @@ object SportsRepository {
         val results = jobs.awaitAll()
         Fetched(results.flatMap { it.first }, results.flatMap { it.second })
     }
-
-    private const val ACCOUNT_REFUSED = "account refused by the provider"
-
-    private fun accountRefusedToday(prefs: android.content.SharedPreferences, provider: String): Boolean =
-        prefs.getString("sports_refused_" + provider.lowercase(), null) == SportsTime.localDayKey(System.currentTimeMillis())
-
-    private fun markAccountRefused(prefs: android.content.SharedPreferences, provider: String) {
-        prefs.edit().putString("sports_refused_" + provider.lowercase(), SportsTime.localDayKey(System.currentTimeMillis())).apply()
-    }
-
     /** A provider's answer for one sport: what it returned, and - when it returned nothing -
      *  a line the board can show instead of silently leaving the sport out. */
     private class ProviderMerge(val fixtures: List<SportsFixture>, val status: SportsProviderStatus? = null)
@@ -219,7 +196,7 @@ object SportsRepository {
      * One provider, every date this sport needs, one key at a time: a key that comes back
      * rejected or rate-limited hands over to the next configured key, and only the dates that
      * answered are kept. A provider that fetched nothing reports itself, so the board can say
-     * "API-Sports: daily limit reached" rather than quietly showing one sport fewer.
+     * "SportAPI.ai: daily limit reached" rather than quietly showing one sport fewer.
      */
     private suspend fun runProvider(
         name: String,
@@ -328,7 +305,7 @@ object SportsRepository {
     private fun dedupeKey(fixture: SportsFixture): String {
         val bucket = fixture.kickoff / (30 * 60 * 1000L)
         return listOf(
-            normaliseKey(fixture.league),
+            fixture.sport.id,
             normaliseKey(fixture.home.take(12)),
             normaliseKey(fixture.away.take(12)),
             bucket
@@ -343,7 +320,7 @@ object SportsRepository {
             else if (f.status != SportsStatus.SCHEDULED) score += 1
             if (!f.homeShort.isNullOrBlank() && !f.awayShort.isNullOrBlank()) score += 2
             if (f.country != null) score += 1
-            if (f.id.startsWith("sportapi:")) score += 1
+            if (f.id.startsWith("espn:")) score += 1
             return score
         }
         return rank(candidate) > rank(existing)

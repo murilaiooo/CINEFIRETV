@@ -91,19 +91,9 @@ android {
         // or SIMKL_CLIENT_ID in the environment.
         buildConfigField("String", "SIMKL_CLIENT_ID", credentialField("simklClientId", "SIMKL_CLIENT_ID"))
 
-        // Sports tab fixture feeds. API-Sports sells each sport as its own product on its own
-        // host with its own key, so apiSportsKeys is a comma-separated list of entries that are
-        // either "<sport>:<key>" (that sport only) or a bare "<key>" (every sport):
-        //   apiSportsKeys=football:abc123,hockey:def456
-        //   apiSportsKeys=abc123                      (one key for every sport it covers - the
-        //                                              api-sports.io signup key does cover all
-        //                                              of them, which is why the bare form exists)
-        // or API_SPORTS_KEYS in the environment.
-        buildConfigField("String", "API_SPORTS_KEYS", credentialField("apiSportsKeys", "API_SPORTS_KEYS"))
-
-        // SportAPI.ai keys, comma-separated and tried in order - it covers football only, and
-        // its free tier is the more generous of the two (2000 requests/day against 100), so it
-        // leads when both are configured.
+        // Sports tab fixture feeds: ESPN's public scoreboards are the primary source and need no
+        // key. SportAPI.ai keys, comma-separated and tried in order, add the football
+        // competitions ESPN does not carry.
         //   sportApiKeys=key1,key2
         // or SPORTAPI_KEYS in the environment.
         buildConfigField("String", "SPORTAPI_KEYS", credentialField("sportApiKeys", "SPORTAPI_KEYS"))

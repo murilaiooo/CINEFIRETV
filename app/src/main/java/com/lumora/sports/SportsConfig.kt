@@ -10,10 +10,9 @@ import com.lumora.BuildConfig
  * Where the Sports tab's provider credentials and preferences live.
  *
  * The keys themselves are build-time (BuildConfig, fed from keystore.properties locally or the
- * environment in CI - see app/build.gradle.kts), never something typed into the app: an
- * API-Sports key is a shared per-build credential in the same class as the TMDB and Trakt ones
- * already carried here, not a per-device secret. What *is* per-device is which of the sports
- * that key covers this user wants on the board, and whether the tab shows at all.
+ * environment in CI - see app/build.gradle.kts) or a per-device SportAPI.ai key from Settings.
+ * ESPN's public scoreboards need no key. What is per-device is which sports the user wants on
+ * the board, and whether the tab shows at all.
  */
 object SportsConfig {
 
@@ -48,34 +47,7 @@ object SportsConfig {
         "https://github.com/ferteque/Curated-M3U-Repository/raw/refs/heads/main/epg6.xml.gz"
     const val SUGGESTED_EPG_NAME = "Curated M3U guide (epg6)"
 
-    private val API_SPORTS_KEYS: String by lazy { BuildConfig.API_SPORTS_KEYS }
     private val SPORTAPI_KEYS: String by lazy { BuildConfig.SPORTAPI_KEYS }
-
-    /**
-     * API-Sports keys usable for [sport], most preferred first.
-     *
-     * A build list entry is either "<sport>:<key>" (that sport only) or a bare "<key>" (every
-     * sport the account's plan covers - the api-sports.io signup key does cover all of them).
-     * Sport-qualified entries come first so a per-sport key that carries a better plan is spent
-     * before a shared one.
-     */
-    fun apiSportsKeys(sport: Sport, raw: String = API_SPORTS_KEYS): List<String> {
-        val qualified = mutableListOf<String>()
-        val shared = mutableListOf<String>()
-        for (entry in raw.split(',')) {
-            val trimmed = entry.trim()
-            if (trimmed.isEmpty()) continue
-            val colon = trimmed.indexOf(':')
-            if (colon > 0) {
-                if (Sport.fromId(trimmed.substring(0, colon)) == sport) {
-                    trimmed.substring(colon + 1).trim().takeIf { it.isNotEmpty() }?.let(qualified::add)
-                }
-            } else {
-                shared.add(trimmed)
-            }
-        }
-        return qualified + shared
-    }
 
     /** SportAPI.ai football keys. The user's local setting takes precedence over build keys. */
     fun sportApiKeys(raw: String = SPORTAPI_KEYS): List<String> {
@@ -98,21 +70,12 @@ object SportsConfig {
         prefs.edit().remove(PREF_SPORTAPI_LOCAL_KEY).apply()
     }
 
-    /** Every sport with at least one key behind it, football included when only sportapi.ai
-     *  is configured. The guide-read sports ([Sport.FORMULA_1], [Sport.GOLF]) are never in it:
-     *  they have no product to call. */
+    /** Every sport a feed can be asked about: ESPN's boards need no key; football also has
+     *  SportAPI.ai when a key for it is configured. The guide-read sports are never in it. */
     fun configuredSports(): List<Sport> = Sport.entries.filter { hasKey(it) }
 
-    /**
-     * True when this build carries a key this sport's feed can be asked with.
-     *
-     * [Sport.hasFeed] is the first test, and the one that matters for the guide-read sports: a
-     * bare key in the list applies to "every sport the account covers", and Formula 1 is not one
-     * of them however the key was written - asking a product that doesn't exist would spend the
-     * budget on a call that cannot answer.
-     */
-    fun hasKey(sport: Sport): Boolean = sport.hasFeed &&
-        (apiSportsKeys(sport).isNotEmpty() || (sport.sportApi && sportApiKeys().isNotEmpty()))
+    /** True when a fixture feed can answer for this sport (name kept for its callers). */
+    fun hasKey(sport: Sport): Boolean = sport.espn.isNotEmpty() || (sport.sportApi && sportApiKeys().isNotEmpty())
 
     fun hasAnyKey(): Boolean = Sport.entries.any { hasKey(it) }
 
