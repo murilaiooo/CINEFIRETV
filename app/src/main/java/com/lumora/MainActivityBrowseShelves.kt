@@ -256,9 +256,14 @@ internal fun MainActivity.showLiveChannelActions(channel: Channel) {
 /** Plays one specific source of a merged channel - the browse-side counterpart of the
  *  player's own version switch. Failover still walks the rest of the group from there. */
 private fun MainActivity.showLiveSourceChooser(channel: Channel, versions: List<Channel>) {
+    val providerNames = com.lumora.data.IptvProviderStore.load(prefs)
+        .associate { it.id to it.name }
     val labels = versions.mapIndexed { i, v ->
+        val provider = v.sourceProviderId?.let(providerNames::get)
+            ?.takeIf { it.isNotBlank() }
+        val origin = provider?.let { " · $it" }.orEmpty()
         val dead = if (isStreamDead(v)) " ✕" else ""
-        "${i + 1}. ${v.name}$dead"
+        "${i + 1}. ${v.name}$origin$dead"
     }
     AlertDialog.Builder(this)
         .setTitle(getString(R.string.live_choose_source, versions.size))

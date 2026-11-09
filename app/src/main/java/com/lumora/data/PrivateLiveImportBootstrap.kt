@@ -10,68 +10,93 @@ import com.lumora.parser.M3uParser
 import java.io.File
 
 /**
- * Adds the owner's externally imported Live TV playlist once, without touching
- * existing providers, hide decisions, subscriptions, plugins or personal data.
+ * Opt-in local playlists supplied out of band by the owner. Never bundle private URLs
+ * in the APK, publish them in Git or replace the owner's existing providers or hides.
  *
- * The playlist is delivered out-of-band to the app-specific files directory.
- * Private URLs are never embedded into the release APK or the Git repository.
+ * Fixed provider IDs preserve source identity across rebuilds and playlist refreshes.
+ * The one-shot marker prevents automatically recreating a provider the owner removed.
  */
 internal object PrivateLiveImportBootstrap {
     private const val TAG = "PrivateLiveImport"
     internal const val PROVIDER_ID = "owner-zlive-verified-20261108"
-    private const val COMPLETED_KEY = "owner_private_zlive_bootstrap_v1"
-    private const val PLAYLIST = "imports/zlive_verified.m3u"
+    /** Additional imports still form source alternatives when global de-dup is disabled. */
+    internal val ADDITIONAL_PROVIDER_IDS = setOf(
+        "owner-sportsbite-list1-20261108", "owner-public-hls-list2-20261108"
+    )
+
+    private data class ImportSpec(
+        val providerId: String,
+        val providerLabel: String,
+        val playlistPath: String,
+        val completedKey: String
+    )
+
+    private val IMPORTS = listOf(
+        ImportSpec(
+            providerId = PROVIDER_ID,
+            providerLabel = "zLive (canais verificados)",
+            playlistPath = "imports/zlive_verified.m3u",
+            completedKey = "owner_private_zlive_bootstrap_v1"
+        ),
+        ImportSpec(
+            providerId = "owner-sportsbite-list1-20261108",
+            providerLabel = "SportsBite (Lista 1)",
+            playlistPath = "imports/sportsbite_verified.m3u",
+            completedKey = "owner_private_sportsbite_bootstrap_v1"
+        ),
+        ImportSpec(
+            providerId = "owner-public-hls-list2-20261108",
+            providerLabel = "HLS verificado (Lista 2)",
+            playlistPath = "imports/lista2_public_hls.m3u",
+            completedKey = "owner_private_list2_hls_bootstrap_v1"
+        )
+    )
 
     fun installIfPresent(context: Context, prefs: SharedPreferences) {
-        if (prefs.getBoolean(COMPLETED_KEY, false)) return
         val root = context.getExternalFilesDir(null) ?: return
-        val playlist = File(root, PLAYLIST)
-        if (!playlist.isFile) return
-        try {
-            // Parse before writing any preferences/cache so a partial or malformed file
-            // cannot replace the current catalog.
-            val imported = playlist.bufferedReader(Charsets.UTF_8).use {
-                M3uParser.parse(it).channels
-            }.filter { it.mediaType == MediaType.LIVE && it.url.startsWith("https://") }
-            if (imported.isEmpty()) {
-                Log.w(TAG, "Optional private playlist has no usable Live TV entries")
-                return
-            }
-            val alreadyAdded = IptvProviderStore.load(prefs)
-                .any { it.id == PROVIDER_ID }
-
-            if (!alreadyAdded) {
-                // Maintain the last known catalog, including providers that are currently
-                // offline. A full forced network refresh could otherwise drop their rows.
-                val cached = ChannelCache.load(context)
-                if (!cached.isNullOrEmpty()) {
-                    val preserved = cached.filterNot { it.sourceProviderId == PROVIDER_ID }
-                    ChannelCache.save(context, preserved + imported.map {
-                        it.copy(sourceProviderId = PROVIDER_ID)
-                    })
+        for (spec in IMPORTS) {
+            if (prefs.getBoolean(spec.completedKey, false)) continue
+            val playlist = File(root, spec.playlistPath)
+            if (!playlist.isFile) continue
+            try {
+                // Validate the whole file before making any changes. Unknown or non-HTTPS
+                // entries are excluded rather than pushed into a live playback catalog.
+                val imported = playlist.bufferedReader(Charsets.UTF_8).use {
+                    M3uParser.parse(it).channels
+                }.filter { it.mediaType == MediaType.LIVE && it.url.startsWith("https://") }
+                if (imported.isEmpty()) {
+                    Log.w(TAG, "Optional private playlist has no supported Live TV entries")
+                    continue
                 }
-                IptvProviderStore.upsert(prefs, IptvProviderConfig(
-                    id = PROVIDER_ID,
-                    type = "m3u",
-                    name = "zLive (canais verificados)",
-                    enabled = true,
-                    liveEnabled = true,
-                    moviesEnabled = false,
-                    seriesEnabled = false,
-                    backup = false,
-                    url = playlist.absolutePath,
-                ))
+                val alreadyAdded = IptvProviderStore.load(prefs).any { it.id == spec.providerId }
+                if (!alreadyAdded) {
+                    // Keep every cached source from every other provider, including offline
+                    // providers. A network refresh would discard unrelated offline rows.
+                    ChannelCache.load(context)?.let { cached ->
+                        ChannelCache.save(context,
+                            cached.filterNot { it.sourceProviderId == spec.providerId } +
+                            imported.map { it.copy(sourceProviderId = spec.providerId) }
+                        )
+                    }
+                    IptvProviderStore.upsert(prefs, IptvProviderConfig(
+                        id = spec.providerId,
+                        type = "m3u",
+                        name = spec.providerLabel,
+                        enabled = true,
+                        liveEnabled = true,
+                        moviesEnabled = false,
+                        seriesEnabled = false,
+                        backup = false,
+                        url = playlist.absolutePath
+                    ))
+                }
+                if (!prefs.edit().putBoolean(spec.completedKey, true).commit()) {
+                    Log.e(TAG, "Could not persist private import marker")
+                }
+                Log.i(TAG, "Private Live import ready: entries=${imported.size} preconfigured=$alreadyAdded")
+            } catch (e: Exception) {
+                Log.e(TAG, "Private Live import failed; existing setup unchanged", e)
             }
-            // commit() makes the provider's earlier apply() durable as well. Do not
-            // auto-recreate it after a user intentionally removes/disables it.
-            if (!prefs.edit().putBoolean(COMPLETED_KEY, true).commit()) {
-                Log.e(TAG, "Could not persist private Live import marker")
-            }
-            Log.i(TAG, "Private Live import ready: entries=${imported.size} preconfigured=$alreadyAdded")
-        } catch (e: Exception) {
-            // An optional user-supplied file may be unavailable/corrupt. Never block
-            // the primary app or replace existing providers on such failures.
-            Log.e(TAG, "Private Live TV import failed; current setup left intact", e)
         }
     }
 }

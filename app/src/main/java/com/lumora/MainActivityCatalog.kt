@@ -406,13 +406,17 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
             !(hideAdult && isAdultCategory(ch.categoryName, ch.group)) &&
             (hiddenLiveKeys.isEmpty() || LiveChannelHideStore.key(ch)?.let { it in hiddenLiveKeys } != true)
     }
-    if (useClassic || !groupChannels) {
-        // Classic: no quality version merging — show every channel as-is from the provider.
-        // Version map is empty since every variant appears as its own channel entry.
+    if (useClassic) {
+        // Explicit classic mode is flat by design, including imported copies.
         liveChannels = rawLive.withoutBackupOnlyGroups(emptyMap(), backupIds)
         liveVersions = emptyMap()
     } else {
-        val (grouped, vers) = groupLiveQualityVersions(rawLive, backupIds)
+        val (grouped, vers) = if (groupChannels) groupLiveQualityVersions(rawLive, backupIds)
+            else com.lumora.util.groupImportedLiveSources(
+                rawLive, com.lumora.data.PrivateLiveImportBootstrap.ADDITIONAL_PROVIDER_IDS, backupIds
+            )
+        // Respect the owner's "don't group channels" preference for existing rows,
+        // but attach explicitly imported copies to their matching channel as sources.
         liveChannels = grouped.withoutBackupOnlyGroups(vers, backupIds)
         liveVersions = vers
     }
@@ -429,7 +433,7 @@ internal fun MainActivity.liveDerivedFingerprint(
     useClassic: Boolean,
     groupChannels: Boolean,
     hiddenLiveKeys: Set<String>
-): String = DerivedCache.catalogFingerprint(list, "live:$hideAdult:$useClassic:$groupChannels:hidden:${hiddenLiveKeys.sorted().joinToString(",")}")
+): String = DerivedCache.catalogFingerprint(list, "live:verified-import-merge-v1:$hideAdult:$useClassic:$groupChannels:hidden:${hiddenLiveKeys.sorted().joinToString(",")}")
 
 /** Cache key for the films/series derive - see [liveDerivedFingerprint]. */
 internal fun MainActivity.vodDerivedFingerprint(

@@ -1517,11 +1517,15 @@ internal fun MainActivity.onCategorySelected(category: CategoryFilter) {
             val backupIds = backupSourceIds()
             val rawLive = snapshot.filter { it.mediaType == MediaType.LIVE && !it.name.contains("##") }
                 .filterNot { hideAdult && isAdultCategory(it.categoryName, it.group) }
-            if (newClassic || !prefs.getBoolean(PREF_GROUP_CHANNELS, true)) {
+            if (newClassic) {
                 liveChannels = rawLive.withoutBackupOnlyGroups(emptyMap(), backupIds)
                 liveVersions = emptyMap()
             } else {
-                val (grouped, vers) = groupLiveQualityVersions(rawLive, backupIds)
+                val (grouped, vers) = if (prefs.getBoolean(PREF_GROUP_CHANNELS, true))
+                    groupLiveQualityVersions(rawLive, backupIds)
+                else com.lumora.util.groupImportedLiveSources(
+                    rawLive, com.lumora.data.PrivateLiveImportBootstrap.ADDITIONAL_PROVIDER_IDS, backupIds
+                )
                 liveChannels = grouped.withoutBackupOnlyGroups(vers, backupIds)
                 liveVersions = vers
             }

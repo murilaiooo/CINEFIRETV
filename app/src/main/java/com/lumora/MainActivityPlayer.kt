@@ -1806,8 +1806,14 @@ private fun MainActivity.showLiveVersionPicker(playing: Channel) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_no_other_versions_channel), Toast.LENGTH_SHORT).show()
         return
     }
-    val entries = currentVersionGroup.map { VersionHealthEntry(it.name, channel = it) } +
-        others.map { VersionHealthEntry(
+    val sourceProviderNames = com.lumora.data.IptvProviderStore.load(prefs)
+        .associate { it.id to it.name }
+    val entries = currentVersionGroup.map { version ->
+        val origin = version.sourceProviderId?.let(sourceProviderNames::get)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { " · $it" }.orEmpty()
+        VersionHealthEntry(version.name + origin, channel = version)
+    } + others.map { VersionHealthEntry(
             getString(R.string.play_channel_other_broadcast, it.name), channel = it,
         ) }
     showHealthVersionDialog(

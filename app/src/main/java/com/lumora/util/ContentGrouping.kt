@@ -815,6 +815,43 @@ fun vodQualityScore(rawName: String): Int = vodQualityScoreMemo.memoize(rawName)
 }
 
 /**
+ * Preserve the owner's global no-group preference while making newly imported
+ * verified sources selectable on existing channel cards. Other pre-existing
+ * channels remain separate even when they have similar display names.
+ *
+ * Explicit classic mode still bypasses this helper and remains fully flat.
+ */
+fun groupImportedLiveSources(
+    channels: List<Channel>,
+    importedProviderIds: Set<String>,
+    backupIds: Set<String> = emptySet()
+): Pair<List<Channel>, Map<String, List<Channel>>> {
+    if (importedProviderIds.isEmpty()) return channels to emptyMap()
+    val byName = LinkedHashMap<String, MutableList<Channel>>()
+    for (ch in channels) {
+        val key = normalizeLiveChannelKey(ch.name).ifBlank { ch.id }
+        byName.getOrPut(key) { mutableListOf() }.add(ch)
+    }
+    val processed = HashSet<String>()
+    val representatives = ArrayList<Channel>(channels.size)
+    val versionsById = LinkedHashMap<String, List<Channel>>()
+    for (ch in channels) {
+        val key = normalizeLiveChannelKey(ch.name).ifBlank { ch.id }
+        val candidates = byName.getValue(key)
+        if (candidates.size <= 1 || candidates.none { it.sourceProviderId in importedProviderIds }) {
+            // No imported copy here: the owner's ungrouped original rows are untouched.
+            representatives.add(ch)
+            continue
+        }
+        if (!processed.add(key)) continue
+        val (cards, versions) = groupLiveQualityVersions(candidates, backupIds)
+        representatives.addAll(cards)
+        versionsById.putAll(versions)
+    }
+    return representatives to versionsById
+}
+
+/**
  * Groups live channels that are the same channel repeated at different
  * qualities. Returns one representative (best-quality) Channel per group for
  * display, plus a map from that representative's id to every version sorted
