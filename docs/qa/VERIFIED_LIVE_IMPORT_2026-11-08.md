@@ -48,3 +48,32 @@ On the Android 9 emulator with 256 prior source rows, the first pass (217 Sports
 The release APK does not contain stream URLs. When explicitly deploying to another device, copy the private M3U files into that app's `files/imports` directory before the first app start, or import them using the existing playlist management UI. Do not push private M3Us to GitHub or ship them inside signed release artifacts.
 
 All test evidence, input inventories, and rollback backups are under the git-ignored `private/imports/20261108/verified-lists-task/` folder. The original app code and private source materials are independent.
+
+
+## Random Lista 2 follow-up (2026-11-08, late evening)
+
+A reproducible random sample (seed `202611082331`) tested **115 distinct source URLs**, distributed across all seven Lista 2 groups, without using the physical TV.
+
+| Group | Sample | Result |
+| --- | ---: | --- |
+| DamiTV | 15 | 15 HTML/player pages, not direct HLS |
+| PPV.ST | 15 | 15 HTML/player pages, not direct HLS |
+| TimStreams | 15 | 13 HTTP 502, 2 HTTP 404 |
+| Cinevid | 15 | 15 HTML/player pages, not direct HLS |
+| Strumyk | 15 | 15 HTML/player pages, not direct HLS |
+| SportsBite | 26 | 26 connection errors; later diagnostic requests timed out |
+| Roxiestreams | 14 | 13 HTTP 403, 1 valid HLS with a decoded video frame |
+
+**No new usable source was discovered or imported** in this pass. The lone successful Roxiestreams feed, beIN SPORTS XTRA, was already integrated. The other 114 were not proven playable; HTML/embed sources are unverified for supported Android playback rather than permanently declared broken.
+
+The SportsBite sample contained both previously validated and unimported source URLs. Six diagnostic probes timed out on the Windows PC; a separate real Android attempt generated a 15-second connection timeout. This is a present access failure, **not proof of expired URLs**. No existing streams were removed or hidden.
+
+### Android player checks without app restarts
+
+Using the actual CINEFIRETV search field and D-pad result navigation:
+- `A SPOR TR` and `ESPN 3 NETHERLANDS`: both attempts stayed in buffering; the latter logged a SportsBite host timeout. Screenshots appeared to display an ESPN 6 feed but showed the exact same background pixels in four independent screen regions, with only a changing spinner. These **did not demonstrate new stream playback**.
+- `beIN SPORTS XTRA`: playback actually started. Frames captured ~3 seconds apart showed different video content with the correct channel watermark and no buffering spinner.
+
+**Player UX regression found:** the fullscreen video surface can retain an old video frame while a new source is buffering. A screenshot showing a TV image is not proof of a successful switch. The source must reach actual decoded moving video, and the channel identity must match. This issue remains open for a targeted UI fix; do not confuse old frames with newly validated streams.
+
+Detailed per-source observations and screenshots are saved exclusively in the git-ignored `private/imports/20261108/verified-lists-task/` directory. The current signed release is still build **5820**; no physical TV was accessed or modified.
