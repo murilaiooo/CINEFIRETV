@@ -42,6 +42,45 @@ class CatalogRepositoryTest {
             try {repo.page(CatalogQuery(CatalogKind.MOVIE));fail("error swallowed")}catch(e:CatalogFailure){assertEquals(503,e.httpCode)}
         } finally {server.shutdown()}
     }
+    @Test fun dailyFeaturedRefreshBypassesAStillFreshTrendingCache()=runBlocking {
+        val server=MockWebServer();server.start()
+        try {
+            val repo=CatalogRepository(Files.createTempDirectory("catalog-hero").toFile(),
+                {listOf("own-key")},server.url("/").toString())
+            val trending=CatalogQuery(CatalogKind.MOVIE,CatalogSort.TRENDING)
+            server.enqueue(MockResponse().setBody(body(10,"Yesterday")))
+            server.enqueue(MockResponse().setBody(body(11,"Today")))
+            val first=repo.page(trending)
+            assertEquals("tmdb:movie:10", first.items.single().id)
+            // Today's check MUST hit TMDB even though the cache is under 30 minutes old.
+            val second=repo.page(trending,forceRefresh=true)
+            assertEquals("tmdb:movie:11", second.items.single().id)
+            assertFalse(second.fromCache)
+            assertFalse(second.stale)
+            assertEquals(2,server.requestCount)
+            val cached=repo.page(trending)
+            assertEquals("tmdb:movie:11",cached.items.single().id)
+            assertTrue(cached.fromCache)
+            assertEquals(2,server.requestCount)
+        } finally {server.shutdown()}
+    }
+    @Test fun offlineDailyRefreshKeepsPreviousHeroAndIsNotAFalseSuccess()=runBlocking {
+        val server=MockWebServer();server.start()
+        try {
+            val repo=CatalogRepository(Files.createTempDirectory("catalog-hero-offline").toFile(),
+                {listOf("own-key")},server.url("/").toString())
+            val trending=CatalogQuery(CatalogKind.MOVIE,CatalogSort.TRENDING)
+            server.enqueue(MockResponse().setBody(body(10,"Cached film")))
+            assertFalse(repo.page(trending).stale)
+            server.enqueue(MockResponse().setResponseCode(503))
+            val fallback=repo.page(trending,forceRefresh=true)
+            assertTrue(fallback.fromCache)
+            assertTrue(fallback.stale)
+            assertEquals("tmdb:movie:10",fallback.items.single().id)
+            assertEquals(2,server.requestCount)
+        } finally {server.shutdown()}
+    }
+
     @Test fun providerDirectoryUsesRegionAndReturnedLogos()=runBlocking {
         val server=MockWebServer();server.start()
         try {

@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.*
 import com.lumora.R
+import com.lumora.catalog.CatalogHeroDailyPolicy
 import com.lumora.model.Channel
 import kotlinx.coroutines.*
 
@@ -54,8 +55,13 @@ internal class CatalogHeroView(context:Context,private val images:CatalogImages,
         actions.visibility=if(value.items.isEmpty())View.GONE else View.VISIBLE
         title.text=if(value.items.isEmpty())context.getString(R.string.catalog_loading)else title.text
         title.visibility=View.VISIBLE
+        val previousId=row.items.getOrNull(selected)?.id
+        // Keep focus on the same dot if a daily update reorders the seven films.
+        val focusedDotId=(0 until dots.childCount).firstOrNull { dots.getChildAt(it).hasFocus() }
+            ?.let { row.items.getOrNull(it)?.id }
         val changed=row.items.map{it.id}!=value.items.map{it.id}
-        row=value;selected=selected.coerceIn(0,(value.items.size-1).coerceAtLeast(0))
+        selected=CatalogHeroDailyPolicy.preservedIndex(previousId,value.items.map{it.id},selected)
+        row=value
         if(changed||dots.childCount!=row.items.size){
             dots.removeAllViews()
             row.items.forEachIndexed {index,item->
@@ -76,6 +82,12 @@ internal class CatalogHeroView(context:Context,private val images:CatalogImages,
                 button.addView(View(context).apply{background=context.surface(4,R.color.text_primary)},LayoutParams(context.dp(6),context.dp(6),Gravity.CENTER))
                 dots.addView(button,LinearLayout.LayoutParams(context.dp(26),context.dp(40)))
             }
+        }
+        if(changed && focusedDotId!=null){
+            val restored=CatalogHeroDailyPolicy.preservedIndex(
+                focusedDotId,row.items.map{it.id},selected
+            )
+            dots.getChildAt(restored)?.requestFocus()
         }
         select(selected)
         timer?.cancel();timer=scope.launch{while(isActive){delay(12_000);if(isShown&&!hasFocus()&&row.items.size>1)select((selected+1)%row.items.size)}}
