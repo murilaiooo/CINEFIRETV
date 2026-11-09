@@ -50,7 +50,9 @@ data class SportsSections(
     val live: List<SportsMatchItem>,
     val upcoming: List<SportsMatchItem>,
     val onTv: List<SportsGuideItem>,
-    val finished: List<SportsMatchItem>
+    val finished: List<SportsMatchItem>,
+    /** Up to [SportsScreenModel.MAX_FEATURED] picks for the hero, [featured] first. */
+    val featuredList: List<SportsFeatured> = listOfNotNull(featured)
 ) {
     val isEmpty: Boolean get() = live.isEmpty() && upcoming.isEmpty() && onTv.isEmpty() && finished.isEmpty()
 }
@@ -63,6 +65,34 @@ sealed interface SportsFeatured {
 }
 
 object SportsScreenModel {
+
+    const val MAX_FEATURED = 5
+
+    /**
+     * The hero's rotation: [featured] first, then the other live matches (watchable first), the
+     * next kick-offs and the guide's live sport, without repeats, at most [MAX_FEATURED].
+     */
+    internal fun featuredList(
+        live: List<SportsMatchItem>,
+        upcoming: List<SportsMatchItem>,
+        onTv: List<SportsGuideItem>,
+        nowMillis: Long
+    ): List<SportsFeatured> {
+        val out = LinkedHashMap<String, SportsFeatured>()
+        featured(live, upcoming, onTv, nowMillis)?.let { out[it.key] = it }
+        val scheduled = upcoming.filter { it.fixture.status == SportsStatus.SCHEDULED && it.fixture.kickoff >= nowMillis - 15 * 60_000L }
+        val liveMatches = live.sortedByDescending { it.playable }.map { SportsFeatured.Match(it) }
+        val next = scheduled.sortedWith(compareByDescending<SportsMatchItem> { it.playable }.thenBy { it.fixture.kickoff }).map { SportsFeatured.Match(it) }
+        val guide = onTv.map { SportsFeatured.Guide(it) }
+        // A mix rather than five of one kind: a few games in play, the next kick-off and what is
+        // on air, then whatever is left.
+        fun add(c: SportsFeatured) { if (out.size < MAX_FEATURED) out.putIfAbsent(c.key, c) }
+        liveMatches.take(3).forEach(::add)
+        next.take(1).forEach(::add)
+        guide.take(1).forEach(::add)
+        (liveMatches + next + guide).forEach(::add)
+        return out.values.toList()
+    }
 
     /** Sports that have anything on the screen today, in the filter row's order. */
     fun categories(data: SportsScreenData): List<Sport> {
@@ -85,7 +115,8 @@ object SportsScreenModel {
             .sortedBy { it.fixture.kickoff }
         val finished = matches.filter { it.fixture.status.isOver }.sortedByDescending { it.fixture.kickoff }
         val onTv = guide.filter { it.start <= nowSeconds && it.stop > nowSeconds }.sortedBy { it.channel.name.lowercase() }
-        return SportsSections(featured(live, upcoming, onTv, nowMillis), live, upcoming, onTv, finished)
+        val list = featuredList(live, upcoming, onTv, nowMillis)
+        return SportsSections(list.firstOrNull(), live, upcoming, onTv, finished, list)
     }
 
     /**

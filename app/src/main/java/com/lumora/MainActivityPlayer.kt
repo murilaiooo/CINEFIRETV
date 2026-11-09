@@ -491,6 +491,12 @@ internal fun MainActivity.setupPlayerControls() {
     }
 
     playerManager.addListener(object : Player.Listener {
+        // A new source must not show the previous channel's last frame while it buffers:
+        // black until this source renders its own first frame (see onRenderedFirstFrame below).
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            binding.playerShutter.visibility = View.VISIBLE
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             if (isPlayerVisible && nowPlayingChannel?.mediaType == MediaType.LIVE) {
                 liveStreamTelemetry.setPhase(
@@ -716,6 +722,11 @@ internal fun MainActivity.setupPlayerControls() {
             output: Any,
             renderTimeMs: Long
         ) {
+            // Only a frame of the item now playing lifts the shutter: a late frame from the
+            // source being replaced must not uncover a picture that is not this channel's.
+            if (eventTime.mediaPeriodId != null && eventTime.mediaPeriodId == eventTime.currentMediaPeriodId) {
+                binding.playerShutter.visibility = View.GONE
+            }
             if (!isPlayerVisible) return
             if (nowPlayingChannel?.mediaType != MediaType.LIVE) {
                 // READY can mean a black player. Track actual rendered VOD frames during
@@ -948,6 +959,8 @@ internal fun MainActivity.showPlayerFor(
     resumePromptShown = resumeFromMs != null
     progressTickCount = 0
     binding.mainContent.visibility = View.GONE
+    // Black until this title renders its own first frame - never the previous channel's.
+    binding.playerShutter.visibility = View.VISIBLE
     binding.playerLayout.visibility = View.VISIBLE
     binding.playerLayout.keepScreenOn = true
     // Every new video starts unzoomed - a pinch-zoom from a previous session must not

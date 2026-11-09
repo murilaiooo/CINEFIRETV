@@ -39,6 +39,7 @@ import com.lumora.sports.SportsMatchItem
 import com.lumora.sports.SportsStatus
 import com.lumora.sports.SportsTime
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,7 +55,7 @@ import java.util.Locale
  */
 internal class SportsScreenView(
     context: Context,
-    scope: CoroutineScope,
+    private val scopeRef: CoroutineScope,
     private val callbacks: Callbacks,
 ) : FrameLayout(context) {
 
@@ -72,7 +73,7 @@ internal class SportsScreenView(
     sealed interface Row {
         val key: String
         data class Title(val title: String, val subtitle: String) : Row { override val key = "title" }
-        data class Hero(val featured: SportsFeatured?, val loading: Boolean) : Row { override val key = "hero" }
+        data class Hero(val items: List<SportsFeatured>, val loading: Boolean) : Row { override val key = "hero" }
         data class Categories(val sports: List<Sport>, val selected: Sport?) : Row { override val key = "categories" }
         data class Header(val title: String, val live: Boolean, val trailing: String? = null, val caption: Boolean = false) : Row { override val key = "header:$title" }
         data class Match(val item: SportsMatchItem) : Row { override val key = item.key }
@@ -85,7 +86,12 @@ internal class SportsScreenView(
         ) : Row { override val key = "notice:$title" }
     }
 
-    private val images = CatalogImages(scope)
+    private val images = CatalogImages(scopeRef)
+
+    private companion object {
+        /** Club-form words that make a poor monogram ("FC Porto" reads as "FP" otherwise). */
+        val MONOGRAM_SKIP = setOf("fc", "cf", "sc", "ac", "afc", "cd", "club", "de", "the", "sv", "fk", "sk", "cs", "ca", "rc", "ud", "sd", "cd.", "f.c.")
+    }
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val adapter = RowsAdapter()
     /** Key of the last focused row (or "hero"/"categories"), restored after Back and refreshes. */
@@ -244,6 +250,17 @@ internal class SportsScreenView(
         }
     }
 
+    /** Under a kick-off clock: "Em 12 min", "Hoje", "Amanhã" or the date. */
+    private fun dayLabelFor(fixture: SportsFixture, now: Long = System.currentTimeMillis()): String {
+        val minutes = ((fixture.kickoff - now) / 60_000L).toInt()
+        return when {
+            minutes in 1..59 -> context.getString(R.string.sx_starts_in, minutes)
+            SportsTime.isSameLocalDay(fixture.kickoff, now) -> context.getString(R.string.sx_today)
+            SportsTime.isSameLocalDay(fixture.kickoff, SportsTime.plusDays(SportsTime.localDayStart(now), 1)) -> context.getString(R.string.sx_tomorrow)
+            else -> SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(fixture.kickoff))
+        }
+    }
+
     /** A status token worth printing: a clock ("67'", "HT", "Q3") or one short word. */
     private fun shortStatus(text: String?): String? =
         text?.trim()?.takeIf { it.isNotEmpty() && it.length <= 6 && !it.contains(' ') }
@@ -377,41 +394,109 @@ internal class SportsScreenView(
         }
     }
 
+    // ── crest ──────────────────────────────────────────────────────────
+
+    /**
+     * A team (or channel) mark: the provider's crest when it sent one, otherwise a monogram -
+     * the name's initials on a colour derived from the name. Never a guessed logo.
+     */
+    private inner class CrestView(sizeDp: Int) : FrameLayout(context) {
+        private val image = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val monogram = context.label("", sizeDp * 0.34f, true).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val palette = intArrayOf(
+            R.color.channel_1, R.color.channel_2, R.color.channel_3,
+            R.color.channel_4, R.color.channel_5, R.color.channel_6
+        )
+
+        init {
+            addView(monogram, LayoutParams(-1, -1))
+            addView(image, LayoutParams(-1, -1))
+            layoutParams = LinearLayout.LayoutParams(context.dp(sizeDp), context.dp(sizeDp))
+        }
+
+        fun bind(url: String?, name: String) {
+            val letters = name.split(Regex("""[\s\-./]+"""))
+                .filter { w -> w.isNotEmpty() && w.first().isLetterOrDigit() && w.lowercase() !in MONOGRAM_SKIP }
+                .take(2).joinToString("") { it.first().uppercase() }
+                .ifEmpty { name.trim().take(1).uppercase() }
+            monogram.text = letters
+            val tint = context.color(palette[Math.floorMod(name.lowercase().hashCode(), palette.size)])
+            monogram.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor((tint and 0x00FFFFFF) or 0x40000000)
+                setStroke(context.dp(2), tint)
+            }
+            fun showMonogram() { images.clear(image); image.visibility = View.GONE; monogram.visibility = View.VISIBLE }
+            if (url.isNullOrBlank()) { showMonogram(); return }
+            image.visibility = View.VISIBLE
+            monogram.visibility = View.INVISIBLE
+            images.load(image, url, alpha = true) { loaded -> if (!loaded) showMonogram() }
+        }
+
+        fun clear() { images.clear(image); monogram.text = null; monogram.background = null }
+    }
+
     // ── hero ───────────────────────────────────────────────────────────
 
+    /**
+     * The featured match: the editorial column on the left (state, competition, "Home vs Away",
+     * details, actions) and a scoreboard on the right that always shows both sides - crest or
+     * monogram, name, the score or kick-off, and the period - plus the verified broadcast.
+     * Rotates through the day's top picks like the Home spotlight; the dots pick one directly.
+     */
     private inner class HeroHolder : RecyclerView.ViewHolder(FrameLayout(context)) {
         private val root = itemView as FrameLayout
-        // Artwork: the two crests the provider published, large, on the right half - the same
-        // place the catalog spotlight puts its backdrop. Nothing is drawn that the feed did not send.
-        private val artHome = logoView(104)
-        private val artAway = logoView(104)
-        private val art = FrameLayout(context)
         private val livePill = context.label("", 12f, true).apply {
             gravity = Gravity.CENTER
             setPadding(context.dp(9), context.dp(3), context.dp(10), context.dp(3))
         }
         private val leagueIcon = logoView(20)
         private val league = oneLine(context.label("", 15f, true))
-        private val title = oneLine(context.label("", 25f, true))
-        private val meta = oneLine(context.label("", 14f).apply { setTextColor(context.color(R.color.text_secondary)) })
-        private val score = context.label("", 24f, true)
-        private val divider = context.label("|", 18f).apply { setTextColor(context.color(R.color.text_tertiary)) }
-        private val period = oneLine(context.label("", 16f, true))
-        private val scoreLine = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        private val source = oneLine(context.label("", 13f, true)).apply { compoundDrawablePadding = context.dp(6) }
-        private val watch = context.control(context.getString(R.string.sx_watch)) { featured?.let(::watchFeatured) }
+        private val title = context.label("", 23f, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 0.95f) }
+        private val meta = oneLine(context.label("", 13.5f).apply { setTextColor(context.color(R.color.text_secondary)) })
+        private val watch = context.control(context.getString(R.string.sx_watch)) { current()?.let(::watchFeatured) }
         private val details = context.control(context.getString(R.string.sx_details)) {
-            (featured as? SportsFeatured.Match)?.let { callbacks.details(it.item) }
+            (current() as? SportsFeatured.Match)?.let { callbacks.details(it.item) }
         }
         private val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        private val dots = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
+        // Scoreboard.
+        private val board = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        private val homeCrest = CrestView(64)
+        private val awayCrest = CrestView(64)
+        private val homeName = teamName()
+        private val awayName = teamName()
+        private val bigScore = oneLine(context.label("", 38f, true)).apply { gravity = Gravity.CENTER }
+        private val boardState = oneLine(context.label("", 13f, true)).apply {
+            gravity = Gravity.CENTER
+            setPadding(context.dp(10), context.dp(3), context.dp(10), context.dp(3))
+        }
+        private val source = oneLine(context.label("", 13f, true)).apply {
+            compoundDrawablePadding = context.dp(6)
+            gravity = Gravity.CENTER
+        }
         private val loading = ProgressBar(context).apply {
             isIndeterminate = true
             indeterminateTintList = ColorStateList.valueOf(context.color(R.color.primary))
         }
-        private var featured: SportsFeatured? = null
+
+        private var items: List<SportsFeatured> = emptyList()
+        private var selectedKey: String? = null
+        private var timer: kotlinx.coroutines.Job? = null
+
+        private fun teamName() = context.label("", 14f, true).apply {
+            gravity = Gravity.CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+        }
 
         init {
-            root.layoutParams = rowParams(context.dp(192))
+            root.layoutParams = rowParams(context.dp(204))
             root.background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(context.color(R.color.canvas_elevated), context.color(R.color.surface), context.color(R.color.primary_surface))
@@ -421,42 +506,26 @@ internal class SportsScreenView(
             }
             root.clipToOutline = true
             root.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-
-            // Right half: a soft glow behind the two crests, then a scrim so the text column
-            // on the left always sits on a calm surface.
-            art.addView(View(context).apply {
+            // A soft stadium-light glow behind the scoreboard.
+            root.addView(View(context).apply {
                 background = GradientDrawable().apply {
                     gradientType = GradientDrawable.RADIAL_GRADIENT
-                    gradientRadius = context.dp(260).toFloat()
-                    colors = intArrayOf(0x55748BE5, 0x00748BE5)
+                    gradientRadius = context.dp(300).toFloat()
+                    colors = intArrayOf(0x50748BE5, 0x00748BE5)
                 }
-            }, LayoutParams(-1, -1))
-            val crests = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            crests.addView(artHome)
-            crests.addView(artAway, LinearLayout.LayoutParams(context.dp(104), context.dp(104)).apply { leftMargin = context.dp(36) })
-            art.addView(crests, LayoutParams(-2, -2, Gravity.CENTER))
-            root.addView(art, LayoutParams(context.dp(470), -1, Gravity.END))
-            root.addView(View(context).apply {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(context.color(R.color.canvas_elevated), 0xCC101725.toInt(), Color.TRANSPARENT)
-                )
-            }, LayoutParams(context.dp(560), -1, Gravity.START))
+            }, LayoutParams(context.dp(560), -1, Gravity.END))
 
+            // Left: editorial column.
             val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             top.addView(livePill, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = context.dp(12) })
             top.addView(leagueIcon)
             top.addView(league, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(8) })
             column.addView(top)
-            column.addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(6) })
-            column.addView(meta, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(2) })
-            scoreLine.addView(score)
-            scoreLine.addView(divider, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(14); rightMargin = context.dp(14) })
-            scoreLine.addView(period)
-            column.addView(scoreLine, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(4) })
-            root.addView(column, LayoutParams(context.dp(500), -2, Gravity.TOP or Gravity.START).apply {
-                leftMargin = context.dp(24); topMargin = context.dp(16)
+            column.addView(title, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(10) })
+            column.addView(meta, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(4) })
+            root.addView(column, LayoutParams(context.dp(400), -2, Gravity.TOP or Gravity.START).apply {
+                leftMargin = context.dp(24); topMargin = context.dp(18)
             })
 
             watch.background = context.focusBackground(10, R.color.primary)
@@ -474,13 +543,35 @@ internal class SportsScreenView(
             details.compoundDrawablePadding = context.dp(8)
             details.setPadding(context.dp(20), 0, context.dp(24), 0)
             actions.addView(watch, LinearLayout.LayoutParams(-2, context.dp(38)).apply { rightMargin = context.dp(10) })
-            actions.addView(details, LinearLayout.LayoutParams(-2, context.dp(38)))
+            actions.addView(details, LinearLayout.LayoutParams(-2, context.dp(38)).apply { rightMargin = context.dp(14) })
+            actions.addView(dots)
             root.addView(actions, LayoutParams(-2, context.dp(38), Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = context.dp(24); bottomMargin = context.dp(16)
+                leftMargin = context.dp(24); bottomMargin = context.dp(18)
             })
-            source.maxWidth = context.dp(300)
-            root.addView(source, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-                rightMargin = context.dp(20); bottomMargin = context.dp(14)
+
+            // Right: scoreboard panel - both sides, always.
+            val panel = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = rounded(14, R.color.canvas_elevated, R.color.color_border).apply { alpha = 0xC8 }
+                setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(10))
+            }
+            val sides = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            fun side(crest: CrestView, name: TextView) = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(crest)
+                addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(8) })
+            }
+            board.addView(bigScore)
+            board.addView(boardState, LinearLayout.LayoutParams(-2, -2).apply { topMargin = context.dp(4) })
+            sides.addView(side(homeCrest, homeName), LinearLayout.LayoutParams(0, -2, 1f))
+            sides.addView(board, LinearLayout.LayoutParams(context.dp(150), -2))
+            sides.addView(side(awayCrest, awayName), LinearLayout.LayoutParams(0, -2, 1f))
+            panel.addView(sides, LinearLayout.LayoutParams(-1, 0, 1f))
+            panel.addView(View(context).apply { setBackgroundColor(context.color(R.color.divider)) },
+                LinearLayout.LayoutParams(-1, context.dp(1)).apply { topMargin = context.dp(8); bottomMargin = context.dp(8) })
+            panel.addView(source, LinearLayout.LayoutParams(-2, -2))
+            root.addView(panel, LayoutParams(context.dp(430), -1, Gravity.END).apply {
+                topMargin = context.dp(14); bottomMargin = context.dp(14); rightMargin = context.dp(14)
             })
             root.addView(loading, LayoutParams(context.dp(36), context.dp(36), Gravity.CENTER))
 
@@ -491,17 +582,102 @@ internal class SportsScreenView(
                     else if (code == KeyEvent.KEYCODE_DPAD_UP) upFromTop() else false
                 }
             }
+            root.addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = startTimer()
+                override fun onViewDetachedFromWindow(v: View) { timer?.cancel() }
+            })
         }
+
+        private fun current(): SportsFeatured? = items.firstOrNull { it.key == selectedKey } ?: items.firstOrNull()
 
         fun focusPrimary(): Boolean = when {
             watch.isShown -> watch.requestFocus()
             details.isShown -> details.requestFocus()
+            dots.isShown && dots.childCount > 0 -> dots.getChildAt(0).requestFocus()
             else -> false
         }
 
         private fun watchFeatured(value: SportsFeatured) = when (value) {
             is SportsFeatured.Match -> callbacks.watch(value.item)
             is SportsFeatured.Guide -> callbacks.watchGuide(value.item)
+        }
+
+        /** Advances the spotlight while nobody is using it, like the Home hero. */
+        private fun startTimer() {
+            timer?.cancel()
+            timer = scopeRef.launch {
+                while (true) {
+                    kotlinx.coroutines.delay(10_000)
+                    if (items.size > 1 && root.isShown && !root.hasFocus()) {
+                        val index = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+                        select(items[(index + 1) % items.size].key)
+                    }
+                }
+            }
+        }
+
+        fun bind(row: Row.Hero) {
+            val hadFocus = root.hasFocus()
+            val focusedDot = (0 until dots.childCount).firstOrNull { dots.getChildAt(it).hasFocus() }
+            items = row.items
+            if (items.none { it.key == selectedKey }) selectedKey = items.firstOrNull()?.key
+            loading.visibility = if (row.loading && items.isEmpty()) View.VISIBLE else View.GONE
+            rebuildDots()
+            select(selectedKey)
+            if (focusedDot != null) dots.getChildAt(focusedDot.coerceAtMost(dots.childCount - 1))?.requestFocus()
+            else if (hadFocus && !root.hasFocus()) focusPrimary()
+        }
+
+        private fun rebuildDots() {
+            if (dots.childCount == items.size && items.size > 1) return
+            dots.removeAllViews()
+            if (items.size < 2) return
+            items.forEachIndexed { index, item ->
+                val dot = FrameLayout(context).apply {
+                    id = View.generateViewId()
+                    isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+                    background = StateListDrawable().apply {
+                        addState(intArrayOf(android.R.attr.state_focused), context.surface(14, R.color.surface_elevated, true))
+                        addState(intArrayOf(), android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+                    }
+                    contentDescription = context.getString(R.string.catalog_next_featured, index + 1, items.size)
+                    setOnClickListener { select(items.getOrNull(index)?.key) }
+                    trackFocus { "hero" }
+                    setOnKeyListener { _, code, event ->
+                        if (event.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_UP) upFromTop() else false
+                    }
+                }
+                dot.addView(View(context).apply { background = context.surface(4, R.color.text_primary) },
+                    LayoutParams(context.dp(6), context.dp(6), Gravity.CENTER))
+                dots.addView(dot, LinearLayout.LayoutParams(context.dp(24), context.dp(34)))
+            }
+        }
+
+        private fun select(key: String?) {
+            val value = items.firstOrNull { it.key == key } ?: items.firstOrNull()
+            selectedKey = value?.key
+            val index = items.indexOf(value)
+            for (i in 0 until dots.childCount) {
+                val mark = (dots.getChildAt(i) as FrameLayout).getChildAt(0)
+                mark.layoutParams = (mark.layoutParams as LayoutParams).apply { width = context.dp(if (i == index) 16 else 6) }
+                mark.alpha = if (i == index) 1f else 0.45f
+            }
+            when (value) {
+                is SportsFeatured.Match -> bindMatch(value.item)
+                is SportsFeatured.Guide -> bindGuide(value.item)
+                null -> bindEmpty()
+            }
+        }
+
+        private fun bindEmpty() {
+            pill(false, null)
+            league.text = context.getString(R.string.sports_settings_title)
+            leagueIcon.setImageResource(R.drawable.ic_sports)
+            leagueIcon.imageTintList = ColorStateList.valueOf(context.color(R.color.text_secondary))
+            title.text = context.getString(if (loading.visibility == View.VISIBLE) R.string.sx_loading else R.string.sx_empty_title)
+            meta.text = if (loading.visibility == View.VISIBLE) null else context.getString(R.string.sx_empty_caption)
+            actions.visibility = View.GONE
+            (board.parent.parent as View).visibility = View.INVISIBLE
         }
 
         private fun pill(live: Boolean, text: String?) {
@@ -512,31 +688,9 @@ internal class SportsScreenView(
             livePill.setTextColor(if (live) Color.WHITE else context.color(R.color.text_primary))
         }
 
-        fun bind(row: Row.Hero) {
-            val hadFocus = root.hasFocus()
-            featured = row.featured
-            loading.visibility = if (row.loading && row.featured == null) View.VISIBLE else View.GONE
-            when (val value = row.featured) {
-                is SportsFeatured.Match -> bindMatch(value.item)
-                is SportsFeatured.Guide -> bindGuide(value.item)
-                null -> {
-                    pill(false, null)
-                    league.text = context.getString(R.string.sports_settings_title)
-                    leagueIcon.setImageResource(R.drawable.ic_sports)
-                    leagueIcon.imageTintList = ColorStateList.valueOf(context.color(R.color.text_secondary))
-                    title.text = if (row.loading) context.getString(R.string.sx_loading) else context.getString(R.string.sx_empty_title)
-                    meta.text = if (row.loading) null else context.getString(R.string.sx_empty_caption)
-                    scoreLine.visibility = View.GONE
-                    actions.visibility = View.GONE
-                    source.text = null
-                    images.clear(artHome); images.clear(artAway)
-                }
-            }
-            if (hadFocus && !root.hasFocus()) focusPrimary()
-        }
-
         private fun bindMatch(item: SportsMatchItem) {
             val f = item.fixture
+            (board.parent.parent as View).visibility = View.VISIBLE
             actions.visibility = View.VISIBLE
             pill(f.status.isLive, if (f.status.isLive) null else statusLabel(f))
             bindCrest(leagueIcon, f.leagueLogo, f.sport)
@@ -547,24 +701,34 @@ internal class SportsScreenView(
                 context.getString(f.sport.labelRes),
                 context.getString(R.string.sx_kickoff, clock(f.kickoff))
             ).joinToString("  •  ")
-            scoreLine.visibility = View.VISIBLE
+
+            homeCrest.bind(f.homeLogo, f.home)
+            awayCrest.bind(f.awayLogo, f.away)
+            homeName.text = f.home
+            awayName.text = f.away
             if (hasScore(f)) {
-                score.text = scoreText(f)
-                score.visibility = View.VISIBLE
-                score.contentDescription = context.getString(R.string.sx_score_desc, f.home, f.homeScore.toString(), f.away, f.awayScore.toString())
+                bigScore.text = scoreText(f)
+                bigScore.textSize = 38f
+                bigScore.contentDescription = context.getString(R.string.sx_score_desc, f.home, f.homeScore.toString(), f.away, f.awayScore.toString())
             } else {
-                score.text = null
-                score.visibility = View.GONE
+                // No score yet (or none published): the kick-off clock takes its place.
+                bigScore.text = if (f.status == SportsStatus.SCHEDULED || f.status == SportsStatus.POSTPONED) clock(f.kickoff) else "–"
+                bigScore.textSize = 32f
+                bigScore.contentDescription = null
             }
-            val periodText = periodLabel(f) ?: if (f.status == SportsStatus.SCHEDULED) kickoffLabel(f) else null
-            period.text = periodText
-            period.setTextColor(context.color(if (f.status.isLive) R.color.success_green else R.color.text_secondary))
-            period.visibility = if (periodText == null) View.GONE else View.VISIBLE
-            divider.visibility = if (score.visibility == View.VISIBLE && period.visibility == View.VISIBLE) View.VISIBLE else View.GONE
-            scoreLine.visibility = if (score.visibility == View.VISIBLE || period.visibility == View.VISIBLE) View.VISIBLE else View.GONE
-            images.load(artHome, f.homeLogo, alpha = true)
-            images.load(artAway, f.awayLogo, alpha = true)
-            art.visibility = if (f.homeLogo == null && f.awayLogo == null) View.INVISIBLE else View.VISIBLE
+            val (stateText, ink, fill) = when {
+                f.status.isLive -> Triple(
+                    "●  " + (periodLabel(f) ?: context.getString(R.string.sx_live)),
+                    R.color.success_green, R.color.canvas
+                )
+                f.status == SportsStatus.SCHEDULED -> Triple(dayLabelFor(f), R.color.text_primary, R.color.primary_surface)
+                f.status == SportsStatus.FINISHED -> Triple(context.getString(R.string.sx_full_time), R.color.text_secondary, R.color.surface_emphasis)
+                else -> Triple(statusLabel(f), R.color.warning_amber, R.color.surface_emphasis)
+            }
+            boardState.text = stateText
+            boardState.setTextColor(context.color(ink))
+            boardState.background = rounded(8, fill)
+
             watch.visibility = if (item.playable) View.VISIBLE else View.GONE
             watch.contentDescription = context.getString(R.string.sx_watch) + ": " + title.text
             details.contentDescription = context.getString(R.string.sx_details) + ": " + title.text
@@ -587,6 +751,7 @@ internal class SportsScreenView(
         }
 
         private fun bindGuide(item: SportsGuideItem) {
+            (board.parent.parent as View).visibility = View.VISIBLE
             actions.visibility = View.VISIBLE
             pill(true, null)
             leagueIcon.setImageResource(item.sport?.iconRes ?: R.drawable.ic_sports)
@@ -594,15 +759,17 @@ internal class SportsScreenView(
             league.text = item.sport?.let { context.getString(it.labelRes) } ?: context.getString(R.string.sx_featured_tv)
             title.text = item.title
             meta.text = item.description
-            scoreLine.visibility = View.VISIBLE
-            score.visibility = View.GONE
-            divider.visibility = View.GONE
-            period.visibility = View.VISIBLE
-            period.text = context.getString(R.string.sx_until, clock(item.stop * 1000))
-            period.setTextColor(context.color(R.color.success_green))
-            images.clear(artHome)
-            images.load(artAway, item.channel.logoUrl, alpha = true)
-            art.visibility = if (item.channel.logoUrl.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+            // A listing has no sides: the channel stands on both, with the airing window between.
+            homeCrest.bind(item.channel.logoUrl, item.channel.name)
+            awayCrest.clear()
+            homeName.text = item.channel.name
+            awayName.text = null
+            bigScore.text = clock(item.start * 1000)
+            bigScore.textSize = 30f
+            bigScore.contentDescription = null
+            boardState.text = context.getString(R.string.sx_until, clock(item.stop * 1000))
+            boardState.setTextColor(context.color(R.color.success_green))
+            boardState.background = rounded(8, R.color.canvas)
             watch.visibility = View.VISIBLE
             details.visibility = View.GONE
             sourceLine(listOf(item.channel))
@@ -717,14 +884,14 @@ internal class SportsScreenView(
         protected val leagueIcon = logoView(24)
         protected val league = oneLine(context.label("", 13f, true))
         protected val sport = oneLine(context.label("", 11f).apply { setTextColor(context.color(R.color.text_tertiary)) })
-        protected val homeCrest = logoView(26)
+        protected val homeCrest = CrestView(26)
         protected val homeName = oneLine(context.label("", 14f, true))
         protected val score = oneLine(context.label("", 15f, true)).apply {
             gravity = Gravity.CENTER
             setPadding(context.dp(8), context.dp(3), context.dp(8), context.dp(3))
             background = rounded(8, R.color.surface_emphasis)
         }
-        protected val awayCrest = logoView(26)
+        protected val awayCrest = CrestView(26)
         protected val awayName = oneLine(context.label("", 14f, true))
         protected val state = oneLine(context.label("", 12f, true)).apply {
             gravity = Gravity.CENTER
@@ -794,8 +961,8 @@ internal class SportsScreenView(
             league.text = competition(f)
             sport.text = listOfNotNull(context.getString(f.sport.labelRes), f.country?.takeIf { it.isNotBlank() }).joinToString(" · ")
             bindCrest(leagueIcon, f.leagueLogo, f.sport)
-            bindCrest(homeCrest, f.homeLogo, f.sport)
-            bindCrest(awayCrest, f.awayLogo, f.sport)
+            homeCrest.bind(f.homeLogo, f.home)
+            awayCrest.bind(f.awayLogo, f.away)
             homeName.text = f.home
             awayName.text = f.away
             if (hasScore(f)) {

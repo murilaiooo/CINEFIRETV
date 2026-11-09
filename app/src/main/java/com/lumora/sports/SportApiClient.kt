@@ -106,7 +106,8 @@ class SportApiClient(private val client: OkHttpClient) {
             homeScore = item.optIntOrNull("home_score"),
             awayScore = item.optIntOrNull("away_score"),
             homeLogo = logoUrl(item.optString("home_logo")),
-            awayLogo = logoUrl(item.optString("away_logo"))
+            awayLogo = logoUrl(item.optString("away_logo")),
+            leagueLogo = SportsLeagueLogos.forSportApiLeague(item.optIntOrNull("league_id"))
         )
     }
 

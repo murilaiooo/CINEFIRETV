@@ -2416,6 +2416,16 @@
                 android:layout_height="match_parent" />
         </com.lumora.player.VideoAspectFrameLayout>
 
+        <!-- Covers the surface from a source switch until the new source renders its first
+             frame, so the previous channel's picture is never shown under a new title. A sibling
+             of the aspect container (which sizes only its first child). -->
+        <View
+            android:id="@+id/playerShutter"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/black"
+            android:visibility="gone" />
+
         <androidx.media3.ui.SubtitleView
             android:id="@+id/playerSubtitleView"
             android:layout_width="match_parent"

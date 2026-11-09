@@ -68,6 +68,29 @@ class SportsScreenModelTest {
     }
 
     @Test
+    fun heroRotationMixesLiveNextAndOnAir() {
+        val lives = (1..6).map { SportsMatchItem(fixture("l$it", Sport.FOOTBALL, SportsStatus.LIVE, now - it * 60_000L), emptyList()) }
+        val next = SportsMatchItem(fixture("n", Sport.FOOTBALL, SportsStatus.SCHEDULED, now + 3_600_000), emptyList())
+        val guide = SportsGuideItem(channel, "Grand Prix", null, now / 1000 - 60, now / 1000 + 3600, Sport.FORMULA_1)
+        val list = SportsScreenModel.sections(data(*(lives + next).toTypedArray(), guide = listOf(guide)), null, now).featuredList
+        assertEquals(SportsScreenModel.MAX_FEATURED, list.size)
+        assertTrue(list.any { it.key == next.key })
+        assertTrue(list.any { it.key == guide.key })
+        assertEquals(list.size, list.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun todaysCompetitionsHaveVerifiedOfficialLogos() {
+        // FA Cup, LaLiga 2, Liga MX, Eliteserien, LigaPro.
+        for (id in listOf(58, 68102, 65, 11, 68097)) {
+            val url = SportsLeagueLogos.forSportApiLeague(id)
+            assertTrue("league $id", url != null && url.startsWith("https://"))
+        }
+        assertNull(SportsLeagueLogos.forSportApiLeague(42234)) // club friendlies: no competition mark
+        assertTrue(SportsLeagueLogos.size >= 95)
+    }
+
+    @Test
     fun sportApiLogoNamesBecomeProviderUrlsAndRejectOddPaths() {
         val client = SportApiClient(OkHttpClient())
         assertEquals("https://sportapi.ai/logos/espn-9761.png", client.logoUrl("espn-9761.png"))

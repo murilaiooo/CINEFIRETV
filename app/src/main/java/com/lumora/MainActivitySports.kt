@@ -45,7 +45,7 @@ import java.util.Locale
 // are never offered as a broadcast.
 
 /** Backstop on how many guide rows one load may read. */
-private const val MAX_SPORTS_GUIDE_ROWS = 4_000
+private const val MAX_SPORTS_GUIDE_ROWS = 20_000
 
 /** Log tag for the matching trail - `adb logcat -s SportsMatch`. */
 private const val TAG_MATCH = "SportsMatch"
@@ -194,6 +194,7 @@ private suspend fun MainActivity.matchSports(board: SportsDayBoard): SportsScree
     val rows = allGuideRows(dao, fromSeconds, toSeconds, sportsChannelIds)
     val matched = withContext(Dispatchers.Default) { SportsChannelMatcher.match(board.fixtures, rows, channelNames) }
     logSportsMatching(board, matched, channelById, rows.size)
+    logUnmatchedEvidence(board, matched, rows, channelNames)
     val matches = board.fixtures.map { fixture ->
         val verified = matched[fixture.id]?.channels.orEmpty()
             .filter { it.isVerified && channelById.containsKey(it.channelId) }
@@ -219,7 +220,7 @@ private fun MainActivity.renderSports(loading: Boolean = false) {
     val rows = ArrayList<Row>()
     rows += Row.Title(getString(R.string.sx_page_title), getString(R.string.sx_page_subtitle))
     if (data == null) {
-        rows += Row.Hero(null, loading = true)
+        rows += Row.Hero(emptyList(), loading = true)
         rows += Row.Notice(getString(R.string.sx_loading), loading = true)
         screen.submit(rows)
         return
@@ -228,7 +229,7 @@ private fun MainActivity.renderSports(loading: Boolean = false) {
     if (sportsCategory != null && sportsCategory !in categories) sportsCategory = null
     val now = System.currentTimeMillis()
     val sections = SportsScreenModel.sections(data, sportsCategory, now)
-    rows += Row.Hero(sections.featured, loading = loading)
+    rows += Row.Hero(sections.featuredList, loading = loading)
     if (categories.isNotEmpty()) rows += Row.Categories(categories, sportsCategory)
     if (data.stale && data.matches.isNotEmpty()) {
         rows += Row.Notice(getString(R.string.sx_stale, formatSportsTime(data.fetchedAt)), retry = true)
@@ -372,7 +373,9 @@ internal fun MainActivity.showSportsDetails(item: SportsMatchItem) {
 private fun sportsGuideWindow(): Pair<Long, Long> {
     val now = System.currentTimeMillis()
     val dayStart = SportsTime.localDayStart(now)
-    return (dayStart - 8 * 3600_000L) / 1000 to (SportsTime.plusDays(dayStart, 1) + 12 * 3600_000L) / 1000
+    // Last evening's late games through tonight's: wide enough for every kick-off on the board,
+    // narrow enough that a 400-channel sports lineup is read in full rather than truncated.
+    return (dayStart - 4 * 3600_000L) / 1000 to (SportsTime.plusDays(dayStart, 1) + 4 * 3600_000L) / 1000
 }
 
 private suspend fun guideRows(
@@ -470,6 +473,34 @@ private fun logSportsMatching(
         TAG_MATCH,
         "board: ${board.fixtures.size} fixtures, $rowCount guide rows -> verified=$verified weakOnly=$weak none=${board.fixtures.size - verified - weak}"
     )
+}
+
+/**
+ * For each match with no verified channel: the guide rows that name either side, so a miss can be
+ * told apart (guide never lists it vs. it lists it in a shape the matcher rejects) -
+ * `adb logcat -s SportsMatch`.
+ */
+private fun logUnmatchedEvidence(
+    board: SportsDayBoard,
+    matched: Map<String, SportsChannelMatcher.FixtureChannels>,
+    rows: List<EpgProgramRow>,
+    channelNames: Map<String, String>
+) {
+    fun key(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.trim()
+    for (fixture in board.fixtures) {
+        if (matched[fixture.id]?.channels.orEmpty().any { it.isVerified }) continue
+        val sides = listOfNotNull(fixture.home, fixture.away, fixture.homeShort, fixture.awayShort).map(::key).filter { it.length >= 5 }
+        val hits = rows.asSequence().filter { row ->
+            val text = key(row.title + " " + row.description.orEmpty())
+            sides.any { it in text }
+        }.take(3).toList()
+        android.util.Log.i(
+            TAG_MATCH,
+            "  miss ${fixture.home} v ${fixture.away} (${fixture.league}): " +
+                if (hits.isEmpty()) "guide never names either side"
+                else hits.joinToString(" | ") { "${channelNames[it.channelId] ?: it.channelId}: ${it.title.take(60)} / ${it.description.orEmpty().take(80)}" }
+        )
+    }
 }
 
 /** Sport-looking channel, by the same keyword the Live TV Sports bucket groups on. */

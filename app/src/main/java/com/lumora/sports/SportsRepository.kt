@@ -54,7 +54,7 @@ object SportsRepository {
      *  invisible for as long as the disk copy lives: up to half a day of live games sitting in
      *  the wrong section, on a build that already contains the fix. A stored board from another
      *  version is discarded instead, and the next open refetches. */
-    private const val CACHE_VERSION = 3
+    private const val CACHE_VERSION = 5
 
     /** What a day's worth of board loads is allowed to spend of each provider's allowance.
      *
@@ -175,12 +175,21 @@ object SportsRepository {
                     }
                 }
                 val apiKeys = SportsConfig.apiSportsKeys(sport)
-                if (apiKeys.isNotEmpty()) {
+                val sportsPrefs = context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE)
+                if (apiKeys.isNotEmpty() && accountRefusedToday(sportsPrefs, "API-Sports")) {
+                    // The provider refused the account itself today: asking again spends the
+                    // allowance and the tab's time for the same refusal.
+                    statuses += SportsProviderStatus("API-Sports", sport, ok = false, detail = ACCOUNT_REFUSED)
+                } else if (apiKeys.isNotEmpty()) {
                     val merge = runProvider("API-Sports", sport, apiKeys, dates, budget, API_SPORTS_DAILY_REQUESTS) { key, date ->
                         apiSports.fixtures(sport, key, date)
                     }
                     fixtures += merge.fixtures
                     merge.status?.let(statuses::add)
+                    val detail = merge.status?.detail.orEmpty().lowercase()
+                    if (merge.fixtures.isEmpty() && ("suspended" in detail || "\"access\"" in detail)) {
+                        markAccountRefused(sportsPrefs, "API-Sports")
+                    }
                 }
                 // Same fixture from both feeds, now that both halves are in.
                 val merged = dedupe(fixtures)
@@ -191,6 +200,15 @@ object SportsRepository {
 
         val results = jobs.awaitAll()
         Fetched(results.flatMap { it.first }, results.flatMap { it.second })
+    }
+
+    private const val ACCOUNT_REFUSED = "account refused by the provider"
+
+    private fun accountRefusedToday(prefs: android.content.SharedPreferences, provider: String): Boolean =
+        prefs.getString("sports_refused_" + provider.lowercase(), null) == SportsTime.localDayKey(System.currentTimeMillis())
+
+    private fun markAccountRefused(prefs: android.content.SharedPreferences, provider: String) {
+        prefs.edit().putString("sports_refused_" + provider.lowercase(), SportsTime.localDayKey(System.currentTimeMillis())).apply()
     }
 
     /** A provider's answer for one sport: what it returned, and - when it returned nothing -
