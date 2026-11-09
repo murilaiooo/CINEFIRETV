@@ -30,10 +30,10 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
     private data class Reply(val body:String,val cached:Boolean,val stale:Boolean)
     private data class HttpReply(val code:Int,val body:String,val retryAfter:Long)
 
-    suspend fun page(query:CatalogQuery,number:Int=1):CatalogPage=withContext(Dispatchers.IO) {
+    suspend fun page(query:CatalogQuery,number:Int=1,forceRefresh:Boolean=false):CatalogPage=withContext(Dispatchers.IO) {
         val today=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
         val request=query.request(number,language,today)
-        val body=load(request,if(query.sort==CatalogSort.TRENDING)30*60_000L else 6*60*60_000L)
+        val body=load(request,if(query.sort==CatalogSort.TRENDING)30*60_000L else 6*60*60_000L,forceRefresh)
         CatalogJson.page(body.body,query.kind).copy(fromCache=body.cached,stale=body.stale)
     }
     suspend fun providers(kind:CatalogKind,region:String):List<CatalogProvider> =withContext(Dispatchers.IO) {
@@ -66,9 +66,9 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
         val logo=logos.firstOrNull{it.optString("iso_639_1")==language.take(2)}?:logos.firstOrNull{it.optString("iso_639_1")=="en"}?:logos.firstOrNull()
         logo?.let{CatalogJson.text(it,"file_path")}?.let{"https://image.tmdb.org/t/p/w500$it"}
     }
-    private suspend fun load(request:CatalogRequest,ttl:Long):Reply=withContext(Dispatchers.IO) {
+    private suspend fun load(request:CatalogRequest,ttl:Long,forceRefresh:Boolean=false):Reply=withContext(Dispatchers.IO) {
         val identity=baseUrl+request.path+request.params.toSortedMap().toString()
-        cache.get(identity,ttl)?.let{entry->if(validBody(request,entry.body))return@withContext Reply(entry.body,true,false)}
+        if(!forceRefresh)cache.get(identity,ttl)?.let{entry->if(validBody(request,entry.body))return@withContext Reply(entry.body,true,false)}
         try {
             val configured=keys().filter{it.isNotBlank()}.distinct()
             if(configured.isEmpty())throw CatalogFailure(401,"Configure your TMDB API key in Settings")

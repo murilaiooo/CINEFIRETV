@@ -85,6 +85,16 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         }
         addView(feed,LayoutParams(-1,-1).apply { topMargin = context.dp(72) })
         addView(topBar,LayoutParams(-1,context.dp(72),Gravity.TOP))
+        // Check the local calendar day even if the TV leaves Home open overnight.
+        // This does not contact TMDB when today's featured refresh already succeeded.
+        scope.launch {
+            while(isActive) {
+                delay(15 * 60_000L)
+                if(isShown && windowVisibility==View.VISIBLE && state===home) {
+                    loadHero(home,CatalogKind.MOVIE)
+                }
+            }
+        }
     }
     fun show(kind:CatalogKind?,takeFocus:Boolean=true) {
         val next=when(kind){null->home;CatalogKind.MOVIE->movies;CatalogKind.SERIES->shows}
@@ -174,7 +184,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         val s=state
         if(s.kind==null&&s.search==null){
             if(!homeInitialized)initHome()
-            if(s.hero.isEmpty()&&!s.loading)loadHero(s,CatalogKind.MOVIE)
+            loadHero(s,CatalogKind.MOVIE)
             loadProviders(CatalogKind.MOVIE);loadProviders(CatalogKind.SERIES)
         }else {
             if(s.curated!=null){if(s.page==null)loadCurated(s);return}
@@ -251,20 +261,64 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         }
     }
     private fun loadHero(s:State,kind:CatalogKind){
-        if(s.hero.isNotEmpty())return
+        val now=System.currentTimeMillis()
+        val today=CatalogHeroDailyPolicy.localDay(now)
+        val region=regionCode
+        val successKey="hero_daily_success_${kind.path}_$region"
+        val attemptKey="hero_daily_attempt_${kind.path}_$region"
+        val lastSuccess=prefs.getString(successKey,null)
+        val due=CatalogHeroDailyPolicy.needsRefresh(
+            today,lastSuccess,prefs.getLong(attemptKey,0L),now
+        )
+        // Today's successful list stays in memory as the carousel rotates. When offline,
+        // wait an hour between failed daily attempts rather than retrying on every focus.
+        if(s.hero.isNotEmpty()&&!due)return
+        if(s.hero.isEmpty()&&!due&&lastSuccess!=today)return
         launch("hero"){
+            if(due)prefs.edit().putLong(attemptKey,now).apply()
             try{
-                val page=repository.page(CatalogQuery(kind,CatalogSort.TRENDING,region=regionCode))
-                s.hero=page.items.take(7)
-                if(s===home){s.sections["trending-movies"]?.let{s.sections[it.id]=it.copy(items=page.items,loaded=true,loading=false)}}
-                if(state===s)render()
-                for(item in s.hero){currentCoroutineContext().ensureActive();val id=item.tmdbId?.toIntOrNull()?:continue
-                    val full=runCatching{repository.title(kind,id)}.getOrNull()
-                    if(full!=null){s.hero=s.hero.map{if(it.id==full.id)full else it};if(state===s)render()}
-                    val logo=runCatching{repository.titleLogo(kind,id)}.getOrNull()?:continue
-                    s.logos=s.logos+(item.id to logo);if(state===s)render()
+                // A forced daily fetch must bypass yesterday's still-fresh (30 min) cache.
+                val page=repository.page(CatalogQuery(kind,CatalogSort.TRENDING,region=region),forceRefresh=due)
+                val incoming=page.items.take(7)
+                if(incoming.isEmpty())return@launch
+                // A failed refresh may return a disk snapshot. Never replace a visible
+                // carousel with stale data, but use it on a cold offline launch.
+                if(!page.stale||s.hero.isEmpty()){
+                    val previous=s.hero.associateBy{it.id}
+                    s.hero=incoming.map{previous[it.id]?:it}
+                    s.error=null
+                    val ids=s.hero.map{it.id}.toSet()
+                    s.logos=s.logos.filterKeys{it in ids}
+                    if(s===home){s.sections["trending-movies"]?.let{
+                        s.sections[it.id]=it.copy(items=page.items,loaded=true,loading=false,error=null)
+                    }}
+                    if(state===s)render()
                 }
-            }catch(e:CancellationException){throw e}catch(e:Exception){if(s.page==null&&s.hero.isEmpty())s.error=e;if(state===s)render()}
+                // Mark success only for a real TMDB response, not an offline cache fallback.
+                if(due&&!page.stale&&!page.fromCache)
+                    prefs.edit().putString(successKey,today).apply()
+                if(page.stale&&s.hero.isNotEmpty())return@launch
+                for(item in incoming){
+                    currentCoroutineContext().ensureActive()
+                    val id=item.tmdbId?.toIntOrNull()?:continue
+                    val full=runCatching{repository.title(kind,id)}.getOrNull()
+                    currentCoroutineContext().ensureActive()
+                    if(full!=null&&s.hero.any{it.id==full.id}){
+                        s.hero=s.hero.map{if(it.id==full.id)full else it}
+                        if(state===s)render()
+                    }
+                    val logo=runCatching{repository.titleLogo(kind,id)}.getOrNull()
+                    currentCoroutineContext().ensureActive()
+                    if(logo!=null&&s.hero.any{it.id==item.id}){
+                        s.logos=s.logos+(item.id to logo)
+                        if(state===s)render()
+                    }
+                }
+            }catch(e:CancellationException){throw e}catch(e:Exception){
+                // Keep the last successful selections on any network or TMDB error.
+                if(s.page==null&&s.hero.isEmpty())s.error=e
+                if(state===s)render()
+            }
         }
     }
     private fun loadProviders(kind:CatalogKind){
