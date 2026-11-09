@@ -322,7 +322,6 @@
     <string name="sports_empty_day">Nu s-au găsit meciuri pentru astăzi</string>
     <string name="sports_empty_day_caption">Fluxurile sportive sunt configurate, dar nu listează niciun meci pentru astăzi.</string>
     <string name="sports_no_feeds">Nicio sursă sportivă configurată</string>
-    <string name="sports_no_feeds_caption">Adăugați o cheie API-Sports sau SportAPI.ai în build (sau o sursă EPG sportivă la Setări \u203a Surse EPG) și această filă se completează singură. Până atunci listează sportul în direct pe care ghidul dvs. îl știe deja.</string>
     <string name="sports_on_now">Sport în direct pe canalele dvs.</string>
     <string name="sports_no_guide">Nimic din ghid nu pare a fi sport în direct acum. Adăugați o sursă EPG la Setări \u203a Surse EPG - ghidul M3U selectat acoperă marile canale sportive.</string>
     <string name="sports_section_live">În direct acum</string>
@@ -347,14 +346,11 @@
     <string name="sports_finished">FINAL</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Fila Sport listează meciurile de azi și canalul fiecăruia, potrivite din sursele dvs. EPG. Meciurile provin de la API-Sports și SportAPI.ai; cheile sunt incluse în aplicație, așa că nu este nimic de conectat aici.</string>
-    <string name="sports_settings_subtitle_with_keys">Meciurile de azi provin de la %1$s. Canalul fiecărui rând este potrivit din sursele dvs. EPG, așa că un meci poate fi găsit doar pe un canal acoperit de ghidul dvs.</string>
-    <string name="sports_settings_sport_feed">prin API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Meciurile de azi provin de la %1$s.</string>
     <string name="sports_settings_show_tab">Afișează fila Sport</string>
     <string name="sports_settings_show_tab_caption">Fila apare doar după ce este configurat un furnizor IPTV cu canale în direct - listează meciuri pe canalele dvs., deci nu are ce afișa fără unul.</string>
     <string name="sports_settings_needs_provider">Nu este configurat niciun furnizor IPTV cu canale în direct, așa că fila este ascunsă. Adăugați unul la Furnizori (Xtream Codes, M3U sau Stalker) și apare în bara de file lângă TV în direct.</string>
     <string name="sports_settings_sports">Sporturi de listat</string>
-    <string name="sports_settings_no_keys">Această versiune nu conține chei API sportive, așa că fila poate afișa doar ceea ce ghidul dvs. listează ca sport în direct.</string>
     <string name="sports_settings_guide">Potrivirea canalelor</string>
     <string name="sports_settings_guide_caption">Meciurile sunt potrivite cu canalele prin titlurile programelor din EPG. Ghidul M3U selectat acoperă marile canale sportive și folosește aceleași tvg-id-uri ca majoritatea listelor selectate.</string>
     <string name="sports_settings_add_guide">Adaugă ghidul M3U selectat</string>

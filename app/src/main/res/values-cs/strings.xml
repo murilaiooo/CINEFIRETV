@@ -322,7 +322,6 @@
     <string name="sports_empty_day">Pro dnešek nebyly nalezeny žádné zápasy</string>
     <string name="sports_empty_day_caption">Sportovní zdroje jsou nakonfigurovány, ale dnes neuvádějí žádné zápasy.</string>
     <string name="sports_no_feeds">Není nakonfigurován žádný sportovní zdroj</string>
-    <string name="sports_no_feeds_caption">Přidejte klíč API-Sports nebo SportAPI.ai do sestavení (nebo sportovní zdroj EPG v Nastavení \u203a Zdroje EPG) a tato karta se sama naplní. Do té doby zobrazuje živý sport, o kterém váš průvodce už ví.</string>
     <string name="sports_on_now">Živý sport na vašich kanálech</string>
     <string name="sports_no_guide">V průvodci teď nic nevypadá jako živý sport. Přidejte zdroj EPG v Nastavení \u203a Zdroje EPG - kurátorovaný průvodce M3U pokrývá velké sportovní kanály.</string>
     <string name="sports_section_live">Teď živě</string>
@@ -347,14 +346,11 @@
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Karta Sport uvádí dnešní zápasy a kanál, na kterém každý z nich běží, spárovaný z vašich zdrojů EPG. Zápasy pocházejí z API-Sports a SportAPI.ai; klíče jsou zabudované v aplikaci, takže se tu není kam přihlašovat.</string>
-    <string name="sports_settings_subtitle_with_keys">Dnešní zápasy pocházejí z %1$s. Kanál každého řádku je spárován z vašich zdrojů EPG, takže zápas lze najít jen na kanálu, který váš průvodce pokrývá.</string>
-    <string name="sports_settings_sport_feed">přes API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Dnešní zápasy pocházejí z %1$s.</string>
     <string name="sports_settings_show_tab">Zobrazit kartu Sport</string>
     <string name="sports_settings_show_tab_caption">Karta se zobrazí až po nastavení poskytovatele IPTV s živými kanály - zobrazuje zápasy vůči vašim kanálům, takže bez něj nemá co ukázat.</string>
     <string name="sports_settings_needs_provider">Není nastaven žádný poskytovatel IPTV s živými kanály, takže je karta skrytá. Přidejte ho v Poskytovatelích (Xtream Codes, M3U nebo Stalker) a objeví se v liště karet vedle Živé TV.</string>
     <string name="sports_settings_sports">Sporty k zobrazení</string>
-    <string name="sports_settings_no_keys">Toto sestavení neobsahuje žádné sportovní klíče API, takže karta může zobrazit jen to, co váš průvodce uvádí jako živý sport.</string>
     <string name="sports_settings_guide">Párování kanálů</string>
     <string name="sports_settings_guide_caption">Zápasy se párují s kanály podle názvů pořadů ve vašem EPG. Kurátorovaný průvodce M3U pokrývá velké sportovní kanály a používá stejné tvg-id jako většina kurátorovaných playlistů.</string>
     <string name="sports_settings_add_guide">Přidat kurátorovaný průvodce M3U</string>

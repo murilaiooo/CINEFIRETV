@@ -327,7 +327,6 @@
     <string name="sports_empty_day">لم يُعثر على أي مباريات اليوم</string>
     <string name="sports_empty_day_caption">تم إعداد خلاصات الرياضة، لكنها لا تُدرج أي مباريات اليوم.</string>
     <string name="sports_no_feeds">لم يتم إعداد أي خلاصة رياضية</string>
-    <string name="sports_no_feeds_caption">أضف مفتاح API-Sports أو SportAPI.ai في البنية (أو مصدر EPG رياضياً ضمن الإعدادات \u203a مصادر EPG) وستمتلئ هذه التبويبة تلقائياً. وحتى ذلك الحين، تسرد الرياضة المباشرة التي يعرفها دليلك بالفعل.</string>
     <string name="sports_on_now">رياضة مباشرة على قنواتك</string>
     <string name="sports_no_guide">لا شيء في الدليل يبدو كرياضة مباشرة الآن. أضف مصدر EPG ضمن الإعدادات \u203a مصادر EPG - دليل M3U المنسّق يغطي القنوات الرياضية الكبرى.</string>
     <string name="sports_section_live">مباشر الآن</string>
@@ -352,14 +351,11 @@
     <string name="sports_finished">انتهت</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">الرياضة</string>
-    <string name="sports_settings_subtitle">تسرد تبويبة الرياضة مباريات اليوم والقناة التي تُعرض عليها، مطابقةً من مصادر EPG لديك. تأتي المباريات من API-Sports وSportAPI.ai؛ والمفاتيح مدمجة في التطبيق، لذا لا يوجد ما تسجّل الدخول إليه هنا.</string>
-    <string name="sports_settings_subtitle_with_keys">تأتي مباريات اليوم من %1$s. تُطابق قناة كل صف من مصادر EPG لديك، لذا لا يمكن العثور على مباراة إلا على قناة يغطيها دليلك.</string>
-    <string name="sports_settings_sport_feed">عبر API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">تأتي مباريات اليوم من %1$s.</string>
     <string name="sports_settings_show_tab">إظهار تبويبة الرياضة</string>
     <string name="sports_settings_show_tab_caption">لا تظهر التبويبة إلا بعد إعداد مزوّد IPTV بقنوات مباشرة - فهي تسرد المباريات مقابل قنواتك، وليس لديها ما تعرضه دون ذلك.</string>
     <string name="sports_settings_needs_provider">لا يوجد مزوّد IPTV بقنوات مباشرة مُعدّ، لذا التبويبة مخفية. أضف مزوّداً ضمن المزوّدين (Xtream Codes أو M3U أو Stalker) وسيظهر في شريط التبويبات بجانب البث المباشر.</string>
     <string name="sports_settings_sports">الرياضات المعروضة</string>
-    <string name="sports_settings_no_keys">هذه البنية لا تحمل مفاتيح API للرياضة، لذا يمكن للتبويبة أن تعرض فقط ما يُدرجه دليلك كرياضة مباشرة.</string>
     <string name="sports_settings_guide">مطابقة القنوات</string>
     <string name="sports_settings_guide_caption">تُطابق المباريات بالقنوات عبر عناوين البرامج في EPG لديك. يغطي دليل M3U المنسّق القنوات الرياضية الكبرى ويستخدم نفس معرّفات tvg-ids الموجودة في معظم قوائم التشغيل المنسّقة.</string>
     <string name="sports_settings_add_guide">إضافة دليل M3U المنسّق</string>

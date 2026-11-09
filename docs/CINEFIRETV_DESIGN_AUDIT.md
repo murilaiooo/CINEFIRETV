@@ -81,3 +81,5 @@ The native catalog extends Midnight Sapphire with a cinematic hero, 32dp safe gu
 
 The old Sports board was replaced by a new screen (featured match, categories, Ao vivo agora, Próximos jogos, guide listings, results), and Esportes now sits after TV ao vivo in the shared top bar. Broadcasts are offered only when a guide listing names both sides. [Emulator verification and limits](qa/SPORTS_SCREEN_2026-11-09.md). No physical-TV acceptance is claimed.
 
+The feed follow-up preserved the approved layout and validated ESPN and SportAPI.ai with the existing emulator catalog. Current guide evidence takes precedence. ESPN linear TV listings can identify additional channels when the network and region match and the guide does not contradict the listing. [Feed verification and playback limits](qa/SPORTS_SCREEN_2026-11-09.md#espn-and-sportapiai-follow-up).
+

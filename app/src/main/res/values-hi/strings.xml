@@ -318,7 +318,6 @@
     <string name="sports_empty_day">आज के लिए कोई मैच नहीं मिला</string>
     <string name="sports_empty_day_caption">खेल फ़ीड कॉन्फ़िगर हैं, लेकिन आज कोई मैच सूचीबद्ध नहीं है।</string>
     <string name="sports_no_feeds">कोई खेल फ़ीड कॉन्फ़िगर नहीं है</string>
-    <string name="sports_no_feeds_caption">बिल्ड में API-Sports या SportAPI.ai की कुंजी जोड़ें (या सेटिंग्स \u203a EPG स्रोत के अंतर्गत कोई खेल EPG स्रोत) और यह टैब स्वयं भर जाता है। तब तक यह वही लाइव खेल दिखाता है जिसके बारे में आपका गाइड पहले से जानता है।</string>
     <string name="sports_on_now">आपके चैनलों पर लाइव खेल</string>
     <string name="sports_no_guide">इस समय गाइड में कुछ भी लाइव खेल जैसा नहीं दिखता। सेटिंग्स \u203a EPG स्रोत के अंतर्गत एक EPG स्रोत जोड़ें - क्यूरेटेड M3U गाइड बड़े खेल चैनलों को कवर करता है।</string>
     <string name="sports_section_live">अभी लाइव</string>
@@ -343,14 +342,11 @@
     <string name="sports_finished">फ़ुल टाइम</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">खेल</string>
-    <string name="sports_settings_subtitle">खेल टैब आज के मैच और हर एक का चैनल दिखाता है, जो आपके EPG स्रोतों से मिलान किए जाते हैं। मैच API-Sports और SportAPI.ai से आते हैं; कुंजियाँ ऐप में बनी हुई हैं, इसलिए यहाँ साइन इन करने की कोई ज़रूरत नहीं।</string>
-    <string name="sports_settings_subtitle_with_keys">आज के मैच %1$s से आते हैं। हर पंक्ति का चैनल आपके EPG स्रोतों से मिलान किया जाता है, इसलिए कोई मैच केवल उसी चैनल पर मिल सकता है जिसे आपका गाइड कवर करता हो।</string>
-    <string name="sports_settings_sport_feed">API-Sports / SportAPI.ai के माध्यम से</string>
+    <string name="sports_settings_subtitle_with_keys">आज के मैच %1$s से आते हैं।</string>
     <string name="sports_settings_show_tab">खेल टैब दिखाएँ</string>
     <string name="sports_settings_show_tab_caption">यह टैब तभी दिखता है जब लाइव चैनलों वाला IPTV प्रोवाइडर सेट हो - यह मैच आपके चैनलों के साथ दिखाता है, इसलिए इसके बिना दिखाने को कुछ नहीं होता।</string>
     <string name="sports_settings_needs_provider">लाइव चैनलों वाला कोई IPTV प्रोवाइडर सेट नहीं है, इसलिए टैब छिपा हुआ है। प्रोवाइडर के अंतर्गत एक जोड़ें (Xtream Codes, M3U या Stalker) और यह लाइव टीवी के बगल में टैब बार में दिखने लगेगा।</string>
     <string name="sports_settings_sports">दिखाने के लिए खेल</string>
-    <string name="sports_settings_no_keys">इस बिल्ड में खेलों की कोई API कुंजी नहीं है, इसलिए टैब केवल वही दिखा सकता है जिसे आपका गाइड लाइव खेल के रूप में सूचीबद्ध करता है।</string>
     <string name="sports_settings_guide">चैनल मिलान</string>
     <string name="sports_settings_guide_caption">मैच आपके EPG में प्रोग्राम शीर्षकों के ज़रिए चैनलों से मिलाए जाते हैं। क्यूरेटेड M3U गाइड बड़े खेल चैनलों को कवर करता है और अधिकांश क्यूरेटेड प्लेलिस्टों जैसे ही tvg-ids इस्तेमाल करता है।</string>
     <string name="sports_settings_add_guide">क्यूरेटेड M3U गाइड जोड़ें</string>

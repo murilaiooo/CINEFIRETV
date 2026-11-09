@@ -11,10 +11,8 @@ import java.io.IOException
  * sportapi.ai's football day feed: `GET /api/fixtures/date/{YYYY-MM-DD}` with the key in the
  * `X-Api-Key` header.
  *
- * Football only, and it leads API-Sports for the sport when both are configured - 2000
- * requests/day against API-Sports' 100, and its rows carry the short team names the guide
- * matcher wants ("Sheff Utd" rather than "Sheffield United"), which is a better match against
- * the way EPG compilers write a fixture title.
+ * Complements ESPN's football coverage. Its rows carry the short team names the guide
+ * matcher wants ("Sheff Utd" rather than "Sheffield United").
  *
  * Its dates are documented as Central European, not UTC: sending the local date is therefore
  * the closest of the two and the neighbouring day is fetched alongside it (see SportsRepository),
@@ -60,20 +58,23 @@ class SportApiClient(private val client: OkHttpClient) {
             return SportsFetchResult(ok = false, detail = "unreadable response")
         }
         if (root.optBoolean("success", true).not()) {
-            val error = root.optString("error").takeIf { it.isNotBlank() } ?: "request refused"
-            return SportsFetchResult(ok = false, detail = error, fatal = true)
+            return SportsFetchResult(ok = false, detail = "request refused", fatal = true)
         }
-        val array = root.optJSONArray("data") ?: return SportsFetchResult(fixtures = emptyList())
+        val array = root.optJSONArray("data") ?: return SportsFetchResult(ok = false, detail = "missing fixtures")
         val out = ArrayList<SportsFixture>(array.length())
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
             out += parseFixture(item) ?: continue
         }
-        return SportsFetchResult(fixtures = out)
+        return if (array.length() > 0 && out.isEmpty()) {
+            SportsFetchResult(ok = false, detail = "unreadable fixtures")
+        } else {
+            SportsFetchResult(fixtures = out)
+        }
     }
 
     private fun parseFixture(item: JSONObject): SportsFixture? {
-        val id = item.opt("id")?.toString() ?: return null
+        val id = item.optLong("id").takeIf { it > 0 } ?: return null
         val home = item.optString("home_team")
         val away = item.optString("away_team")
         if (home.isBlank() || away.isBlank()) return null
@@ -89,8 +90,6 @@ class SportApiClient(private val client: OkHttpClient) {
             country = item.optString("league_zone").takeIf { it.isNotBlank() },
             home = home,
             away = away,
-            // The short names are the whole reason this feed leads for football: the guide
-            // matcher scores them alongside the full ones.
             homeShort = item.optString("home_short").takeIf { it.isNotBlank() && it != home },
             awayShort = item.optString("away_short").takeIf { it.isNotBlank() && it != away },
             kickoff = kickoff,

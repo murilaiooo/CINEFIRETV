@@ -317,7 +317,6 @@
     <string name="sports_empty_day">آج کے لیے کوئی میچ نہیں ملا</string>
     <string name="sports_empty_day_caption">کھیلوں کی فیڈز ترتیب شدہ ہیں، لیکن آج کوئی میچ درج نہیں۔</string>
     <string name="sports_no_feeds">کوئی کھیل فیڈ ترتیب شدہ نہیں</string>
-    <string name="sports_no_feeds_caption">بلڈ میں API-Sports یا SportAPI.ai کی کلید شامل کریں (یا ترتیبات \u203a EPG ذرائع کے تحت کوئی کھیل EPG ذریعہ) اور یہ ٹیب خود بھر جائے گا۔ تب تک یہ وہی لائیو کھیل دکھاتا ہے جو آپ کی گائیڈ کو پہلے سے معلوم ہے۔</string>
     <string name="sports_on_now">آپ کے چینلز پر لائیو کھیل</string>
     <string name="sports_no_guide">اس وقت گائیڈ میں کچھ بھی لائیو کھیل جیسا نہیں لگ رہا۔ ترتیبات \u203a EPG ذرائع کے تحت ایک EPG ذریعہ شامل کریں - کیوریٹڈ M3U گائیڈ بڑے کھیل چینلز کا احاطہ کرتی ہے۔</string>
     <string name="sports_section_live">ابھی لائیو</string>
@@ -342,14 +341,11 @@
     <string name="sports_finished">ختم</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">کھیل</string>
-    <string name="sports_settings_subtitle">کھیل ٹیب آج کے میچ اور ہر میچ کا چینل دکھاتا ہے، جو آپ کے EPG ذرائع سے میچ کیے جاتے ہیں۔ میچ API-Sports اور SportAPI.ai سے آتے ہیں؛ کلیدیں ایپ میں شامل ہیں، اس لیے یہاں سائن ان کرنے کی ضرورت نہیں۔</string>
     <string name="sports_settings_subtitle_with_keys">آج کے میچ %1$s سے آتے ہیں۔ ہر صف کا چینل آپ کے EPG ذرائع سے میچ کیا جاتا ہے، اس لیے کوئی میچ صرف اسی چینل پر مل سکتا ہے جس کا احاطہ آپ کی گائیڈ کرتی ہو۔</string>
-    <string name="sports_settings_sport_feed">API-Sports / SportAPI.ai کے ذریعے</string>
     <string name="sports_settings_show_tab">کھیل ٹیب دکھائیں</string>
     <string name="sports_settings_show_tab_caption">یہ ٹیب صرف اسی وقت ظاہر ہوتا ہے جب لائیو چینلز والا IPTV فراہم کنندہ ترتیب دیا جائے - یہ میچ آپ کے چینلز کے ساتھ دکھاتا ہے، اس لیے اس کے بغیر اس کے پاس کچھ دکھانے کو نہیں ہوتا۔</string>
     <string name="sports_settings_needs_provider">لائیو چینلز والا کوئی IPTV فراہم کنندہ ترتیب شدہ نہیں، اس لیے ٹیب چھپا ہوا ہے۔ فراہم کنندگان کے تحت ایک شامل کریں (Xtream Codes، M3U یا Stalker) اور یہ لائیو ٹی وی کے ساتھ ٹیب بار میں ظاہر ہو جائے گا۔</string>
     <string name="sports_settings_sports">دکھائے جانے والے کھیل</string>
-    <string name="sports_settings_no_keys">اس بلڈ میں کھیلوں کی API کلیدیں شامل نہیں، اس لیے ٹیب صرف وہی دکھا سکتا ہے جو آپ کی گائیڈ لائیو کھیل کے طور پر درج کرتی ہے۔</string>
     <string name="sports_settings_guide">چینل میچنگ</string>
     <string name="sports_settings_guide_caption">میچ آپ کے EPG میں پروگرام ٹائٹلز کے ذریعے چینلز سے میچ کیے جاتے ہیں۔ کیوریٹڈ M3U گائیڈ بڑے کھیل چینلز کا احاطہ کرتی ہے اور زیادہ تر کیوریٹڈ پلے لسٹس جیسے ہی tvg-ids استعمال کرتی ہے۔</string>
     <string name="sports_settings_add_guide">کیوریٹڈ M3U گائیڈ شامل کریں</string>
@@ -382,7 +378,7 @@
     <string name="share_up">اوپر</string>
     <string name="share_close">بند کریں</string>
     <string name="sett_smb_address">SMB شیئر کا پتہ</string>
-    <string name="sett_smb_address_hint">smb://192.168.1.10/media/Films</string>
+    <string name="sett_smb_address_hint">smb://192.</string>
     <string name="sett_webdav_address">WebDAV پتہ</string>
     <string name="sett_webdav_address_hint">https://nas.example.com:5006/dav</string>
     <string name="sett_share_username">صارف نام (مہمان رسائی کے لیے خالی چھوڑیں)</string>

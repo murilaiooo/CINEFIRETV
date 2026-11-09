@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.view.doOnNextLayout
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -145,7 +146,10 @@ internal class SportsScreenView(
             onCommitted?.invoke()
             // A refresh that removed the focused row (a notice's retry, a match that ended)
             // must not leave the remote with nothing focused.
-            if (hadFocus && isShown) list.post { if (isShown && rootView.findFocus() == null) restoreFocusNow() }
+            if (hadFocus && isShown) list.post {
+                val focus = rootView.findFocus()
+                if (isShown && (focus == null || focus === rootView)) restoreFocusNow()
+            }
             if (wantsFocus && isShown) list.post { if (wantsFocus && isShown && restoreFocusNow()) wantsFocus = false }
         }
     }
@@ -158,6 +162,14 @@ internal class SportsScreenView(
     }
 
     val rowCount: Int get() = adapter.itemCount
+
+    /** The title row is a label. Back from a scrolled board focuses the hero after layout. */
+    fun focusTop() {
+        (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
+        list.doOnNextLayout {
+            if (isShown && !focusFirst()) callbacks.focusNavigation()
+        }
+    }
 
     /** Focus [key]'s row (or the hero), scrolling it into view first. */
     fun restoreFocus(key: String? = focusedKey): Boolean {
@@ -261,22 +273,18 @@ internal class SportsScreenView(
         }
     }
 
-    /** A status token worth printing: a clock ("67'", "HT", "Q3") or one short word. */
-    private fun shortStatus(text: String?): String? =
-        text?.trim()?.takeIf { it.isNotEmpty() && it.length <= 6 && !it.contains(' ') }
-
     /** The live period line: "76' (2º tempo)", "Intervalo", "Q4", or null when the feed says nothing. */
     private fun periodLabel(fixture: SportsFixture): String? {
         if (fixture.status == SportsStatus.HALF_TIME) return context.getString(R.string.sx_half_time)
         if (!fixture.status.isLive) return null
-        val token = shortStatus(fixture.statusText)?.takeUnless { it.equals("live", true) } ?: return null
+        val token = fixture.statusText?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= 24 && !it.equals("live", true) } ?: return null
         if (fixture.sport != Sport.FOOTBALL) return token
         // Football's elapsed minute says which half it is; anything else is printed as sent.
-        val minute = Regex("""^(\d+)""").find(token)?.groupValues?.get(1)?.toIntOrNull() ?: return token
+        val minute = Regex("""^(\d+)(?:['’]|$)""").find(token)?.groupValues?.get(1)?.toIntOrNull() ?: return token
         return when {
-            token.contains('+') && minute <= 45 -> context.getString(R.string.sx_first_half, token)
             minute <= 45 -> context.getString(R.string.sx_first_half, token)
-            minute <= 90 || token.contains('+') -> context.getString(R.string.sx_second_half, token)
+            minute <= 90 -> context.getString(R.string.sx_second_half, token)
             else -> token
         }
     }
@@ -771,6 +779,7 @@ internal class SportsScreenView(
             boardState.setTextColor(context.color(R.color.success_green))
             boardState.background = rounded(8, R.color.canvas)
             watch.visibility = View.VISIBLE
+            watch.contentDescription = context.getString(R.string.sx_watch) + ": " + item.title
             details.visibility = View.GONE
             sourceLine(listOf(item.channel))
         }

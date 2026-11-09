@@ -318,7 +318,6 @@
     <string name="sports_empty_day">Ingen kamper funnet i dag</string>
     <string name="sports_empty_day_caption">Sportsfeeds er konfigurert, men viser ingen kamper i dag.</string>
     <string name="sports_no_feeds">Ingen sportsfeed konfigurert</string>
-    <string name="sports_no_feeds_caption">Legg til en API-Sports- eller SportAPI.ai-nøkkel i bygget (eller en sports-EPG-kilde under Innstillinger \u203a EPG-kilder) - så fyller fanen seg selv. Inntil da viser den direkte-sporten guiden din allerede kjenner.</string>
     <string name="sports_on_now">Direkte sport på kanalene dine</string>
     <string name="sports_no_guide">Ingenting i guiden ser ut som direkte sport akkurat nå. Legg til en EPG-kilde under Innstillinger \u203a EPG-kilder - den kuraterte M3U-guiden dekker de store sportskanalene.</string>
     <string name="sports_section_live">Direkte nå</string>
@@ -343,14 +342,11 @@
     <string name="sports_finished">Ferdig</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Fanen Sport viser dagens kamper og kanalen hver kamp er på, matchet fra EPG-kildene dine. Kampene kommer fra API-Sports og SportAPI.ai; nøklene er innebygd i appen, så det er ingenting å logge inn på her.</string>
-    <string name="sports_settings_subtitle_with_keys">Dagens kamper kommer fra %1$s. Kanalen til hver rad matches ut fra EPG-kildene dine, så en kamp kan bare finnes på en kanal guiden din dekker.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Dagens kamper kommer fra %1$s.</string>
     <string name="sports_settings_show_tab">Vis fanen Sport</string>
     <string name="sports_settings_show_tab_caption">Fanen vises først når en IPTV-leverandør med direktekanaler er satt opp - den viser kamper knyttet til kanalene dine, så uten en er det ingenting å vise.</string>
     <string name="sports_settings_needs_provider">Ingen IPTV-leverandør med direktekanaler er satt opp, så fanen er skjult. Legg til en under Leverandører (Xtream Codes, M3U eller Stalker), og den vises i fanelinjen ved siden av Direkte-TV.</string>
     <string name="sports_settings_sports">Idretter å vise</string>
-    <string name="sports_settings_no_keys">Dette bygget inneholder ingen sports-API-nøkler, så fanen kan bare vise det guiden din lister som direkte sport.</string>
     <string name="sports_settings_guide">Kanaltilordning</string>
     <string name="sports_settings_guide_caption">Kamper matches til kanaler gjennom programtitler i EPG-en din. Den kuraterte M3U-guiden dekker de store sportskanalene og bruker samme tvg-id-er som de fleste kuraterte spillelister.</string>
     <string name="sports_settings_add_guide">Legg til den kuraterte M3U-guiden</string>

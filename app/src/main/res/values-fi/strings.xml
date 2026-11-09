@@ -318,7 +318,6 @@
     <string name="sports_empty_day">Tälle päivälle ei löytynyt otteluita</string>
     <string name="sports_empty_day_caption">Urheilusyötteet on määritetty, mutta ne eivät listaa otteluita tälle päivälle.</string>
     <string name="sports_no_feeds">Urheilusyötettä ei ole määritetty</string>
-    <string name="sports_no_feeds_caption">Lisää API-Sports- tai SportAPI.ai-avain koontiversioon (tai urheilu-EPG-lähde kohdassa Asetukset \u203a EPG-lähteet), niin tämä välilehti täyttyy itsestään. Siihen asti se listaa suoran urheilun, jonka oppaasi jo tuntee.</string>
     <string name="sports_on_now">Suoraa urheilua kanavillasi</string>
     <string name="sports_no_guide">Mikään oppaassa ei näytä suoralta urheilulta juuri nyt. Lisää EPG-lähde kohdassa Asetukset \u203a EPG-lähteet - valikoitu M3U-opas kattaa suuret urheilukanavat.</string>
     <string name="sports_section_live">Nyt suorana</string>
@@ -343,14 +342,11 @@
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Urheilu</string>
-    <string name="sports_settings_subtitle">Urheilu-välilehti listaa tämän päivän ottelut ja kanavan, jolla kukin niistä on, yhdistettynä EPG-lähteistäsi. Ottelut tulevat API-Sportsilta ja SportAPI.ai:lta; avaimet on sisällytetty sovellukseen, joten tässä ei tarvitse kirjautua mihinkään.</string>
-    <string name="sports_settings_subtitle_with_keys">Tämän päivän ottelut tulevat lähteestä %1$s. Jokaisen rivin kanava yhdistetään EPG-lähteistäsi, joten ottelu voidaan löytää vain kanavalta, jonka oppaasi kattaa.</string>
-    <string name="sports_settings_sport_feed">kautta API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Tämän päivän ottelut tulevat lähteestä %1$s.</string>
     <string name="sports_settings_show_tab">Näytä Urheilu-välilehti</string>
     <string name="sports_settings_show_tab_caption">Välilehti ilmestyy vasta, kun live-kanavia tarjoava IPTV-palveluntarjoaja on määritetty - se listaa ottelut kanavillesi, joten ilman sitä näytettävää ei ole.</string>
     <string name="sports_settings_needs_provider">Live-kanavia tarjoavaa IPTV-palveluntarjoajaa ei ole määritetty, joten välilehti on piilotettu. Lisää sellainen kohdassa Palveluntarjoajat (Xtream Codes, M3U tai Stalker), niin se ilmestyy välilehtipalkkiin Live-TV:n viereen.</string>
     <string name="sports_settings_sports">Listattavat urheilulajit</string>
-    <string name="sports_settings_no_keys">Tässä koontiversiossa ei ole urheilun API-avaimia, joten välilehti voi näyttää vain sen, mitä oppaasi listaa suorana urheiluna.</string>
     <string name="sports_settings_guide">Kanavien yhdistäminen</string>
     <string name="sports_settings_guide_caption">Ottelut yhdistetään kanaviin EPG:n ohjelmanimien kautta. Valikoitu M3U-opas kattaa suuret urheilukanavat ja käyttää samoja tvg-id-tunnuksia kuin useimmat valikoidut soittolistat.</string>
     <string name="sports_settings_add_guide">Lisää valikoitu M3U-opas</string>

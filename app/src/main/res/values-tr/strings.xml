@@ -318,7 +318,6 @@
     <string name="sports_empty_day">Bugün için maç bulunamadı</string>
     <string name="sports_empty_day_caption">Spor kaynakları yapılandırılmış, ancak bugün için maç listelemiyor.</string>
     <string name="sports_no_feeds">Spor kaynağı yapılandırılmamış</string>
-    <string name="sports_no_feeds_caption">Derlemeye bir API-Sports veya SportAPI.ai anahtarı ekleyin (ya da “Ayarlar \u203a EPG Kaynakları” altına bir spor EPG kaynağı) ve bu sekme kendini doldurur. O zamana kadar rehberinizin zaten bildiği canlı sporları listeler.</string>
     <string name="sports_on_now">Kanallarınızda canlı spor</string>
     <string name="sports_no_guide">Şu anda rehberde canlı spora benzeyen hiçbir şey yok. “Ayarlar \u203a EPG Kaynakları” altına bir EPG kaynağı ekleyin — özel M3U rehberi büyük spor kanallarını kapsar.</string>
     <string name="sports_section_live">Şimdi canlı</string>
@@ -343,14 +342,11 @@
     <string name="sports_finished">MS</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Spor</string>
-    <string name="sports_settings_subtitle">Spor sekmesi bugünün müsabakalarını ve her birinin hangi kanalda olduğunu, EPG kaynaklarınızdan eşleştirerek listeler. Müsabakalar API-Sports ve SportAPI.ai\'den gelir; anahtarlar uygulamaya gömülü olduğundan burada oturum açmanız gerekmez.</string>
-    <string name="sports_settings_subtitle_with_keys">Bugünün maçları %1$s kaynağından gelir. Her satırın kanalı EPG kaynaklarınızdan eşleştirilir; bu yüzden bir müsabaka yalnızca rehberinizin kapsadığı bir kanalda bulunabilir.</string>
-    <string name="sports_settings_sport_feed">API-Sports / SportAPI.ai ile</string>
+    <string name="sports_settings_subtitle_with_keys">Bugünün maçları %1$s kaynağından gelir.</string>
     <string name="sports_settings_show_tab">Spor sekmesini göster</string>
     <string name="sports_settings_show_tab_caption">Sekme yalnızca canlı kanalları olan bir IPTV sağlayıcısı kurulduğunda görünür — maçları kanallarınızla eşleştirir, bu yüzden sağlayıcı olmadan gösterecek bir şeyi yoktur.</string>
     <string name="sports_settings_needs_provider">Canlı kanalları olan bir IPTV sağlayıcısı kurulu değil, bu yüzden sekme gizli. Sağlayıcılar altından bir tane ekleyin (Xtream Codes, M3U veya Stalker); Canlı TV\'nin yanındaki sekme çubuğunda belirir.</string>
     <string name="sports_settings_sports">Listelenecek sporlar</string>
-    <string name="sports_settings_no_keys">Bu derlemede spor API anahtarı yok; bu yüzden sekme yalnızca rehberinizin canlı spor olarak listelediklerini gösterebilir.</string>
     <string name="sports_settings_guide">Kanal eşleştirme</string>
     <string name="sports_settings_guide_caption">Müsabakalar, EPG\'nizdeki program adları üzerinden kanallarla eşleştirilir. Özel M3U rehberi büyük spor kanallarını kapsar ve çoğu özel oynatma listesiyle aynı tvg-id\'leri kullanır.</string>
     <string name="sports_settings_add_guide">Özel M3U Rehberini Ekle</string>

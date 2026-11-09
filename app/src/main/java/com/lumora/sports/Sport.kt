@@ -35,7 +35,9 @@ enum class Sport(
     GOLF("golf", R.string.sports_name_golf, R.drawable.ic_sport_golf),
     RUGBY("rugby", R.string.sports_name_rugby, R.drawable.ic_sport_rugby),
     AMERICAN_FOOTBALL("american-football", R.string.sports_name_american_football, R.drawable.ic_sport_american_football, listOf("football/nfl", "football/college-football")),
-    BASKETBALL("basketball", R.string.sports_name_basketball, R.drawable.ic_sport_basketball, listOf("basketball/nba", "basketball/wnba", "basketball/mens-college-basketball")),
+    BASKETBALL("basketball", R.string.sports_name_basketball, R.drawable.ic_sport_basketball, listOf(
+        "basketball/nba", "basketball/wnba", "basketball/mens-college-basketball", "basketball/womens-college-basketball"
+    )),
     BASEBALL("baseball", R.string.sports_name_baseball, R.drawable.ic_sports, listOf("baseball/mlb")),
     HOCKEY("hockey", R.string.sports_name_hockey, R.drawable.ic_sports, listOf("hockey/nhl")),
     HANDBALL("handball", R.string.sports_name_handball, R.drawable.ic_sports),
@@ -64,7 +66,7 @@ enum class Sport(
     }
 }
 
-/** How a fixture stands right now, normalised across three providers' vocabularies. */
+/** How a fixture stands right now, normalised across the feeds. */
 enum class SportsStatus {
     SCHEDULED, LIVE, HALF_TIME, FINISHED, POSTPONED, CANCELLED;
 
@@ -100,9 +102,11 @@ data class SportsFixture(
     val homeLogo: String? = null,
     val awayLogo: String? = null,
     val leagueLogo: String? = null,
-    /** Broadcasters the feed lists for the fixture (ESPN only) - names, not channels. */
-    val broadcasts: List<String> = emptyList()
+    val broadcasts: List<SportsBroadcast> = emptyList()
 )
+
+/** Listing metadata only. A stream comes from the user's own catalog. */
+data class SportsBroadcast(val name: String, val region: String? = null, val linearTv: Boolean = false)
 
 /**
  * Who answered for the day's board, so the screen can say why a sport is missing rather than

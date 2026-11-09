@@ -321,7 +321,6 @@
     <string name="sports_empty_day">No se han encontrado partidos para hoy</string>
     <string name="sports_empty_day_caption">Hay fuentes deportivas configuradas, pero hoy no listan ningún partido.</string>
     <string name="sports_no_feeds">No hay fuentes deportivas configuradas</string>
-    <string name="sports_no_feeds_caption">Añada una clave de API-Sports o de SportAPI.ai en la compilación (o una fuente EPG deportiva en Ajustes \u203a Fuentes EPG) y esta pestaña se rellena sola. Hasta entonces, muestra el deporte en directo que su guía ya conoce.</string>
     <string name="sports_on_now">Deporte en directo en sus canales</string>
     <string name="sports_no_guide">Ahora mismo nada de la guía parece deporte en directo. Añada una fuente EPG en Ajustes \u203a Fuentes EPG - la guía M3U seleccionada cubre los grandes canales deportivos.</string>
     <string name="sports_section_live">En directo</string>
@@ -346,14 +345,11 @@
     <string name="sports_finished">FINAL</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Deportes</string>
-    <string name="sports_settings_subtitle">La pestaña Deportes lista los partidos de hoy y el canal en el que se emite cada uno, emparejados con sus fuentes EPG. Los partidos proceden de API-Sports y SportAPI.ai; las claves vienen integradas en la aplicación, así que aquí no hay nada con lo que iniciar sesión.</string>
-    <string name="sports_settings_subtitle_with_keys">Los partidos de hoy proceden de %1$s. El canal de cada fila se busca en sus fuentes EPG, así que un partido solo puede encontrarse en un canal cubierto por su guía.</string>
-    <string name="sports_settings_sport_feed">vía API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Los partidos de hoy proceden de %1$s.</string>
     <string name="sports_settings_show_tab">Mostrar la pestaña Deportes</string>
     <string name="sports_settings_show_tab_caption">La pestaña solo aparece cuando hay configurado un proveedor IPTV con canales en directo: asocia los partidos a sus canales, así que sin uno no tiene nada que mostrar.</string>
     <string name="sports_settings_needs_provider">No hay configurado ningún proveedor IPTV con canales en directo, por eso la pestaña está oculta. Añada uno en Proveedores (Xtream Codes, M3U o Stalker) y aparecerá en la barra de pestañas junto a TV en directo.</string>
     <string name="sports_settings_sports">Deportes que listar</string>
-    <string name="sports_settings_no_keys">Esta compilación no incluye claves de API deportivas, así que la pestaña solo puede mostrar lo que su guía liste como deporte en directo.</string>
     <string name="sports_settings_guide">Emparejamiento de canales</string>
     <string name="sports_settings_guide_caption">Los partidos se emparejan con los canales a través de los títulos de los programas de su EPG. La guía M3U seleccionada cubre los grandes canales deportivos y usa los mismos tvg-id que la mayoría de las listas seleccionadas.</string>
     <string name="sports_settings_add_guide">Añadir la guía M3U seleccionada</string>

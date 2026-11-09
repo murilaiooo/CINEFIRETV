@@ -12,6 +12,7 @@ import com.lumora.catalog.ui.focusBackground
 import com.lumora.catalog.ui.label
 import com.lumora.data.local.dao.EpgProgramRow
 import com.lumora.model.Channel
+import com.lumora.sports.SportsBroadcastMatcher
 import com.lumora.sports.Sport
 import com.lumora.sports.SportsChannelMatcher
 import com.lumora.sports.SportsDayBoard
@@ -26,23 +27,19 @@ import com.lumora.sports.ui.SportsScreenView
 import com.lumora.sports.ui.SportsScreenView.Row
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.coroutineContext
 
 // ── Sports ─────────────────────────────────────────
 //
-// Today's matches from the configured feeds (SportAPI.ai, API-Sports), each checked against the
-// user's own TV guide for a channel that verifiably carries it, plus the sport the guide says is
-// on the user's sports channels right now. Drawn by SportsScreenView; this file owns data,
-// refresh, playback and dialogs.
-//
-// A channel counts as carrying a match only when one of its guide listings names both sides
-// (SportsChannelMatcher.ChannelShowing.isVerified). Competition-only or channel-name-only hits
-// are never offered as a broadcast.
+// ESPN and SportAPI.ai provide fixtures. The catalog supplies streams, matched using the
+// current guide or an exact, region-qualified ESPN TV listing.
 
 /** Backstop on how many guide rows one load may read. */
 private const val MAX_SPORTS_GUIDE_ROWS = 20_000
@@ -135,7 +132,7 @@ private fun MainActivity.startSportsAutoRefresh() {
         while (isActive && showingSports) {
             delay(SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis()))
             if (!showingSports || isPlayerVisible) continue
-            loadSports(maxAgeMs = SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis()))
+            refreshSportsBoard()
         }
     }
 }
@@ -143,14 +140,17 @@ private fun MainActivity.startSportsAutoRefresh() {
 /** One load at a time; a manual refresh bypasses the cache. */
 @Suppress("UNUSED_PARAMETER")
 internal fun MainActivity.refreshSportsBoard(forceRefresh: Boolean = false, focusFirstRow: Boolean = false) {
+    if (sportsLoadJob?.isActive == true && !forceRefresh) return
     sportsLoadJob?.cancel()
     sportsLoadJob = scope.launch { loadSports(forceRefresh = forceRefresh) }
 }
 
-private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false, maxAgeMs: Long? = null) {
+private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false) {
     // First visit after a cold start: the disk copy paints while the network answers.
     if (sportsData == null) {
-        SportsRepository.cachedBoard(this)?.takeIf { it.fixtures.isNotEmpty() }?.let { cached ->
+        SportsRepository.cachedBoard(this)?.takeIf {
+            it.fixtures.isNotEmpty() && it.day == SportsTime.localDayKey(System.currentTimeMillis())
+        }?.let { cached ->
             runCatching { matchSports(cached) }.getOrNull()?.let {
                 sportsData = it
                 if (showingSports) renderSports()
@@ -161,10 +161,11 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false, maxAg
         SportsRepository.board(
             this,
             forceRefresh = forceRefresh,
-            maxAgeMs = maxAgeMs ?: SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis())
+            maxAgeMs = SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis())
         )
     }.getOrNull()
     val fresh = board?.let { runCatching { matchSports(it) }.getOrNull() }
+    coroutineContext.ensureActive()
     val previous = sportsData
     val failedOutright = board == null ||
         (board.fixtures.isEmpty() && board.statuses.isNotEmpty() && board.statuses.none { it.ok })
@@ -172,8 +173,12 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false, maxAg
         fresh == null -> previous?.copy(stale = true)
             ?: SportsScreenData(emptyList(), emptyList(), true, emptyList(), 0L, stale = true)
         // A refresh that failed outright keeps the last good matches on screen, marked stale.
-        failedOutright && previous != null && previous.matches.isNotEmpty() ->
-            previous.copy(guide = fresh.guide, issues = fresh.issues, stale = true)
+        failedOutright && previous != null && previous.matches.isNotEmpty() &&
+            SportsTime.isSameLocalDay(previous.fetchedAt, System.currentTimeMillis()) ->
+            previous.copy(
+                matches = previous.matches.map { it.copy(channels = emptyList()) },
+                guide = fresh.guide, issues = fresh.issues, stale = true
+            )
         else -> fresh.copy(stale = failedOutright && board?.configured == true)
     }
     if (showingSports) renderSports()
@@ -182,28 +187,45 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false, maxAg
 /** Matching half of a load: the guide query, the matcher, and the verified channels. */
 private suspend fun MainActivity.matchSports(board: SportsDayBoard): SportsScreenData {
     val now = System.currentTimeMillis()
-    val (fromSeconds, toSeconds) = sportsGuideWindow()
+    val nowSeconds = now / 1000
     val channelById = HashMap<String, Channel>(liveChannels.size)
     val channelNames = HashMap<String, String>(liveChannels.size)
-    for (channel in liveChannels) {
+    for (channel in liveChannels.filter { it.url.isNotBlank() }) {
         channelById[channel.id] = channel
         channelNames[channel.id] = channel.name
     }
     val dao = database.epgProgramDao()
-    val sportsChannelIds = liveChannels.filter { isSportsChannel(it) }.map { it.id }
-    val rows = allGuideRows(dao, fromSeconds, toSeconds, sportsChannelIds)
-    val matched = withContext(Dispatchers.Default) { SportsChannelMatcher.match(board.fixtures, rows, channelNames) }
-    logSportsMatching(board, matched, channelById, rows.size)
-    logUnmatchedEvidence(board, matched, rows, channelNames)
+    val sportsChannelIds = channelById.values.filter { isSportsChannel(it) }.map { it.id }
+    val candidates = withContext(Dispatchers.Default) {
+        SportsBroadcastMatcher.candidates(board.fixtures, channelById.values)
+    }
+    val listedIds = candidates.values.flatMapTo(mutableSetOf()) { it.keys }
+    val rows = allGuideRows(dao, nowSeconds, nowSeconds + 1, (sportsChannelIds + listedIds).distinct())
+        .filter { it.startTimestamp <= nowSeconds && it.stopTimestamp > nowSeconds }
+    val airing = rows.groupBy { it.channelId }
+    val live = board.fixtures.filter { it.status.isLive }
+    val matched = withContext(Dispatchers.Default) { SportsChannelMatcher.match(live, rows, channelNames) }
     val matches = board.fixtures.map { fixture ->
+        val kickoff = fixture.kickoff / 1000
         val verified = matched[fixture.id]?.channels.orEmpty()
-            .filter { it.isVerified && channelById.containsKey(it.channelId) }
+            .filter {
+                it.isVerified && it.stopTimestamp > kickoff && it.startTimestamp <= kickoff + 30 * 60 &&
+                    channelById.containsKey(it.channelId)
+            }
+        val guideTitles = verified.associate { it.channelId to it.programmeTitle }
+        val broadcasts = candidates[fixture.id].orEmpty().filter { (channelId, _) ->
+            channelId !in guideTitles && SportsBroadcastMatcher.acceptsGuide(fixture, airing[channelId].orEmpty())
+        }
         SportsMatchItem(
             fixture = fixture,
-            channels = verified.mapNotNull { channelById[it.channelId] },
-            guideTitles = verified.associate { it.channelId to it.programmeTitle }
+            channels = (guideTitles.keys + broadcasts.keys).mapNotNull(channelById::get),
+            guideTitles = guideTitles,
+            broadcastNames = broadcasts.mapValues { it.value.name }
         )
     }
+    android.util.Log.i(TAG_MATCH, "board: ${matches.size} fixtures, ${rows.size} active guide rows; " +
+        "${matches.count { it.guideTitles.isNotEmpty() }} matched by guide, " +
+        "${matches.count { it.broadcastNames.isNotEmpty() }} with ESPN TV candidates")
     return SportsScreenData(
         matches = matches,
         guide = guideItems(rows, now / 1000, sportsChannelIds.toHashSet(), matched, channelById),
@@ -280,6 +302,10 @@ private fun MainActivity.watchSportsMatch(item: SportsMatchItem) {
     }
 }
 
+private fun MainActivity.sourceEvidence(item: SportsMatchItem, channel: Channel): String? =
+    item.guideTitles[channel.id]?.let { getString(R.string.sports_guide_says, it) }
+        ?: item.broadcastNames[channel.id]?.let { getString(R.string.sx_espn_lists, it) }
+
 private fun MainActivity.sourceRow(channel: Channel, evidence: String?, onPick: () -> Unit): View {
     val row = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -291,7 +317,7 @@ private fun MainActivity.sourceRow(channel: Channel, evidence: String?, onPick: 
     }
     row.addView(label(channel.name, 16f, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
     evidence?.takeIf { it.isNotBlank() }?.let {
-        row.addView(label(getString(R.string.sports_guide_says, it), 13f).apply {
+        row.addView(label(it, 13f).apply {
             setTextColor(color(R.color.text_secondary)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         })
     }
@@ -306,14 +332,14 @@ private fun MainActivity.showSportsSourcePicker(item: SportsMatchItem) {
     }
     lateinit var dialog: AlertDialog
     item.channels.forEachIndexed { index, channel ->
-        container.addView(sourceRow(channel, item.guideTitles[channel.id]) {
+        container.addView(sourceRow(channel, sourceEvidence(item, channel)) {
             dialog.dismiss()
             playItem(channel, item.channels.filter { it.id != channel.id })
         }, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(6) })
     }
     dialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.sx_pick_source))
-        .setView(container)
+        .setView(android.widget.ScrollView(this).apply { addView(container) })
         .setNegativeButton(getString(R.string.sx_close), null)
         .create()
     dialog.setOnShowListener { container.getChildAt(0)?.requestFocus() }
@@ -339,12 +365,14 @@ internal fun MainActivity.showSportsDetails(item: SportsMatchItem) {
     line(sportsScreen?.statusLabel(f).orEmpty(), 15f, true, if (f.status.isLive) R.color.live_red else R.color.text_primary)
     line(getString(R.string.sx_kickoff, SimpleDateFormat("EEEE d MMM, HH:mm", Locale.getDefault()).format(Date(f.kickoff))))
     line(getString(R.string.sx_broadcasts), 16f, true, R.color.text_primary)
+    val listed = f.broadcasts.map { it.name }.distinct()
+    if (listed.isNotEmpty()) line(getString(R.string.sx_espn_lists, listed.joinToString(", ")), 14f)
     lateinit var dialog: AlertDialog
     if (item.channels.isEmpty()) {
         line(getString(R.string.sx_no_source_caption), 14f)
     } else {
         item.channels.forEach { channel ->
-            body.addView(sourceRow(channel, item.guideTitles[channel.id]) {
+            body.addView(sourceRow(channel, sourceEvidence(item, channel)) {
                 dialog.dismiss()
                 playItem(channel, item.channels.filter { it.id != channel.id })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
@@ -368,15 +396,6 @@ internal fun MainActivity.showSportsDetails(item: SportsMatchItem) {
 }
 
 // ── guide matching ────────────────────────────────────────────────────
-
-/** The guide window a day's matching uses: last evening to the small hours after tonight. */
-private fun sportsGuideWindow(): Pair<Long, Long> {
-    val now = System.currentTimeMillis()
-    val dayStart = SportsTime.localDayStart(now)
-    // Last evening's late games through tonight's: wide enough for every kick-off on the board,
-    // narrow enough that a 400-channel sports lineup is read in full rather than truncated.
-    return (dayStart - 4 * 3600_000L) / 1000 to (SportsTime.plusDays(dayStart, 1) + 4 * 3600_000L) / 1000
-}
 
 private suspend fun guideRows(
     dao: com.lumora.data.local.dao.EpgProgramDao,
@@ -408,13 +427,7 @@ private suspend fun allGuideRows(
     android.util.Log.i(TAG_MATCH, "guide candidates: ${byShape.size} fixture-shaped, ${byChannel.size} on ${sportsChannelIds.size} sports channels")
     if (byShape.isEmpty()) return byChannel
     if (byChannel.isEmpty()) return byShape
-    val seen = HashSet<Long>()
-    val out = ArrayList<EpgProgramRow>(byShape.size + byChannel.size)
-    for (row in byShape + byChannel) {
-        val key = (row.channelId.hashCode().toLong() shl 32) xor row.startTimestamp
-        if (seen.add(key)) out.add(row)
-    }
-    return out
+    return (byShape + byChannel).distinctBy { it.channelId to it.startTimestamp }
 }
 
 /** Guide listings no verified fixture covers, on channels the user has. */
@@ -450,57 +463,6 @@ private fun MainActivity.guideItems(
                 sport = event.sport
             )
         }
-}
-
-/** One line per load on what the guide verified - `adb logcat -s SportsMatch`. */
-private fun logSportsMatching(
-    board: SportsDayBoard,
-    matched: Map<String, SportsChannelMatcher.FixtureChannels>,
-    channelById: Map<String, Channel>,
-    rowCount: Int
-) {
-    if (board.fixtures.isEmpty()) return
-    var verified = 0
-    var weak = 0
-    for (fixture in board.fixtures) {
-        val showings = matched[fixture.id]?.channels.orEmpty().filter { channelById.containsKey(it.channelId) }
-        when {
-            showings.any { it.isVerified } -> verified++
-            showings.isNotEmpty() -> weak++
-        }
-    }
-    android.util.Log.i(
-        TAG_MATCH,
-        "board: ${board.fixtures.size} fixtures, $rowCount guide rows -> verified=$verified weakOnly=$weak none=${board.fixtures.size - verified - weak}"
-    )
-}
-
-/**
- * For each match with no verified channel: the guide rows that name either side, so a miss can be
- * told apart (guide never lists it vs. it lists it in a shape the matcher rejects) -
- * `adb logcat -s SportsMatch`.
- */
-private fun logUnmatchedEvidence(
-    board: SportsDayBoard,
-    matched: Map<String, SportsChannelMatcher.FixtureChannels>,
-    rows: List<EpgProgramRow>,
-    channelNames: Map<String, String>
-) {
-    fun key(s: String) = s.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.trim()
-    for (fixture in board.fixtures) {
-        if (matched[fixture.id]?.channels.orEmpty().any { it.isVerified }) continue
-        val sides = listOfNotNull(fixture.home, fixture.away, fixture.homeShort, fixture.awayShort).map(::key).filter { it.length >= 5 }
-        val hits = rows.asSequence().filter { row ->
-            val text = key(row.title + " " + row.description.orEmpty())
-            sides.any { it in text }
-        }.take(3).toList()
-        android.util.Log.i(
-            TAG_MATCH,
-            "  miss ${fixture.home} v ${fixture.away} (${fixture.league}): " +
-                if (hits.isEmpty()) "guide never names either side"
-                else hits.joinToString(" | ") { "${channelNames[it.channelId] ?: it.channelId}: ${it.title.take(60)} / ${it.description.orEmpty().take(80)}" }
-        )
-    }
 }
 
 /** Sport-looking channel, by the same keyword the Live TV Sports bucket groups on. */

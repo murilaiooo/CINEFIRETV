@@ -324,7 +324,6 @@
     <string name="sports_empty_day">На сегодня матчи не найдены</string>
     <string name="sports_empty_day_caption">Спортивные источники настроены, но на сегодня матчей в них нет.</string>
     <string name="sports_no_feeds">Спортивный источник не настроен</string>
-    <string name="sports_no_feeds_caption">Добавьте ключ API-Sports или SportAPI.ai в сборку (или спортивный источник EPG в разделе «Настройки \u203a Источники EPG») — и вкладка заполнится сама. До тех пор она показывает спорт в прямом эфире, о котором уже знает ваша программа.</string>
     <string name="sports_on_now">Спорт в прямом эфире на ваших каналах</string>
     <string name="sports_no_guide">Сейчас в программе ничего не похоже на спорт в прямом эфире. Добавьте источник EPG в разделе «Настройки \u203a Источники EPG» — курируемый M3U-гид охватывает крупные спортивные каналы.</string>
     <string name="sports_section_live">Сейчас в эфире</string>
@@ -349,14 +348,11 @@
     <string name="sports_finished">ЗАВЕРШЁН</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Спорт</string>
-    <string name="sports_settings_subtitle">Вкладка «Спорт» перечисляет матчи на сегодня и канал каждого из них, сопоставленный с вашими источниками EPG. Матчи поступают из API-Sports и SportAPI.ai; ключи встроены в приложение, так что входить здесь никуда не нужно.</string>
-    <string name="sports_settings_subtitle_with_keys">Матчи на сегодня поступают из %1$s. Канал для каждой строки сопоставляется с вашими источниками EPG, поэтому матч можно найти только на канале, который охватывает ваша программа.</string>
-    <string name="sports_settings_sport_feed">через API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Матчи на сегодня поступают из %1$s.</string>
     <string name="sports_settings_show_tab">Показывать вкладку «Спорт»</string>
     <string name="sports_settings_show_tab_caption">Вкладка появляется только после настройки IPTV-провайдера с прямыми каналами — она сопоставляет матчи с вашими каналами, поэтому без него ей нечего показывать.</string>
     <string name="sports_settings_needs_provider">Провайдер IPTV с прямыми каналами не настроен, поэтому вкладка скрыта. Добавьте его в разделе «Провайдеры» (Xtream Codes, M3U или Stalker) — и вкладка появится в панели вкладок рядом с «Прямым эфиром».</string>
     <string name="sports_settings_sports">Спорт для отображения</string>
-    <string name="sports_settings_no_keys">В этой сборке нет ключей спортивных API, поэтому вкладка может показать только то, что ваша программа помечает как спорт в прямом эфире.</string>
     <string name="sports_settings_guide">Сопоставление каналов</string>
     <string name="sports_settings_guide_caption">Матчи сопоставляются с каналами по названиям программ в вашем EPG. Курируемый M3U-гид охватывает крупные спортивные каналы и использует те же tvg-id, что и большинство курируемых плейлистов.</string>
     <string name="sports_settings_add_guide">Добавить курируемый M3U-гид</string>

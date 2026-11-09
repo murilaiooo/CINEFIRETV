@@ -2,6 +2,7 @@
 package com.lumora.sports
 
 import java.text.SimpleDateFormat
+import java.text.ParsePosition
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -13,25 +14,22 @@ import java.util.TimeZone
  * java.time is off the table - it needs API 26 and this app supports 25 - so everything here is
  * [SimpleDateFormat] and [Calendar], exactly like the rest of the codebase's date work.
  *
- * The day boundary is the part worth being careful about. The two providers key their day feeds
- * on different calendars (API-Sports on UTC, sportapi.ai on Central European time), while the
- * board itself is "today" in the user's own zone - so a fixture is asked for by a calendar date
- * and then *kept* or dropped by whether its kick-off actually falls inside the local day. That
- * is also why the neighbouring calendar day has to be fetched at all: at UTC+1, the local day
- * starts an hour before UTC's, and a 00:30 local tip-off in the NBA is filed under the previous
- * date by both feeds.
+ * Scoreboard dates use ESPN's Eastern calendar or SportAPI.ai's Central European calendar.
+ * The display day is always local to the viewer.
  */
 internal object SportsTime {
 
     private const val DAY_KEY = "yyyy-MM-dd"
 
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+    val ESPN: TimeZone = TimeZone.getTimeZone("America/New_York")
     private val CENTRAL_EUROPEAN: TimeZone = TimeZone.getTimeZone("Europe/Paris")
 
     /** Shapes the two feeds stamp their kickoffs in, most specific first. */
     private val ISO_PATTERNS = listOf(
         "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
         "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mmXXX",
         "yyyy-MM-dd'T'HH:mm:ss'Z'",
         "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
         "yyyy-MM-dd'T'HH:mm:ss",
@@ -75,18 +73,19 @@ internal object SportsTime {
     fun isSameLocalDay(millis: Long, other: Long): Boolean =
         localDayStart(millis) == localDayStart(other)
 
-    /**
-     * Which calendar dates to ask a provider for so that every fixture in the local day is in
-     * one of them: the local date, plus the one on the side the local day overhangs. East of
-     * UTC that overhang is the previous date (a 00:30 UK tip-off is filed under yesterday);
-     * west of it, tomorrow's. At UTC exactly the two calendars coincide and one date is enough.
-     */
-    fun feedDates(nowMillis: Long): List<String> {
-        val offsetMinutes = TimeZone.getDefault().getOffset(nowMillis) / 60_000
-        val local = localDayKey(nowMillis)
-        if (offsetMinutes == 0) return listOf(local)
-        val neighbour = if (offsetMinutes > 0) plusDays(nowMillis, -1) else plusDays(nowMillis, 1)
-        return listOf(local, localDayKey(neighbour)).distinct()
+    fun sportApiDates(nowMillis: Long): List<String> = feedDates(nowMillis, CENTRAL_EUROPEAN)
+
+    /** Include each provider date touched by the local day, including DST transition days. */
+    fun feedDates(nowMillis: Long, providerZone: TimeZone): List<String> {
+        val start = localDayStart(nowMillis)
+        val end = plusDays(start, 1) - 1
+        val calendar = Calendar.getInstance(providerZone).apply { timeInMillis = localDayStart(start, providerZone) }
+        return buildList {
+            while (calendar.timeInMillis <= end) {
+                add(format(calendar.timeInMillis, providerZone, DAY_KEY))
+                calendar.add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
     }
 
     /** Parses one of [ISO_PATTERNS]; a stamp with no zone marker is read as [defaultZone]. */
@@ -94,10 +93,12 @@ internal object SportsTime {
         if (value.isNullOrBlank() || value == "null") return null
         val text = value.trim()
         for (pattern in ISO_PATTERNS) {
-            val parsed = runCatching {
-                SimpleDateFormat(pattern, Locale.US).apply { timeZone = defaultZone }.parse(text)?.time
-            }.getOrNull()
-            if (parsed != null) return parsed
+            val position = ParsePosition(0)
+            val parsed = SimpleDateFormat(pattern, Locale.US).apply {
+                timeZone = defaultZone
+                isLenient = false
+            }.parse(text, position)
+            if (parsed != null && position.index == text.length) return parsed.time
         }
         return null
     }

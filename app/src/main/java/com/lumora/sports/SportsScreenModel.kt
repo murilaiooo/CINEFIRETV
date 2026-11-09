@@ -4,15 +4,16 @@ package com.lumora.sports
 import com.lumora.model.Channel
 
 /**
- * A fixture from the feeds, with the channels of the user's own lineup that the guide verified
- * as carrying it (strongest evidence first). An empty [channels] list is a real state: the match
+ * A fixture from the feeds with streams from the user's lineup (strongest evidence first).
+ * An empty [channels] list is a real state: the match
  * is shown with its information and no playback source.
  */
 data class SportsMatchItem(
     val fixture: SportsFixture,
     val channels: List<Channel>,
     /** channelId -> the guide programme title that matched, shown as the evidence. */
-    val guideTitles: Map<String, String> = emptyMap()
+    val guideTitles: Map<String, String> = emptyMap(),
+    val broadcastNames: Map<String, String> = emptyMap()
 ) {
     val key: String get() = "match:${fixture.id}"
     val playable: Boolean get() = channels.isNotEmpty()

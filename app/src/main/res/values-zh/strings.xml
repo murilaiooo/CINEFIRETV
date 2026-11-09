@@ -314,7 +314,6 @@
     <string name="sports_empty_day">今天没有找到比赛</string>
     <string name="sports_empty_day_caption">已配置体育数据源，但今天没有列出赛事。</string>
     <string name="sports_no_feeds">未配置体育数据源</string>
-    <string name="sports_no_feeds_caption">在构建中加入 API-Sports 或 SportAPI.ai 密钥（或在设置 \u203a EPG 源中添加体育 EPG 源），此标签页就会自动填充。在此之前，它只会列出节目单已收录的直播体育内容。</string>
     <string name="sports_on_now">你频道上的直播体育</string>
     <string name="sports_no_guide">节目单中目前没有直播体育内容。请在设置 \u203a EPG 源中添加 EPG 源 - 精选 M3U 节目单覆盖了各大体育频道。</string>
     <string name="sports_section_live">进行中</string>
@@ -339,14 +338,11 @@
     <string name="sports_finished">完场</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">体育</string>
-    <string name="sports_settings_subtitle">体育标签页列出今日赛事以及每场比赛所在的频道，频道从你的 EPG 源匹配得出。赛事数据来自 API-Sports 和 SportAPI.ai；密钥已内置在应用中，无需在此登录。</string>
-    <string name="sports_settings_subtitle_with_keys">今日比赛来自 %1$s。每一行的频道都从你的 EPG 源中匹配，因此只有在节目单覆盖的频道上才能找到赛事。</string>
-    <string name="sports_settings_sport_feed">通过 API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">今日比赛来自 %1$s。</string>
     <string name="sports_settings_show_tab">显示体育标签页</string>
     <string name="sports_settings_show_tab_caption">只有在设置了带直播频道的 IPTV 提供商后，标签页才会出现 - 它按你的频道列出比赛，没有提供商就没有内容可显示。</string>
     <string name="sports_settings_needs_provider">尚未设置带直播频道的 IPTV 提供商，因此该标签页已隐藏。在提供商中添加一个（Xtream Codes、M3U 或 Stalker），它就会出现在直播电视旁的标签栏中。</string>
     <string name="sports_settings_sports">要列出的体育项目</string>
-    <string name="sports_settings_no_keys">此构建未内置体育 API 密钥，因此标签页只能显示节目单中列为直播体育的内容。</string>
     <string name="sports_settings_guide">频道匹配</string>
     <string name="sports_settings_guide_caption">赛事通过 EPG 中的节目名称匹配到频道。精选 M3U 节目单覆盖各大体育频道，并使用与大多数精选播放列表相同的 tvg-id。</string>
     <string name="sports_settings_add_guide">添加精选 M3U 节目单</string>

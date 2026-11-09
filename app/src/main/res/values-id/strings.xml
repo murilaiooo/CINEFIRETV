@@ -315,7 +315,6 @@
     <string name="sports_empty_day">Tidak ada pertandingan untuk hari ini</string>
     <string name="sports_empty_day_caption">Feed olahraga sudah dikonfigurasi, tetapi tidak ada jadwal yang terdaftar untuk hari ini.</string>
     <string name="sports_no_feeds">Belum ada feed olahraga yang dikonfigurasi</string>
-    <string name="sports_no_feeds_caption">Tambahkan kunci API-Sports atau SportAPI.ai ke build (atau sumber EPG olahraga di Pengaturan \u203a Sumber EPG) dan tab ini akan terisi sendiri. Sementara itu, tab ini menampilkan olahraga langsung yang sudah diketahui panduan Anda.</string>
     <string name="sports_on_now">Olahraga langsung di saluran Anda</string>
     <string name="sports_no_guide">Tidak ada yang tampak seperti olahraga langsung di panduan saat ini. Tambahkan sumber EPG di Pengaturan \u203a Sumber EPG - panduan M3U terkurasi mencakup saluran olahraga besar.</string>
     <string name="sports_section_live">Sedang berlangsung</string>
@@ -340,14 +339,11 @@
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Olahraga</string>
-    <string name="sports_settings_subtitle">Tab Olahraga mencantumkan jadwal pertandingan hari ini dan saluran untuk masing-masing, dicocokkan dari sumber EPG Anda. Jadwal pertandingan berasal dari API-Sports dan SportAPI.ai; kuncinya sudah terpasang di aplikasi, jadi tidak ada proses masuk yang diperlukan di sini.</string>
-    <string name="sports_settings_subtitle_with_keys">Pertandingan hari ini berasal dari %1$s. Saluran setiap baris dicocokkan dari sumber EPG Anda, jadi pertandingan hanya dapat ditemukan di saluran yang tercakup panduan Anda.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Pertandingan hari ini berasal dari %1$s.</string>
     <string name="sports_settings_show_tab">Tampilkan tab Olahraga</string>
     <string name="sports_settings_show_tab_caption">Tab hanya muncul setelah penyedia IPTV dengan saluran langsung disiapkan - tab ini menampilkan pertandingan menurut saluran Anda, jadi tidak ada yang bisa ditampilkan tanpa penyedia.</string>
     <string name="sports_settings_needs_provider">Belum ada penyedia IPTV dengan saluran langsung yang disiapkan, jadi tab ini disembunyikan. Tambahkan salah satunya di Penyedia (Xtream Codes, M3U, atau Stalker) dan tab akan muncul di bilah tab di samping TV langsung.</string>
     <string name="sports_settings_sports">Olahraga yang ditampilkan</string>
-    <string name="sports_settings_no_keys">Build ini tidak menyertakan kunci API olahraga, jadi tab hanya dapat menampilkan apa yang terdaftar sebagai olahraga langsung di panduan Anda.</string>
     <string name="sports_settings_guide">Pencocokan saluran</string>
     <string name="sports_settings_guide_caption">Pertandingan dicocokkan ke saluran melalui judul program di EPG Anda. Panduan M3U terkurasi mencakup saluran olahraga besar dan menggunakan tvg-id yang sama seperti sebagian besar daftar putar terkurasi.</string>
     <string name="sports_settings_add_guide">Tambahkan panduan M3U terkurasi</string>

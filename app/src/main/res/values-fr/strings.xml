@@ -325,7 +325,6 @@
     <string name="sports_empty_day">Aucun match trouvé pour aujourd\'hui</string>
     <string name="sports_empty_day_caption">Des flux sportifs sont configurés, mais aucun match n\'est programmé aujourd\'hui.</string>
     <string name="sports_no_feeds">Aucun flux sportif configuré</string>
-    <string name="sports_no_feeds_caption">Ajoutez une clé API-Sports ou SportAPI.ai à la compilation (ou une source EPG sportive sous Paramètres \u203a Sources EPG) et cet onglet se remplit tout seul. En attendant, il liste le sport en direct que votre guide connaît déjà.</string>
     <string name="sports_on_now">Sport en direct sur vos chaînes</string>
     <string name="sports_no_guide">Rien dans le guide ne ressemble à du sport en direct pour le moment. Ajoutez une source EPG sous Paramètres \u203a Sources EPG - le guide M3U sélectionné couvre les grandes chaînes sportives.</string>
     <string name="sports_section_live">En direct</string>
@@ -350,14 +349,11 @@
     <string name="sports_finished">Terminé</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sports</string>
-    <string name="sports_settings_subtitle">L\'onglet Sports liste les matchs du jour et la chaîne sur laquelle chacun est diffusé, mis en correspondance depuis vos sources EPG. Les matchs proviennent d\'API-Sports et de SportAPI.ai ; les clés sont intégrées à l\'application, aucun identifiant n\'est donc à saisir ici.</string>
-    <string name="sports_settings_subtitle_with_keys">Les matchs du jour proviennent de %1$s. La chaîne de chaque ligne est mise en correspondance depuis vos sources EPG, donc un match ne peut être trouvé que sur une chaîne couverte par votre guide.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Les matchs du jour proviennent de %1$s.</string>
     <string name="sports_settings_show_tab">Afficher l\'onglet Sports</string>
     <string name="sports_settings_show_tab_caption">L\'onglet n\'apparaît qu\'une fois un fournisseur IPTV avec des chaînes en direct configuré - il associe les matchs à vos chaînes, il n\'a donc rien à montrer sans lui.</string>
     <string name="sports_settings_needs_provider">Aucun fournisseur IPTV avec des chaînes en direct n\'est configuré, l\'onglet est donc masqué. Ajoutez-en un sous Fournisseurs (Xtream Codes, M3U ou Stalker) et il apparaît dans la barre d\'onglets à côté de TV en direct.</string>
     <string name="sports_settings_sports">Sports à lister</string>
-    <string name="sports_settings_no_keys">Cette compilation n\'embarque aucune clé d\'API sportive, l\'onglet ne peut donc montrer que ce que votre guide liste comme sport en direct.</string>
     <string name="sports_settings_guide">Correspondance des chaînes</string>
     <string name="sports_settings_guide_caption">Les matchs sont associés aux chaînes via les titres des programmes de votre EPG. Le guide M3U sélectionné couvre les grandes chaînes sportives et utilise les mêmes tvg-ids que la plupart des listes sélectionnées.</string>
     <string name="sports_settings_add_guide">Ajouter le guide M3U sélectionné</string>

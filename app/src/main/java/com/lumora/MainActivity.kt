@@ -2378,11 +2378,15 @@ class MainActivity : AppCompatActivity() {
         }
         // Inside Catch Up, "up a level" is the crumb, not a scroll position.
         if (showingCatchup && catchupBack()) return
+        if (showingSports) {
+            sportsScreen?.focusTop()
+            return
+        }
         val content = activeContentList()
         content.scrollToPosition(0)
         // No rail to focus when the sidebar is hidden (collapsed / Downloads-style) - focus
         // the content instead, same as the non-categorized panes below.
-        if (showingCatchup || showingDiscover || showingDownloads || showingSports || binding.categorySidebar.visibility != View.VISIBLE) {
+        if (showingCatchup || showingDiscover || showingDownloads || binding.categorySidebar.visibility != View.VISIBLE) {
             // A shelf row is not itself focusable - land on its first card, not its header.
             if (content.adapter is ShelfAdapter) focusFirstShelfCard(content) else focusFirstItemWhenReady(content)
             return

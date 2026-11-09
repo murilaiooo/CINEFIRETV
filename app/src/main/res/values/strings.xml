@@ -76,7 +76,6 @@
     <string name="sports_no_upcoming">No upcoming games</string>
     <string name="sports_no_upcoming_caption">The feeds list nothing more for today.</string>
     <string name="sports_no_feeds">No sports feed configured</string>
-    <string name="sports_no_feeds_caption">Add an API-Sports or SportAPI.ai key in the build (or a sports EPG source under Settings \u203a EPG Sources) and this tab fills itself in. Until then it lists the live sport your guide already knows about.</string>
     <string name="sports_on_now">Live sport on your channels</string>
     <string name="sports_no_guide">Nothing in the guide looks like live sport right now. Add an EPG source under Settings \u203a EPG Sources - the curated M3U guide covers the big sports channels.</string>
     <string name="sports_mode_today">Today</string>
@@ -109,14 +108,11 @@
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sports</string>
-    <string name="sports_settings_subtitle">The Sports tab lists today\'s fixtures and the channel each one is on, matched from your EPG sources. Fixtures come from API-Sports and SportAPI.ai. You can add your own SportAPI.ai key in Settings.</string>
-    <string name="sports_settings_subtitle_with_keys">Today\'s games come from %1$s. Every row\'s channel is matched out of your EPG sources, so a fixture can only be found on a channel your guide covers.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Today\'s games come from %1$s. Channels are matched using your guide and ESPN TV listings.</string>
     <string name="sports_settings_show_tab">Show the Sports tab</string>
     <string name="sports_settings_show_tab_caption">The tab only appears once an IPTV provider with live channels is set up - it lists games against your channels, so it has nothing to show without one.</string>
     <string name="sports_settings_needs_provider">No IPTV provider with live channels is set up, so the tab is hidden. Add one under Providers (Xtream Codes, M3U or Stalker) and it appears in the tab bar beside Live TV.</string>
     <string name="sports_settings_sports">Sports to list</string>
-    <string name="sports_settings_no_keys">No sports API key is configured. Add a SportAPI.ai key below to see football fixtures.</string>
     <string name="sports_settings_key_add">Add SportAPI.ai API key</string>
     <string name="sports_settings_key_change">SportAPI.ai key saved (change or remove)</string>
     <string name="sports_settings_key_title">SportAPI.ai API key</string>
@@ -620,7 +616,8 @@
     <string name="sx_starts_in">In %1$d min</string>
     <string name="sx_until">Until %1$s</string>
     <string name="sx_no_source">No verified broadcast</string>
-    <string name="sx_no_source_caption">None of your channels lists this match in its TV guide, so there is nothing to play yet. The match stays here with its live information.</string>
+    <string name="sx_no_source_caption">No source in your channel list is available to play this match right now.</string>
+    <string name="sx_espn_lists">Listed by ESPN: %1$s</string>
     <string name="sx_on_channel">On %1$s</string>
     <string name="sx_channels_more">%1$s +%2$d</string>
     <string name="sx_broadcasts">Verified broadcasts</string>
@@ -635,8 +632,8 @@
     <string name="sx_empty_title">Nothing on right now</string>
     <string name="sx_empty_caption">No matches or live sport were found for today in this category.</string>
     <string name="sx_empty_live">No matches in play right now.</string>
-    <string name="sx_no_feeds_caption">No match data source is configured. Add a SportAPI.ai key in Settings › Sports to see scores and fixtures.</string>
-    <string name="sx_feed_issue">%1$s is unavailable right now, so some sports may be missing.</string>
+    <string name="sx_no_feeds_caption">Enable a sport in Settings › Sports to see scores and fixtures.</string>
+    <string name="sx_feed_issue">Some results from %1$s are temporarily unavailable.</string>
     <string name="sx_featured_live">Featured live match</string>
     <string name="sx_featured_next">Featured upcoming match</string>
     <string name="sx_featured_tv">On air now</string>

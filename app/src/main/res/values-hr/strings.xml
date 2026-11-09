@@ -319,7 +319,6 @@
     <string name="sports_empty_day">Nema pronađenih utakmica za danas</string>
     <string name="sports_empty_day_caption">Sportski izvori su konfigurirani, ali danas ne navode nijednu utakmicu.</string>
     <string name="sports_no_feeds">Nema konfiguriranog sportskog izvora</string>
-    <string name="sports_no_feeds_caption">Dodajte API-Sports ili SportAPI.ai ključ u build (ili sportski EPG izvor u Postavke \u203a EPG izvori) i ova kartica popunit će se sama. Do tada prikazuje sport uživo koji vaš vodič već poznaje.</string>
     <string name="sports_on_now">Sport uživo na vašim kanalima</string>
     <string name="sports_no_guide">Ništa u vodiču trenutačno ne izgleda kao sport uživo. Dodajte EPG izvor u Postavke \u203a EPG izvori - odabrani M3U vodič pokriva velike sportske kanale.</string>
     <string name="sports_section_live">Uživo sada</string>
@@ -344,14 +343,11 @@
     <string name="sports_finished">KRAJ</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Kartica Sport prikazuje današnje utakmice i kanal na kojem je svaka, povezane iz vaših EPG izvora. Utakmice dolaze s API-Sports i SportAPI.ai; ključevi su ugrađeni u aplikaciju pa se ovdje ne treba nigdje prijavljivati.</string>
-    <string name="sports_settings_subtitle_with_keys">Današnje utakmice dolaze s %1$s. Kanal svakog retka povezuje se iz vaših EPG izvora, pa se utakmica može pronaći samo na kanalu koji vaš vodič pokriva.</string>
-    <string name="sports_settings_sport_feed">putem API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Današnje utakmice dolaze s %1$s.</string>
     <string name="sports_settings_show_tab">Prikaži karticu Sport</string>
     <string name="sports_settings_show_tab_caption">Kartica se pojavljuje tek kad je postavljen IPTV pružatelj s kanalima uživo - prikazuje utakmice prema vašim kanalima pa bez njega nema što prikazati.</string>
     <string name="sports_settings_needs_provider">Nije postavljen nijedan IPTV pružatelj s kanalima uživo pa je kartica skrivena. Dodajte ga u Pružatelji (Xtream Codes, M3U ili Stalker) i pojavit će se u traci kartica pokraj TV-a uživo.</string>
     <string name="sports_settings_sports">Sportovi za prikaz</string>
-    <string name="sports_settings_no_keys">Ova verzija ne sadrži sportske API ključeve pa kartica može prikazati samo ono što vaš vodič navodi kao sport uživo.</string>
     <string name="sports_settings_guide">Povezivanje kanala</string>
     <string name="sports_settings_guide_caption">Utakmice se povezuju s kanalima preko naslova programa u vašem EPG-u. Odabrani M3U vodič pokriva velike sportske kanale i koristi iste tvg-id oznake kao većina odabranih popisa.</string>
     <string name="sports_settings_add_guide">Dodaj odabrani M3U vodič</string>

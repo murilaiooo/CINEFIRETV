@@ -62,14 +62,11 @@ internal fun MainActivity.wireSportsPane(dialogView: View) {
     val rows = dialogView.findViewById<LinearLayout>(R.id.settingsSportsRows) ?: return
     val subtitle = dialogView.findViewById<TextView>(R.id.settingsSportsSubtitle)
     val configured = com.lumora.sports.SportsConfig.configuredSports()
-    val feeds = if (configured.isEmpty()) {
-        getString(R.string.sports_settings_no_keys)
-    } else {
-        getString(
-            R.string.sports_settings_subtitle_with_keys,
-            configured.joinToString(", ") { getString(it.labelRes) }
-        )
-    }
+    val hasSecondaryFeed = com.lumora.sports.SportsConfig.sportApiKeys().isNotEmpty()
+    val feeds = getString(
+        R.string.sports_settings_subtitle_with_keys,
+        if (hasSecondaryFeed) "ESPN · SportAPI.ai" else "ESPN"
+    )
     // Why the tab is missing is worth saying here rather than leaving a switch that appears to
     // do nothing: without a live IPTV provider the tab stays hidden no matter how it is set.
     subtitle?.text = if (hasLiveIptvProvider()) {
@@ -106,7 +103,7 @@ internal fun MainActivity.wireSportsPane(dialogView: View) {
             val enabled = sport in com.lumora.sports.SportsConfig.enabledSports(prefs)
             rows.addView(sportsToggleRow(
                 title = getString(sport.labelRes),
-                subtitle = getString(R.string.sports_settings_sport_feed),
+                subtitle = if (sport.sportApi && hasSecondaryFeed) "ESPN · SportAPI.ai" else "ESPN",
                 checked = enabled
             ) { checked ->
                 val current = com.lumora.sports.SportsConfig.enabledSports(prefs).toMutableSet()

@@ -322,7 +322,6 @@
     <string name="sports_empty_day">Geen wedstrijden gevonden voor vandaag</string>
     <string name="sports_empty_day_caption">Sportfeeds zijn ingesteld, maar vermelden vandaag geen wedstrijden.</string>
     <string name="sports_no_feeds">Geen sportfeed ingesteld</string>
-    <string name="sports_no_feeds_caption">Voeg een API-Sports- of SportAPI.ai-sleutel toe in de build (of een sport-EPG-bron onder Instellingen \u203a EPG-bronnen) - dan vult dit tabblad zichzelf. Tot dan toont het de live-sport die je gids al kent.</string>
     <string name="sports_on_now">Live-sport op je kanalen</string>
     <string name="sports_no_guide">Niets in de gids lijkt nu op live-sport. Voeg een EPG-bron toe onder Instellingen \u203a EPG-bronnen - de samengestelde M3U-gids dekt de grote sportzenders.</string>
     <string name="sports_section_live">Nu live</string>
@@ -347,14 +346,11 @@
     <string name="sports_finished">Afgelopen</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Het tabblad Sport toont de wedstrijden van vandaag en het kanaal waarop ze te zien zijn, afgestemd op je EPG-bronnen. Wedstrijden komen van API-Sports en SportAPI.ai; de sleutels zijn ingebouwd in de app, dus je hoeft je hier niets aan te melden.</string>
-    <string name="sports_settings_subtitle_with_keys">De wedstrijden van vandaag komen van %1$s. Het kanaal van elke rij wordt bepaald uit je EPG-bronnen, dus een wedstrijd is alleen te vinden op een kanaal dat je gids dekt.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">De wedstrijden van vandaag komen van %1$s.</string>
     <string name="sports_settings_show_tab">Tabblad Sport tonen</string>
     <string name="sports_settings_show_tab_caption">Het tabblad verschijnt pas zodra een IPTV-provider met live-kanalen is ingesteld - het toont wedstrijden bij je kanalen, dus zonder provider is er niets te tonen.</string>
     <string name="sports_settings_needs_provider">Er is geen IPTV-provider met live-kanalen ingesteld, dus het tabblad is verborgen. Voeg er een toe onder Providers (Xtream Codes, M3U of Stalker) en het verschijnt in de tabbalk naast Live-tv.</string>
     <string name="sports_settings_sports">Sporten om te tonen</string>
-    <string name="sports_settings_no_keys">Deze build bevat geen sport-API-sleutels, dus het tabblad kan alleen tonen wat je gids als live-sport vermeldt.</string>
     <string name="sports_settings_guide">Kanaalkoppeling</string>
     <string name="sports_settings_guide_caption">Wedstrijden worden via programmatitels in je EPG aan kanalen gekoppeld. De samengestelde M3U-gids dekt de grote sportzenders en gebruikt dezelfde tvg-id\'s als de meeste samengestelde afspeellijsten.</string>
     <string name="sports_settings_add_guide">Samengestelde M3U-gids toevoegen</string>

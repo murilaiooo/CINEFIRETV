@@ -324,7 +324,6 @@
     <string name="sports_empty_day">На сьогодні матчів не знайдено</string>
     <string name="sports_empty_day_caption">Спортивні джерела налаштовано, але на сьогодні матчів у них немає.</string>
     <string name="sports_no_feeds">Спортивне джерело не налаштовано</string>
-    <string name="sports_no_feeds_caption">Додайте ключ API-Sports або SportAPI.ai у збірці (або спортивне джерело EPG у розділі «Налаштування \u203a Джерела EPG») — і вкладка заповниться сама. До того часу вона показує спорт наживо, про який уже знає ваша телепрограма.</string>
     <string name="sports_on_now">Спорт наживо на ваших каналах</string>
     <string name="sports_no_guide">Зараз у телепрограмі нічого не схоже на спорт наживо. Додайте джерело EPG у розділі «Налаштування \u203a Джерела EPG» — дібраний M3U-гід охоплює великі спортивні канали.</string>
     <string name="sports_section_live">Зараз наживо</string>
@@ -349,14 +348,11 @@
     <string name="sports_finished">ЗАВЕРШЕНО</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Спорт</string>
-    <string name="sports_settings_subtitle">Вкладка «Спорт» показує матчі на сьогодні та канал кожного з них, зіставлений із вашими джерелами EPG. Матчі надходять із API-Sports і SportAPI.ai; ключі вбудовано в застосунок, тож входити тут нікуди не потрібно.</string>
-    <string name="sports_settings_subtitle_with_keys">Матчі на сьогодні надходять із %1$s. Канал для кожного рядка зіставляється з вашими джерелами EPG, тож матч можна знайти лише на каналі, який охоплює ваша телепрограма.</string>
-    <string name="sports_settings_sport_feed">через API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Матчі на сьогодні надходять із %1$s.</string>
     <string name="sports_settings_show_tab">Показувати вкладку «Спорт»</string>
     <string name="sports_settings_show_tab_caption">Вкладка з\'являється лише після налаштування IPTV-постачальника з живими каналами — вона зіставляє матчі з вашими каналами, тож без нього їй нічого показувати.</string>
     <string name="sports_settings_needs_provider">IPTV-постачальника з живими каналами не налаштовано, тому вкладку приховано. Додайте його в розділі «Постачальники» (Xtream Codes, M3U або Stalker) — і вкладка з\'явиться в панелі вкладок поруч із «Живим ТБ».</string>
     <string name="sports_settings_sports">Спорт для показу</string>
-    <string name="sports_settings_no_keys">Ця збірка не містить ключів спортивних API, тож вкладка може показати лише те, що ваша телепрограма позначає як спорт наживо.</string>
     <string name="sports_settings_guide">Зіставлення каналів</string>
     <string name="sports_settings_guide_caption">Матчі зіставляються з каналами за назвами програм у вашому EPG. Дібраний M3U-гід охоплює великі спортивні канали та використовує ті самі tvg-id, що й більшість дібраних плейлистів.</string>
     <string name="sports_settings_add_guide">Додати дібраний M3U-гід</string>

@@ -322,7 +322,6 @@
     <string name="sports_empty_day">Δεν βρέθηκαν αγώνες για σήμερα</string>
     <string name="sports_empty_day_caption">Οι αθλητικές ροές είναι διαμορφωμένες, αλλά δεν εμφανίζουν κανέναν αγώνα για σήμερα.</string>
     <string name="sports_no_feeds">Δεν έχει διαμορφωθεί αθλητική πηγή</string>
-    <string name="sports_no_feeds_caption">Προσθέστε ένα κλειδί API-Sports ή SportAPI.ai στο build (ή μια αθλητική πηγή EPG στις Ρυθμίσεις \u203a Πηγές EPG) και αυτή η καρτέλα συμπληρώνεται μόνη της. Μέχρι τότε εμφανίζει το ζωντανό άθλημα που γνωρίζει ήδη ο οδηγός σας.</string>
     <string name="sports_on_now">Ζωντανό άθλημα στα κανάλια σας</string>
     <string name="sports_no_guide">Τίποτα στον οδηγό δεν μοιάζει με ζωντανό άθλημα αυτή τη στιγμή. Προσθέστε μια πηγή EPG στις Ρυθμίσεις \u203a Πηγές EPG - ο επιμελημένος οδηγός M3U καλύπτει τα μεγάλα αθλητικά κανάλια.</string>
     <string name="sports_section_live">Ζωντανά τώρα</string>
@@ -347,14 +346,11 @@
     <string name="sports_finished">ΤΕΛΟΣ</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Αθλητικά</string>
-    <string name="sports_settings_subtitle">Η καρτέλα Αθλητικά εμφανίζει τους σημερινούς αγώνες και το κανάλι του καθενός, αντιστοιχισμένους από τις πηγές EPG σας. Οι αγώνες προέρχονται από τα API-Sports και SportAPI.ai - τα κλειδιά είναι ενσωματωμένα στην εφαρμογή, οπότε δεν χρειάζεται σύνδεση εδώ.</string>
-    <string name="sports_settings_subtitle_with_keys">Οι σημερινοί αγώνες προέρχονται από το %1$s. Το κανάλι κάθε γραμμής αντιστοιχίζεται από τις πηγές EPG σας, οπότε ένας αγώνας μπορεί να βρεθεί μόνο σε κανάλι που καλύπτει ο οδηγός σας.</string>
-    <string name="sports_settings_sport_feed">μέσω API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Οι σημερινοί αγώνες προέρχονται από το %1$s.</string>
     <string name="sports_settings_show_tab">Εμφάνιση της καρτέλας Αθλητικά</string>
     <string name="sports_settings_show_tab_caption">Η καρτέλα εμφανίζεται μόνο αφού ρυθμιστεί πάροχος IPTV με ζωντανά κανάλια - εμφανίζει αγώνες στα κανάλια σας, οπότε χωρίς αυτόν δεν έχει τίποτα να δείξει.</string>
     <string name="sports_settings_needs_provider">Δεν έχει ρυθμιστεί πάροχος IPTV με ζωντανά κανάλια, οπότε η καρτέλα είναι κρυμμένη. Προσθέστε έναν στους Παρόχους (Xtream Codes, M3U ή Stalker) και εμφανίζεται στη γραμμή καρτελών δίπλα στη Ζωντανή TV.</string>
     <string name="sports_settings_sports">Αθλήματα προς εμφάνιση</string>
-    <string name="sports_settings_no_keys">Αυτή η έκδοση δεν περιέχει αθλητικά κλειδιά API, οπότε η καρτέλα μπορεί να δείξει μόνο ό,τι ο οδηγός σας εμφανίζει ως ζωντανό άθλημα.</string>
     <string name="sports_settings_guide">Αντιστοίχιση καναλιών</string>
     <string name="sports_settings_guide_caption">Οι αγώνες αντιστοιχίζονται με κανάλια μέσω των τίτλων προγραμμάτων στο EPG σας. Ο επιμελημένος οδηγός M3U καλύπτει τα μεγάλα αθλητικά κανάλια και χρησιμοποιεί τα ίδια tvg-id με τις περισσότερες επιμελημένες λίστες.</string>
     <string name="sports_settings_add_guide">Προσθήκη του επιμελημένου οδηγού M3U</string>

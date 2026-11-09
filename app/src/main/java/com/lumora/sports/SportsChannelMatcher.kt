@@ -290,6 +290,7 @@ object SportsChannelMatcher {
                     row.stopTimestamp >= kickoffSeconds - WINDOW_BEFORE_SECONDS
                 if (!hits(homeTokens, tokens) || !hits(awayTokens, tokens)) continue
                 if (!distinctEvidence(homeTokens, awayTokens, tokens)) continue
+                if (isCompetitionShow(row.title)) continue
                 val fromDescription = !titleNamesBoth
                 // A football fixture must not be carried by a volleyball repeat that happens to
                 // name one of the countries: the guard applies to every tier, not just to
@@ -309,7 +310,6 @@ object SportsChannelMatcher {
                     val blurb = row.description.orEmpty()
                     if (crossesSports(fixture.sport, blurb)) continue
                     if (isWomensTitle(blurb) && !isWomensTeam(fixture)) continue
-                    if (isCompetitionShow(row.title)) continue
                 }
                 var score = if (fromDescription) SCORE_TEAMS_FROM_DESCRIPTION else SCORE_BOTH_TEAMS
                 if (covers) score += BONUS_AIRING_AT_KICKOFF

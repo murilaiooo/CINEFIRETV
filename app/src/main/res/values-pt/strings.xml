@@ -323,7 +323,6 @@
     <string name="sports_empty_day">Nenhum jogo encontrado para hoje</string>
     <string name="sports_empty_day_caption">Há fontes de esportes configuradas, mas elas não listam nenhum jogo hoje.</string>
     <string name="sports_no_feeds">Nenhuma fonte de esportes configurada</string>
-    <string name="sports_no_feeds_caption">Adicione uma chave da API-Sports ou do SportAPI.ai na compilação (ou uma fonte de EPG esportiva em Configurações \u203a Fontes de EPG) e esta aba se preenche sozinha. Até então, ela lista o esporte ao vivo que seu guia já conhece.</string>
     <string name="sports_on_now">Esporte ao vivo nos seus canais</string>
     <string name="sports_no_guide">No momento, nada no guia parece esporte ao vivo. Adicione uma fonte de EPG em Configurações \u203a Fontes de EPG - o guia M3U selecionado cobre os principais canais de esportes.</string>
     <string name="sports_mode_today">Hoje</string>
@@ -356,14 +355,11 @@
     <string name="sports_finished">Fim</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Esportes</string>
-    <string name="sports_settings_subtitle">A aba Esportes lista os jogos de hoje e o canal em que cada um passa, combinados a partir das suas fontes de EPG. Os jogos vêm da API-Sports e da SportAPI.ai. Você pode adicionar sua chave da SportAPI.ai nas Configurações.</string>
-    <string name="sports_settings_subtitle_with_keys">Os jogos de hoje vêm de %1$s. O canal de cada linha é encontrado nas suas fontes de EPG, então um jogo só pode ser encontrado em um canal que seu guia cobre.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Os jogos de hoje vêm de %1$s. A associação de canais usa seu guia de TV e a programação da ESPN.</string>
     <string name="sports_settings_show_tab">Mostrar a aba Esportes</string>
     <string name="sports_settings_show_tab_caption">A aba só aparece depois que um provedor IPTV com canais ao vivo é configurado - ela associa os jogos aos seus canais, então sem um não tem nada a mostrar.</string>
     <string name="sports_settings_needs_provider">Nenhum provedor IPTV com canais ao vivo está configurado, por isso a aba fica oculta. Adicione um em Provedores (Xtream Codes, M3U ou Stalker) e ele aparece na barra de abas ao lado de TV ao vivo.</string>
     <string name="sports_settings_sports">Esportes a listar</string>
-    <string name="sports_settings_no_keys">Nenhuma chave de API de esportes configurada. Adicione sua chave da SportAPI.ai abaixo para ver os jogos de futebol.</string>
     <string name="sports_settings_key_add">Adicionar chave da SportAPI.ai</string>
     <string name="sports_settings_key_change">Chave da SportAPI.ai salva (alterar ou remover)</string>
     <string name="sports_settings_key_title">Chave da SportAPI.ai</string>
@@ -546,7 +542,8 @@
     <string name="sx_starts_in">Em %1$d min</string>
     <string name="sx_until">Até %1$s</string>
     <string name="sx_no_source">Sem transmissão verificada</string>
-    <string name="sx_no_source_caption">Nenhum dos seus canais lista este jogo na programação, então ainda não há o que reproduzir. O jogo continua aqui com as informações ao vivo.</string>
+    <string name="sx_no_source_caption">Nenhuma fonte da sua lista de canais está disponível para reproduzir este jogo agora.</string>
+    <string name="sx_espn_lists">Programação da ESPN: %1$s</string>
     <string name="sx_on_channel">Em %1$s</string>
     <string name="sx_channels_more">%1$s +%2$d</string>
     <string name="sx_broadcasts">Transmissões verificadas</string>
@@ -561,8 +558,8 @@
     <string name="sx_empty_title">Nada passando agora</string>
     <string name="sx_empty_caption">Nenhum jogo ou esporte ao vivo foi encontrado hoje nesta categoria.</string>
     <string name="sx_empty_live">Nenhum jogo em andamento agora.</string>
-    <string name="sx_no_feeds_caption">Nenhuma fonte de dados de jogos está configurada. Adicione uma chave da SportAPI.ai em Configurações › Esportes para ver placares e jogos.</string>
-    <string name="sx_feed_issue">%1$s está indisponível no momento, então alguns esportes podem faltar.</string>
+    <string name="sx_no_feeds_caption">Ative um esporte em Configurações › Esportes para ver jogos e placares.</string>
+    <string name="sx_feed_issue">Alguns resultados de %1$s estão temporariamente indisponíveis.</string>
     <string name="sx_featured_live">Jogo ao vivo em destaque</string>
     <string name="sx_featured_next">Próximo jogo em destaque</string>
     <string name="sx_featured_tv">No ar agora</string>

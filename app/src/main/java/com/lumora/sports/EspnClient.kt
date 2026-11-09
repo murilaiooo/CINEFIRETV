@@ -50,13 +50,17 @@ class EspnClient(private val client: OkHttpClient) {
         val boardLeague = root.optJSONArray("leagues")?.optJSONObject(0)
         val boardLeagueName = boardLeague?.optString("name")?.takeIf { it.isNotBlank() }
         val boardLeagueLogo = boardLeague?.optJSONArray("logos")?.let(::pickLogo)
-        val events = root.optJSONArray("events") ?: return SportsFetchResult(fixtures = emptyList())
+        val events = root.optJSONArray("events") ?: return SportsFetchResult(ok = false, detail = "missing events")
         val out = ArrayList<SportsFixture>(events.length())
         for (i in 0 until events.length()) {
             val event = events.optJSONObject(i) ?: continue
             parseEvent(sport, event, boardLeagueName, boardLeagueLogo)?.let(out::add)
         }
-        return SportsFetchResult(fixtures = out)
+        return if (events.length() > 0 && out.isEmpty()) {
+            SportsFetchResult(ok = false, detail = "unreadable events")
+        } else {
+            SportsFetchResult(fixtures = out)
+        }
     }
 
     private fun parseEvent(sport: Sport, event: JSONObject, boardLeague: String?, boardLogo: String?): SportsFixture? {
@@ -118,19 +122,29 @@ class EspnClient(private val client: OkHttpClient) {
         )
     }
 
-    /** Broadcaster names ESPN lists for the fixture ("ESPN", "TNT", "Sky Sports"), de-duplicated. */
-    private fun broadcasts(competition: JSONObject): List<String> {
-        val out = LinkedHashSet<String>()
+    private fun broadcasts(competition: JSONObject): List<SportsBroadcast> {
+        val out = LinkedHashSet<SportsBroadcast>()
+        competition.optJSONArray("geoBroadcasts")?.let { list ->
+            for (i in 0 until list.length()) {
+                val listing = list.optJSONObject(i) ?: continue
+                val media = listing.optJSONObject("media") ?: continue
+                val name = media.optString("shortName").ifBlank { media.optString("name") }.trim()
+                if (name.isEmpty()) continue
+                val region = listing.optString("region").takeIf { it.matches(Regex("[a-zA-Z]{2}")) }
+                val linearTv = listing.optJSONObject("type")?.optString("shortName").equals("TV", ignoreCase = true)
+                out += SportsBroadcast(name, region, linearTv)
+            }
+        }
+        // The older field has neither region nor distribution type. Keep it for details only.
         competition.optJSONArray("broadcasts")?.let { list ->
             for (i in 0 until list.length()) {
                 val names = list.optJSONObject(i)?.optJSONArray("names") ?: continue
-                for (j in 0 until names.length()) names.optString(j).trim().takeIf { it.isNotEmpty() }?.let(out::add)
-            }
-        }
-        competition.optJSONArray("geoBroadcasts")?.let { list ->
-            for (i in 0 until list.length()) {
-                list.optJSONObject(i)?.optJSONObject("media")?.optString("shortName")
-                    ?.trim()?.takeIf { it.isNotEmpty() }?.let(out::add)
+                for (j in 0 until names.length()) {
+                    val name = names.optString(j).trim()
+                    if (name.isNotEmpty() && out.none { it.name.equals(name, ignoreCase = true) }) {
+                        out += SportsBroadcast(name)
+                    }
+                }
             }
         }
         return out.toList()

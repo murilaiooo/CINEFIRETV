@@ -8,10 +8,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.text.Normalizer
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,7 +30,7 @@ import java.util.concurrent.TimeUnit
  *
  * **Providers disagree.** ESPN is the primary feed; SportAPI.ai adds the football competitions ESPN
  * does not carry. The union is deduplicated on sport + both teams + kick-off window (league names
- * differ between providers), keeping whichever copy knows more, ESPN's on a tie.
+ * differ between providers), keeping ESPN's copy.
  */
 object SportsRepository {
 
@@ -52,7 +56,7 @@ object SportsRepository {
      *  invisible for as long as the disk copy lives: up to half a day of live games sitting in
      *  the wrong section, on a build that already contains the fix. A stored board from another
      *  version is discarded instead, and the next open refetches. */
-    private const val CACHE_VERSION = 5
+    private const val CACHE_VERSION = 6
 
     /** What a day's worth of board loads is allowed to spend of each provider's allowance.
      *
@@ -60,7 +64,9 @@ object SportsRepository {
      * stops. */
     /** ESPN has no published quota; this only caps a runaway refresh loop. */
     private const val ESPN_DAILY_REQUESTS = 6_000
-    private const val SPORTAPI_DAILY_REQUESTS = 1_500
+    private const val SPORTAPI_DAILY_REQUESTS = 1_000
+    private const val SPORTAPI_TTL_MS = 5 * 60_000L
+    private val loadMutex = Mutex()
 
     /** Shown when the day's allowance is spent - a status line, not an error: the board still
      *  paints from cache, and tomorrow it fetches again. */
@@ -86,25 +92,28 @@ object SportsRepository {
         /** How old a cached board may be before it is fetched again. The Sports screen asks
          *  for less while games are in play, so scores stay honest without a ticker. */
         maxAgeMs: Long = MEM_TTL_MS
-    ): SportsDayBoard {
+    ): SportsDayBoard = loadMutex.withLock {
         val day = SportsTime.localDayKey(nowMillis)
         val cached = loadCache(context)
         if (!forceRefresh && cached != null && cached.day == day && nowMillis - cached.fetchedAt < maxAgeMs.coerceAtLeast(MIN_REFRESH_MS)) {
-            return cached.copy(fromCache = true)
+            return@withLock cached.copy(fromCache = true)
         }
+        if (!forceRefresh) lastFailedBoard?.takeIf { it.day == day && nowMillis - it.fetchedAt < MIN_REFRESH_MS }
+            ?.let { return@withLock it }
 
         val prefs = context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE)
         val sports = SportsConfig.enabledSports(prefs)
         if (sports.isEmpty()) {
-            return SportsDayBoard(day, emptyList(), emptyList(), nowMillis, fromCache = false, configured = SportsConfig.hasAnyKey())
+            return@withLock SportsDayBoard(day, emptyList(), emptyList(), nowMillis, fromCache = false, configured = false)
         }
 
-        val fetched = fetch(context, sports, nowMillis)
+        val fetched = fetch(context, sports, nowMillis, forceRefresh)
         val merged = mergeAndPrune(fetched.fixtures, nowMillis)
         // Per-sport fetch counts, then what survived the local-day window. The two together are
         // what tells a provider that answered nothing apart from one whose games are simply
         // filed on the neighbouring day - both look like an empty sport on the board.
-        Log.i(TAG, "board: ${sports.joinToString { it.id }} -> fetched ${fetched.fixtures.size}, kept ${merged.size}")
+        Log.i(TAG, "board: ${merged.count { it.id.startsWith("espn:") }} ESPN, " +
+            "${merged.count { it.id.startsWith("sportapi:") }} SportAPI.ai after local-day filtering and deduplication")
         val result = SportsDayBoard(
             day = day,
             fixtures = merged,
@@ -116,26 +125,38 @@ object SportsRepository {
         // A day that came back empty from a working provider is still worth remembering - it is
         // an answer ("no games today"), and re-asking every time the tab opens is what burns the
         // allowance. A day where every provider failed is not cached, so the next open retries.
-        if (fetched.statuses.any { it.ok } || merged.isNotEmpty()) saveCache(context, result)
-        return result
+        if (fetched.statuses.any { it.ok }) {
+            lastFailedBoard = null
+            saveCache(context, result)
+        } else {
+            lastFailedBoard = result
+        }
+        result
     }
 
     /** Cached board if one is on disk at all (even a stale one), for instant first paint. */
-    suspend fun cachedBoard(context: Context): SportsDayBoard? = loadCache(context)
+    suspend fun cachedBoard(context: Context): SportsDayBoard? = loadMutex.withLock { loadCache(context) }
 
     /** Drops the cached board, so the next [board] call must go to the network. */
-    suspend fun invalidate(context: Context) {
+    suspend fun invalidate(context: Context) = loadMutex.withLock {
         withContext(Dispatchers.IO) {
             runCatching { File(context.filesDir, CACHE_FILE).delete() }
             memoryCache = null
+            lastFailedBoard = null
+            sportApiCache = null
         }
     }
 
     // ── fetching ─────────────────────────────────────
 
     private class Fetched(val fixtures: List<SportsFixture>, val statuses: List<SportsProviderStatus>)
+    private data class SecondaryCache(val dates: List<String>, val fetchedAt: Long, val result: ProviderMerge)
+    private var sportApiCache: SecondaryCache? = null
+    private var lastFailedBoard: SportsDayBoard? = null
 
-    private suspend fun fetch(context: Context, sports: List<Sport>, nowMillis: Long): Fetched = coroutineScope {
+    private suspend fun fetch(
+        context: Context, sports: List<Sport>, nowMillis: Long, forceRefresh: Boolean
+    ): Fetched = coroutineScope {
         // The feeds get their own client, with their own timeouts. The app-wide client allows
         // a minute of read timeout, which is right for a video stream and far too long for a
         // fixtures feed: the board waits for every sport before it paints, so a feed that
@@ -148,49 +169,38 @@ object SportsRepository {
             .connectTimeout(FEED_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(FEED_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
-        val dates = SportsTime.feedDates(nowMillis)
+        val espnDates = SportsTime.feedDates(nowMillis, SportsTime.ESPN)
         val espn = EspnClient(client)
         val sportApi = SportApiClient(client)
         val budget = SportsBudget(context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE))
 
-        val jobs = sports.map { sport ->
-            async(Dispatchers.IO) {
-                val fixtures = mutableListOf<SportsFixture>()
-                val statuses = mutableListOf<SportsProviderStatus>()
-
-                // ESPN first: it is the primary source (no key, the major leagues, crests, live
-                // clock and listed broadcasters). One board per league path and date.
-                for (path in sport.espn) {
-                    val merge = runProvider("ESPN", sport, listOf(""), dates, budget, ESPN_DAILY_REQUESTS) { _, date ->
+        val primary = sports.flatMap { sport ->
+            sport.espn.map { path ->
+                async {
+                    runProvider("ESPN", sport, listOf(""), espnDates, budget, ESPN_DAILY_REQUESTS) { _, date ->
                         espn.fixtures(sport, path, date)
                     }
-                    fixtures += merge.fixtures
-                    merge.status?.let(statuses::add)
                 }
-                // SportAPI.ai second, for football: it covers competitions ESPN does not, and the
-                // dedupe pass below keeps ESPN's copy wherever both list the same fixture.
-                if (sport.sportApi) {
-                    val keys = SportsConfig.sportApiKeys()
-                    if (keys.isNotEmpty()) {
-                        val merge = runProvider("SportAPI.ai", sport, keys, dates, budget, SPORTAPI_DAILY_REQUESTS) { key, date ->
-                            sportApi.fixtures(key, date)
-                        }
-                        fixtures += merge.fixtures
-                        merge.status?.let(statuses::add)
-                    }
-                }
-                val merged = dedupe(fixtures)
-                Log.i(TAG, "fetch ${sport.id}: ${merged.size} fixtures")
-                Pair(merged, statuses)
             }
         }
-
-        val results = jobs.awaitAll()
-        Fetched(results.flatMap { it.first }, results.flatMap { it.second })
+        val secondary = async {
+            val keys = if (Sport.FOOTBALL in sports) SportsConfig.sportApiKeys() else emptyList()
+            if (keys.isEmpty()) return@async null
+            val dates = SportsTime.sportApiDates(nowMillis)
+            val cached = sportApiCache?.takeIf {
+                !forceRefresh && it.dates == dates && nowMillis - it.fetchedAt < SPORTAPI_TTL_MS
+            }
+            cached?.result ?: runProvider("SportAPI.ai", Sport.FOOTBALL, keys, dates, budget, SPORTAPI_DAILY_REQUESTS) { key, date ->
+                    sportApi.fixtures(key, date)
+                }
+                .also { sportApiCache = SecondaryCache(dates, nowMillis, it) }
+        }
+        val results = primary.awaitAll() + listOfNotNull(secondary.await())
+        Fetched(results.flatMap { it.fixtures }, results.flatMap { it.statuses })
     }
     /** A provider's answer for one sport: what it returned, and - when it returned nothing -
      *  a line the board can show instead of silently leaving the sport out. */
-    private class ProviderMerge(val fixtures: List<SportsFixture>, val status: SportsProviderStatus? = null)
+    private class ProviderMerge(val fixtures: List<SportsFixture>, val statuses: List<SportsProviderStatus>)
 
     /**
      * One provider, every date this sport needs, one key at a time: a key that comes back
@@ -207,8 +217,8 @@ object SportsRepository {
         dailyLimit: Int,
         fetchDate: (String, String) -> SportsFetchResult
     ): ProviderMerge {
-        var lastDetail: String? = null
         for ((index, key) in keys.withIndex()) {
+            var lastDetail: String? = null
             val collected = mutableListOf<SportsFixture>()
             var anyOk = false
             var fatal = false
@@ -228,7 +238,7 @@ object SportsRepository {
                 Log.w(TAG, "$name daily allowance spent ($dailyLimit); not fetching $sport")
                 return ProviderMerge(
                     collected,
-                    SportsProviderStatus(name, sport, ok = false, detail = BUDGET_DETAIL)
+                    listOf(SportsProviderStatus(name, sport, ok = false, detail = BUDGET_DETAIL))
                 )
             }
             // The dates are independent of each other, so they are asked for at once. Near the
@@ -253,13 +263,15 @@ object SportsRepository {
             }
             // A date the allowance could not cover: the sport is still on the board with
             // what it did get, and the board says why the rest is not there.
-            if (budgetSpent) {
-                return ProviderMerge(
-                    collected,
-                    SportsProviderStatus(name, sport, ok = anyOk, detail = BUDGET_DETAIL)
-                )
+            if (anyOk || budgetSpent) {
+                val statuses = buildList {
+                    if (anyOk) add(SportsProviderStatus(name, sport, ok = true))
+                    val issue = if (budgetSpent) BUDGET_DETAIL else lastDetail
+                    if (issue != null) add(SportsProviderStatus(name, sport, ok = false, detail = issue))
+                }
+                Log.i(TAG, "$name ${sport.id}: ${collected.size} fixtures")
+                return ProviderMerge(collected, statuses)
             }
-            if (anyOk) return ProviderMerge(collected)
             // Not answerable and not fatal: a network blip. Try the next key, and if that was
             // the last one, report the sport as missing rather than failing the whole board -
             // the other sports are still worth showing.
@@ -267,64 +279,43 @@ object SportsRepository {
                 Log.w(TAG, "$name key ${index + 1} refused (${lastDetail ?: "no detail"}); trying next")
             } else if (index == keys.lastIndex) {
                 Log.w(TAG, "$name $sport returned nothing (${lastDetail ?: "no detail"})")
-                return ProviderMerge(emptyList(), SportsProviderStatus(name, sport, ok = false, detail = lastDetail))
+                return ProviderMerge(emptyList(), listOf(SportsProviderStatus(name, sport, ok = false, detail = lastDetail)))
             }
         }
-        return ProviderMerge(emptyList())
+        return ProviderMerge(emptyList(), emptyList())
     }
 
     // ── merging ──────────────────────────────────────
 
-    /**
-     * Drops duplicates across feeds (and across dates - a fixture can appear in both the local
-     * date's and the neighbouring date's response when the two calendars overlap), keeping the
-     * copy that knows the most: a live score beats a null one, and a full club name beats a
-     * short one for the guide matcher's sake.
-     */
     internal fun dedupe(fixtures: List<SportsFixture>): List<SportsFixture> {
-        if (fixtures.size < 2) return fixtures
-        val out = ArrayList<SportsFixture>(fixtures.size)
-        val byKey = HashMap<String, Int>()
-        for (fixture in fixtures) {
-            val key = dedupeKey(fixture)
-            val existingIndex = byKey[key]
-            if (existingIndex == null) {
-                byKey[key] = out.size
-                out += fixture
-                continue
-            }
-            val existing = out[existingIndex]
-            if (better(fixture, existing)) out[existingIndex] = fixture
+        val distinct = fixtures.distinctBy { it.id }
+        val primary = distinct.filter { it.id.startsWith("espn:") }
+        val secondary = distinct.filterNot { it.id.startsWith("espn:") }
+        val names = distinct.associate { fixture ->
+            fixture.id to (teamNames(fixture.home, fixture.homeShort) to teamNames(fixture.away, fixture.awayShort))
         }
-        return out
+        return primary + secondary.filterNot { fixture ->
+            val (home, away) = names.getValue(fixture.id)
+            primary.count { candidate ->
+                val (primaryHome, primaryAway) = names.getValue(candidate.id)
+                candidate.sport == fixture.sport &&
+                    kotlin.math.abs(candidate.kickoff - fixture.kickoff) <= 10 * 60_000L &&
+                    home.any { it in primaryHome } && away.any { it in primaryAway }
+            } == 1
+        }
     }
 
-    /** League + both teams + a kick-off bucketed to the half hour: the two feeds' stamps for
-     *  one fixture can differ by a minute or two, and a name can be spelled with a suffix on
-     *  one and not the other. */
-    private fun dedupeKey(fixture: SportsFixture): String {
-        val bucket = fixture.kickoff / (30 * 60 * 1000L)
-        return listOf(
-            fixture.sport.id,
-            normaliseKey(fixture.home.take(12)),
-            normaliseKey(fixture.away.take(12)),
-            bucket
-        ).joinToString("|")
-    }
+    private val clubMarkers = setOf("fc", "cf", "sc", "afc", "cd", "ac", "bk")
+    private val wordBreak = Regex("[^a-z0-9]+")
+    private val marks = Regex("\\p{M}+")
 
-    private fun better(candidate: SportsFixture, existing: SportsFixture): Boolean {
-        fun rank(f: SportsFixture): Int {
-            var score = 0
-            if (f.homeScore != null && f.awayScore != null) score += 4
-            if (f.status.isLive) score += 3
-            else if (f.status != SportsStatus.SCHEDULED) score += 1
-            if (!f.homeShort.isNullOrBlank() && !f.awayShort.isNullOrBlank()) score += 2
-            if (f.country != null) score += 1
-            if (f.id.startsWith("espn:")) score += 1
-            return score
+    private fun teamNames(full: String, short: String?): Set<String> =
+        listOfNotNull(full, short).mapNotNullTo(mutableSetOf()) { name ->
+            Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+                .replace(marks, "").split(wordBreak).filter { it.isNotEmpty() && it !in clubMarkers }
+                .joinToString(" ") { if (it == "utd") "united" else it }
+                .takeIf { it.length >= 4 }
         }
-        return rank(candidate) > rank(existing)
-    }
 
     /**
      * Keeps the local day's fixtures, plus anything still in play. The live exception matters:
@@ -339,9 +330,6 @@ object SportsRepository {
         }
         return dedupe(kept).sortedWith(compareBy({ it.kickoff }, { it.league }, { it.home }))
     }
-
-    private fun normaliseKey(value: String): String =
-        value.lowercase().filter { it.isLetterOrDigit() }
 
     /**
      * Per-provider, per-day request counter, persisted so a restart doesn't hand the tab a
@@ -402,6 +390,7 @@ object SportsRepository {
         root.put("v", CACHE_VERSION)
         root.put("day", board.day)
         root.put("fetchedAt", board.fetchedAt)
+        root.put("issues", JSONArray(board.statuses.filterNot { it.ok }.map { it.name }.distinct()))
         val array = JSONArray()
         for (fixture in board.fixtures) {
             array.put(JSONObject().apply {
@@ -421,6 +410,11 @@ object SportsRepository {
                 put("homeLogo", fixture.homeLogo ?: JSONObject.NULL)
                 put("awayLogo", fixture.awayLogo ?: JSONObject.NULL)
                 put("leagueLogo", fixture.leagueLogo ?: JSONObject.NULL)
+                put("broadcasts", JSONArray(fixture.broadcasts.map { broadcast ->
+                    JSONObject().put("name", broadcast.name)
+                        .put("region", broadcast.region ?: JSONObject.NULL)
+                        .put("linearTv", broadcast.linearTv)
+                }))
             })
         }
         root.put("fixtures", array)
@@ -456,10 +450,21 @@ object SportsRepository {
                 awayScore = item.optIntOrNull("awayScore"),
                 homeLogo = item.optString("homeLogo").httpsOrNull(),
                 awayLogo = item.optString("awayLogo").httpsOrNull(),
-                leagueLogo = item.optString("leagueLogo").httpsOrNull()
+                leagueLogo = item.optString("leagueLogo").httpsOrNull(),
+                broadcasts = item.optJSONArray("broadcasts")?.let { broadcasts ->
+                    (0 until broadcasts.length()).mapNotNull { index ->
+                        val broadcast = broadcasts.optJSONObject(index) ?: return@mapNotNull null
+                        val name = broadcast.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val region = broadcast.optString("region").takeUnless { broadcast.isNull("region") }
+                        SportsBroadcast(name, region, broadcast.optBoolean("linearTv"))
+                    }
+                }.orEmpty()
             )
         }
-        return SportsDayBoard(day, fixtures, emptyList(), fetchedAt, fromCache = true, configured = true)
+        val issues = root.optJSONArray("issues")?.let { names ->
+            (0 until names.length()).map { SportsProviderStatus(names.optString(it), null, ok = false) }
+        }.orEmpty()
+        return SportsDayBoard(day, fixtures, issues, fetchedAt, fromCache = true, configured = true)
     }
 }
 

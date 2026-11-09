@@ -323,7 +323,6 @@
     <string name="sports_empty_day">Nie znaleziono meczów na dziś</string>
     <string name="sports_empty_day_caption">Źródła sportowe są skonfigurowane, ale nie podają dziś żadnych spotkań.</string>
     <string name="sports_no_feeds">Nie skonfigurowano źródła sportowego</string>
-    <string name="sports_no_feeds_caption">Dodaj klucz API-Sports lub SportAPI.ai w kompilacji (albo źródło sportowe EPG w Ustawieniach \u203a Źródła EPG), a ta karta wypełni się sama. Do tego czasu wyświetla sport na żywo, o którym wie już Twój przewodnik.</string>
     <string name="sports_on_now">Sport na żywo na Twoich kanałach</string>
     <string name="sports_no_guide">Nic w przewodniku nie wygląda teraz na sport na żywo. Dodaj źródło EPG w Ustawieniach \u203a Źródła EPG - wyselekcjonowany przewodnik M3U obejmuje największe kanały sportowe.</string>
     <string name="sports_section_live">Teraz na żywo</string>
@@ -348,14 +347,11 @@
     <string name="sports_finished">FT</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Karta Sport zawiera dzisiejsze spotkania i kanał, na którym jest każde z nich, dopasowany z Twoich źródeł EPG. Spotkania pochodzą z API-Sports i SportAPI.ai; klucze są wbudowane w aplikację, więc nie ma tu się na co logować.</string>
-    <string name="sports_settings_subtitle_with_keys">Dzisiejsze mecze pochodzą z %1$s. Kanał każdego wiersza jest dopasowywany z Twoich źródeł EPG, więc spotkanie można znaleźć tylko na kanale objętym przez Twój przewodnik.</string>
-    <string name="sports_settings_sport_feed">przez API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Dzisiejsze mecze pochodzą z %1$s.</string>
     <string name="sports_settings_show_tab">Pokaż kartę Sport</string>
     <string name="sports_settings_show_tab_caption">Karta pojawia się dopiero po skonfigurowaniu dostawcy IPTV z kanałami na żywo - wyświetla mecze względem Twoich kanałów, więc bez niego nie ma czego pokazać.</string>
     <string name="sports_settings_needs_provider">Nie skonfigurowano dostawcy IPTV z kanałami na żywo, więc karta jest ukryta. Dodaj go w Dostawcach (Xtream Codes, M3U lub Stalker), a pojawi się na pasku kart obok Telewizji na żywo.</string>
     <string name="sports_settings_sports">Dyscypliny do wyświetlenia</string>
-    <string name="sports_settings_no_keys">Ta kompilacja nie zawiera kluczy API sportu, więc karta może pokazać tylko to, co Twój przewodnik wymienia jako sport na żywo.</string>
     <string name="sports_settings_guide">Dopasowywanie kanałów</string>
     <string name="sports_settings_guide_caption">Spotkania są dopasowywane do kanałów na podstawie tytułów programów w Twoim EPG. Wyselekcjonowany przewodnik M3U obejmuje największe kanały sportowe i używa tych samych tvg-id co większość wyselekcjonowanych list odtwarzania.</string>
     <string name="sports_settings_add_guide">Dodaj wyselekcjonowany przewodnik M3U</string>

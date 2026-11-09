@@ -321,7 +321,6 @@
     <string name="sports_empty_day">Für heute wurden keine Spiele gefunden</string>
     <string name="sports_empty_day_caption">Sport-Feeds sind eingerichtet, listen aber heute keine Begegnungen auf.</string>
     <string name="sports_no_feeds">Kein Sport-Feed eingerichtet</string>
-    <string name="sports_no_feeds_caption">Fügen Sie einen API-Sports- oder SportAPI.ai-Schlüssel im Build hinzu (oder eine Sport-EPG-Quelle unter Einstellungen \u203a EPG-Quellen) - dann füllt sich dieser Tab von selbst. Bis dahin listet er den Live-Sport, den Ihr Guide bereits kennt.</string>
     <string name="sports_on_now">Live-Sport auf Ihren Kanälen</string>
     <string name="sports_no_guide">Im Guide sieht gerade nichts nach Live-Sport aus. Fügen Sie unter Einstellungen \u203a EPG-Quellen eine EPG-Quelle hinzu - der kuratierte M3U-Guide deckt die großen Sportsender ab.</string>
     <string name="sports_section_live">Jetzt live</string>
@@ -346,14 +345,11 @@
     <string name="sports_finished">Ende</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">Der Sport-Tab listet die heutigen Begegnungen und den Kanal, auf dem jede läuft - abgeglichen mit Ihren EPG-Quellen. Die Begegnungen stammen von API-Sports und SportAPI.ai; die Schlüssel sind in die App eingebaut, hier ist also nichts anzumelden.</string>
-    <string name="sports_settings_subtitle_with_keys">Die heutigen Spiele stammen von %1$s. Der Kanal jeder Zeile wird aus Ihren EPG-Quellen ermittelt, eine Begegnung ist also nur auf einem Kanal zu finden, den Ihr Guide abdeckt.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Die heutigen Spiele stammen von %1$s.</string>
     <string name="sports_settings_show_tab">Sport-Tab anzeigen</string>
     <string name="sports_settings_show_tab_caption">Der Tab erscheint erst, wenn ein IPTV-Anbieter mit Live-Kanälen eingerichtet ist - er zeigt Spiele für Ihre Kanäle an, ohne einen gibt es also nichts anzuzeigen.</string>
     <string name="sports_settings_needs_provider">Es ist kein IPTV-Anbieter mit Live-Kanälen eingerichtet, daher ist der Tab ausgeblendet. Fügen Sie unter Anbieter einen hinzu (Xtream Codes, M3U oder Stalker), dann erscheint er in der Tab-Leiste neben Live-TV.</string>
     <string name="sports_settings_sports">Aufzulistende Sportarten</string>
-    <string name="sports_settings_no_keys">Dieser Build enthält keine Sport-API-Schlüssel, daher kann der Tab nur anzeigen, was Ihr Guide als Live-Sport führt.</string>
     <string name="sports_settings_guide">Kanalzuordnung</string>
     <string name="sports_settings_guide_caption">Die Zuordnung von Begegnungen zu Kanälen erfolgt über Programmtitel in Ihrer EPG. Der kuratierte M3U-Guide deckt die großen Sportsender ab und nutzt dieselben tvg-ids wie die meisten kuratierten Playlists.</string>
     <string name="sports_settings_add_guide">Kuratierten M3U-Guide hinzufügen</string>

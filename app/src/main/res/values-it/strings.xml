@@ -318,7 +318,6 @@
     <string name="sports_empty_day">Nessuna partita trovata per oggi</string>
     <string name="sports_empty_day_caption">Le fonti sportive sono configurate, ma oggi non elencano alcun incontro.</string>
     <string name="sports_no_feeds">Nessuna fonte sportiva configurata</string>
-    <string name="sports_no_feeds_caption">Aggiungi una chiave API-Sports o SportAPI.ai alla build (o una sorgente EPG sportiva in Impostazioni \u203a Sorgenti EPG) e questa scheda si popolerà da sola. Fino ad allora elenca lo sport in diretta che la tua guida già conosce.</string>
     <string name="sports_on_now">Sport in diretta sui tuoi canali</string>
     <string name="sports_no_guide">Al momento nella guida non c\'è nulla che sembri sport in diretta. Aggiungi una sorgente EPG in Impostazioni \u203a Sorgenti EPG - la guida M3U curata copre i grandi canali sportivi.</string>
     <string name="sports_section_live">In diretta</string>
@@ -343,14 +342,11 @@
     <string name="sports_finished">Finale</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Sport</string>
-    <string name="sports_settings_subtitle">La scheda Sport elenca le partite di oggi e il canale su cui viene trasmessa ciascuna, individuato dalle tue fonti EPG. Le partite provengono da API-Sports e SportAPI.ai; le chiavi sono integrate nell\'app, quindi non c\'è nulla con cui accedere qui.</string>
-    <string name="sports_settings_subtitle_with_keys">Le partite di oggi provengono da %1$s. Il canale di ogni riga viene individuato dalle tue fonti EPG, quindi una partita si può trovare solo su un canale coperto dalla tua guida.</string>
-    <string name="sports_settings_sport_feed">via API-Sports / SportAPI.ai</string>
+    <string name="sports_settings_subtitle_with_keys">Le partite di oggi provengono da %1$s.</string>
     <string name="sports_settings_show_tab">Mostra la scheda Sport</string>
     <string name="sports_settings_show_tab_caption">La scheda compare solo quando è configurato un provider IPTV con canali in diretta: associa le partite ai tuoi canali, quindi senza uno non ha nulla da mostrare.</string>
     <string name="sports_settings_needs_provider">Non è configurato alcun provider IPTV con canali in diretta, quindi la scheda resta nascosta. Aggiungine uno in Provider (Xtream Codes, M3U o Stalker) e comparirà nella barra delle schede accanto a TV in diretta.</string>
     <string name="sports_settings_sports">Sport da elencare</string>
-    <string name="sports_settings_no_keys">Questa build non contiene chiavi API sportive, quindi la scheda può mostrare solo ciò che la tua guida elenca come sport in diretta.</string>
     <string name="sports_settings_guide">Corrispondenza dei canali</string>
     <string name="sports_settings_guide_caption">Le partite vengono abbinate ai canali tramite i titoli dei programmi nell\'EPG. La guida M3U curata copre i grandi canali sportivi e usa gli stessi tvg-id della maggior parte delle playlist curate.</string>
     <string name="sports_settings_add_guide">Aggiungi la guida M3U curata</string>
