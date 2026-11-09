@@ -1,54 +1,38 @@
-# Current physical Fire TV baseline: CINEFIRETV 5821
+# Current physical Fire TV baseline: CINEFIRETV 10.0.1
 
-Verified on **November 9, 2026**. This document supersedes the October 24, 2026 source-only baseline, which remains recoverable from Git history. No private playlist URL, credential, ADB address, or device secret is included.
+Verified on November 9, 2026. This supersedes the prior 5821 baseline preserved in Git history.
 
-## Installed and source state
+## Installed release
 
-| Item | Verified current state |
-| --- | --- |
-| TV | Hisense Fire TV 58U6HF; Fire OS 7 / Android 9 (API 28) |
-| App | **CINEFIRETV 5.8-cinefire.10, versionCode 5821** |
-| Android package | `com.lumora`, deliberately unchanged for in-place data compatibility |
-| Source | GitHub `main`, containing the validated daily featured Home refresh |
-| Emulator | `Lumora_FireTV7_API28` running the same signed 5821 build |
-| Signing | Same personal release signing certificate as the prior installed 5820 build |
-| Update method | Authorized `adb install -r`, preserving installed application data |
+- Visible app: **CINEFIRETV 10.0.1**, Android `versionCode=10001`.
+- Package: `com.lumora` (unchanged so existing installation data remains compatible).
+- Device: Hisense Fire TV 58U6HF, Fire OS 7 / Android 9.
+- Source: latest Sports integration from `claude/project-thread-fuqj49`, starting at commit `14ee1d5`, plus the 10.0.1 version bump.
+- Updated via explicit owner-authorized `adb install -r`; returned `Success`. No uninstall, `pm clear`, or provider reset.
+- After installation, Android reported `versionName=10.0.1`, `versionCode=10001`, and `com.lumora/.MainActivity` resumed in the foreground.
+- APK certificate SHA-256: `fbf069e50804dcfb593d30bea13ded523edf0581f1fe3db2353f390fd58b78e3`, matching the verified previous release.
+- Release APK SHA-256: `BE323B533E05B031FD0E73C40EAAD135E715E89464DD19127ED0BB38E1BFBB67`.
+- The `testDebugUnitTest` and `assembleRelease` tasks passed in the final build. The initial local Gradle JVM crash was worked around by closing the emulator and stale Java build daemons, without modifying either TV app installation or user data.
 
-The actual TV package version and foreground `com.lumora.MainActivity` were inspected after installation. A fresh TV Home screenshot showed the latest Home and existing **Continue assistindo** history. The five previously installed private import playlists remained present in the app's external files directory. No uninstall, `pm clear`, signing-key change or provider reconfiguration was performed.
+## Current private artifacts
 
-## Latest feature: daily Home highlights
+All locations below are local and Git-ignored:
 
-The Home queries TMDB `/trending/movie/day`, displays seven featured films and rotates the highlight every 12 seconds. Version 5821 checks for a new local calendar date when the user revisits Home and every 15 minutes while Home stays visible. A successful daily result is saved in local preferences. Failed requests retain previous highlights and are retried no more than once per hour when appropriate. App-closed behavior does not require an OS background service.
+- Signed release: `private/current/releases/CINEFIRETV-10.0.1-signed.apk`.
+- Pre-install backup of 12 accessible TV external files: `private/current/tv-pre10001-20261109/`.
+- Release build log: `private/current/build-10001-retry.log`.
+- Private post-install screenshot: `private/current/qa/tv-10.0.1-home.png`.
+- Prior signed 5821 APK remains in `private/current/releases/` for recovery reference; Android version downgrade is not an in-place rollback.
+- Latest emulator Sports screenshots and evidence: `private/qa/sports-finish-20261109/`.
 
-The Android 9 emulator passed an actual simulated November 9 → November 10 → November 9 rollover with the same app PID throughout and the emulator's automatic clock restored. See [Home daily featured QA](qa/HOME_DAILY_FEATURED_REFRESH_2026-11-09.md). This was **not** a 15-minute uninterrupted overnight timer observation.
+## New functionality and limitations
 
-## Live TV and private data
+- The 10.0.1 release adds the Sports top-navigation tab, ESPN and SportAPI.ai fixture feeds, local-time fixtures, deduplicated scoreboards, verified EPG/broadcast matching, and focus-preserving remote navigation.
+- Existing TV, movies, series, settings, playlists, providers, hidden channels, favorites and watch progress were not intentionally changed. The existing package and signing key were retained.
+- The new release was built from the last completed Sports QA branch; see `docs/qa/SPORTS_SCREEN_2026-11-09.md`.
+- API-matched event playback on the physical Fire TV has **not** been verified end to end. Some streaming sources returned HTTP 403 in emulator QA, and a working ESPN alternative had a broadcast schedule mismatch.
+- Successful installation and Android foreground-state checks are not a full playback or visual acceptance test on the Hisense. Do not claim otherwise.
 
-- Earlier zLive sources and owner configuration remain present.
-- The 5820 import added 217 SportsBite sources from Lista 1, 109 SportsBite sources from Lista 2, and one separate public HLS feed from Lista 2: **327 source rows**. Existing channel grouping can merge alternative source rows with an existing card.
-- This is an import count, not a promise that each stream currently plays. Upstream availability and stream identity require individual checks. See [verified Live import audit](qa/VERIFIED_LIVE_IMPORT_2026-11-08.md).
-- Movie/series data, existing providers, sources, hidden-channel decisions, favorites and watch progress were preserved by the update in place. Internal Fire OS app data cannot be copied out via `run-as` because the production APK is not debuggable; the accessible external app files were independently backed up.
+## Future release safety
 
-## Current local artifacts and rollback
-
-All paths below are local and Git-ignored, under `I:\codex\CINEFIRETV\private\`.
-
-- **Current signed release:** `current/releases/CINEFIRETV-5821-signed.apk` (13,363,802 bytes).
-- Release SHA-256: `73A1C8A856AF743A17BC9D917ACBC3A0DE3640CC533CCBDE8444EFF68D7AD842`.
-- **Current TV external files:** `current/tv-external-files-5821/files/` (12 files, ~3.5 MB).
-- **Private channel name listing:** `current/catalog/CINEFIRETV-327-fontes.txt` and `.csv`.
-- **Emulator/TV QA evidence:** `current/qa/`, including the simulated rollover result and TV Home screenshot.
-- **Rollback APK 5820 and pre-upgrade external files:** `recovery/CINEFIRETV-5820-rollback.apk` and `recovery/tv-5820-external-backup/`.
-- **Only retained legacy full PC export:** `recovery/CINEFIRETV_FULL_PC_BACKUP_2026-11-07.zip`. Treat it as a historical recovery source, not the installed release.
-- **Original user-supplied lists:** `owner-inputs/` and validated private playlists and audit scripts in `imports/20261108/`.
-- **Protected credentials/tools:** `signing/`, root `keystore.properties`, `local.properties`, and `build-toolchain/`.
-
-The last installation was a **forward update**. Android normally prevents installing a lower versionCode directly. A real rollback should use a new APK with a higher versionCode built from the known-good old code and signed with the matching certificate, without uninstalling the app or clearing user data.
-
-## Build and upgrade rules
-
-Use `tools/build-verified-release-win.cmd` for a local Windows signed build and JVM unit tests. Its successful configuration on this machine uses JDK 17, ParallelGC, a 3 GB Gradle heap, Kotlin in-process and one Gradle worker. A prior build configuration crashed natively, so retain the current toolchain and its documented workaround.
-
-Before any further TV update, verify versionCode and signing identity, retain the latest external-file backup and provide explicit user authorization for the physical installation. Avoid copying private playlists, provider credentials or personalized TV captures into GitHub.
-
-Historical source and October/early November installation records remain available via Git history, `HISTORICAL_RELEASES.md` and the dated QA documents; they must not be confused with this verified current baseline.
+Keep `com.lumora`, preserve the signing identity and all data, verify a greater `versionCode` before any subsequent in-place update, and obtain fresh owner authorization before touching the physical TV again.
