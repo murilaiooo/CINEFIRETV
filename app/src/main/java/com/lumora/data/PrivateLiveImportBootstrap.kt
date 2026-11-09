@@ -21,7 +21,8 @@ internal object PrivateLiveImportBootstrap {
     internal const val PROVIDER_ID = "owner-zlive-verified-20261108"
     /** Additional imports still form source alternatives when global de-dup is disabled. */
     internal val ADDITIONAL_PROVIDER_IDS = setOf(
-        "owner-sportsbite-list1-20261108", "owner-public-hls-list2-20261108"
+        "owner-sportsbite-list1-20261108", "owner-public-hls-list2-20261108",
+        "owner-sportsbite-list2-20261108"
     )
 
     private data class ImportSpec(
@@ -43,6 +44,12 @@ internal object PrivateLiveImportBootstrap {
             providerLabel = "SportsBite (Lista 1)",
             playlistPath = "imports/sportsbite_verified.m3u",
             completedKey = "owner_private_sportsbite_bootstrap_v1"
+        ),
+        ImportSpec(
+            providerId = "owner-sportsbite-list2-20261108",
+            providerLabel = "SportsBite (Lista 2, HLS confirmado)",
+            playlistPath = "imports/sportsbite_lista2_verified_247.m3u",
+            completedKey = "owner_private_sportsbite_list2_bootstrap_v1"
         ),
         ImportSpec(
             providerId = "owner-public-hls-list2-20261108",

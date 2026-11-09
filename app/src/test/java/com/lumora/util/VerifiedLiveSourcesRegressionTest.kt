@@ -41,6 +41,20 @@ class VerifiedLiveSourcesRegressionTest {
         assertEquals(1, cards.count { it.name == "ABC USA" })
     }
 
+    @Test fun `new Lista 2 sources become alternatives without changing existing grouping preference`() {
+        val original = source("owner-zlive-verified-20261108", "https://example.net/z.m3u8", "Example TV")
+        val fromList1 = source("owner-sportsbite-list1-20261108", "https://example.net/247/one", "Example TV")
+        val fromList2 = source("owner-sportsbite-list2-20261108", "https://example.net/247/two", "Example TV")
+        val (cards, groups) = groupImportedLiveSources(
+            listOf(original, fromList1, fromList2),
+            com.lumora.data.PrivateLiveImportBootstrap.ADDITIONAL_PROVIDER_IDS
+        )
+        assertEquals(1, cards.size)
+        assertEquals(3, groups.values.single().size)
+        assertEquals(3, groups.values.single().mapNotNull { it.sourceProviderId }.toSet().size)
+        assertNotEquals(LiveChannelHideStore.key(original), LiveChannelHideStore.key(fromList2))
+    }
+
     @Test fun `extensionless HLS import gets Media3 manifest hint`() {
         val playlist = """
             #EXTM3U
