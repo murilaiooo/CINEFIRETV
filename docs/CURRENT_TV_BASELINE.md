@@ -21,7 +21,7 @@ All locations below are local and Git-ignored:
 - Signed release: `private/current/releases/CINEFIRETV-10.0.1-signed.apk`.
 - Pre-install backup of 12 accessible TV external files: `private/current/tv-pre10001-20261109/`.
 - Release build log: `private/current/build-10001-retry.log`.
-- Private post-install screenshot: `private/current/qa/tv-10.0.1-home.png`.
+- Private confirmed TV Home screenshot: `private/current/qa/tv-10.0.1-verify3.png`; confirmed Sports screen: `private/current/qa/tv-10.0.1-sports-loaded.png`.
 - Prior signed 5821 APK remains in `private/current/releases/` for recovery reference; Android version downgrade is not an in-place rollback.
 - Latest emulator Sports screenshots and evidence: `private/qa/sports-finish-20261109/`.
 
@@ -31,7 +31,7 @@ All locations below are local and Git-ignored:
 - Existing TV, movies, series, settings, playlists, providers, hidden channels, favorites and watch progress were not intentionally changed. The existing package and signing key were retained.
 - The new release was built from the last completed Sports QA branch; see `docs/qa/SPORTS_SCREEN_2026-11-09.md`.
 - API-matched event playback on the physical Fire TV has **not** been verified end to end. Some streaming sources returned HTTP 403 in emulator QA, and a working ESPN alternative had a broadcast schedule mismatch.
-- Successful installation and Android foreground-state checks are not a full playback or visual acceptance test on the Hisense. Do not claim otherwise.
+- On-device UI smoke checks confirmed the Home with Continue Watching items and the Sports screen with real ESPN fixture data, category filters, live scores and an explicit unverified-broadcast state. This is not an end-to-end playback acceptance test on the Hisense.
 
 ## Future release safety
 
