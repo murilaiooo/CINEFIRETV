@@ -1,5 +1,10 @@
 # Personal Lumora releases, changes and migrations
 
+## 2026-11-09: CINEFIRETV 5.8-cinefire.10 (5821)
+
+The signed release was built from the validated `main` feature `HOME_DAILY_FEATURED_REFRESH_2026-11-09` with passing JVM tests, lint, and R8. The Fire TV and Android 9 emulator were upgraded **in place**, preserving user data; 327 previously imported new Live sources and the Cinejoy content files remained available. Home featured movies now refresh once per local calendar day and retry conservatively on failure. A true emulator date-rollover test passed without app restart. The previous 5820 TV APK and external data were preserved privately for recovery. See [current TV baseline](CURRENT_TV_BASELINE.md).
+
+
 Collected 2026-10-24 from user conversation, saved production artifact names, local Git history and release reports. This is dated provenance, not a full byte-for-byte reconstruction of installed APK content.
 
 | Personal build | Date | Main known purpose |

@@ -2,11 +2,11 @@
 
 A native, remote-first entertainment player for Android TV and Fire TV. CINEFIRETV brings the user's configured live channels, films, series and compatible media providers together in one cinematic interface.
 
-> **Current development source, 2026-11-07:** GitHub `main` includes the latest redesigned catalog, independent TMDB discovery, unified search, source-health indicators, and the indexed Cinejoy movie/series sources. The project passed **539 local JVM tests** plus representative Android 9 emulator playback and stress checks ([series QA](docs/qa/CINEFIRETV_SERIES_MASS_EMULATOR_2026-11-07.md)). This is not blanket proof that every link works or public-release approval.
+> **Current verified release, November 9, 2026:** GitHub `main` contains CINEFIRETV **5.8-cinefire.10 (build 5821)**. It is installed on the Hisense Fire TV and on the Android 9 emulator. The signed APK was compiled with unit tests, R8 and release lint passing. The Home now checks the TMDB daily trending films and refreshes its seven featured titles on a new calendar day. A real day-rollover test passed in the emulator without restarting the app. See [daily Home QA](docs/qa/HOME_DAILY_FEATURED_REFRESH_2026-11-09.md).
 >
-> **Physical TV remains on the earlier release:** The last confirmed Hisense installation was private build `5.8-cinefire.2` (5813), deployed November 6. Source changes merged on November 7 were **not installed on the TV**; its user data and signing identity remain separate.
+> **Live channel imports:** the installed TV retains 327 added Live TV source references (217 from Lista 1, 110 from Lista 2), plus prior configured sources, accounts and local preferences. Source validation was selective; not every stream has confirmed Android playback. See [Live import QA](docs/qa/VERIFIED_LIVE_IMPORT_2026-11-08.md).
 
-**Windows development workspace:** `I:\codex\CINEFIRETV` is the sole active checkout and tracks `main`. Old local feature branches and duplicate audit folders were cleaned after source integration. The latest TV data backup, a rollback APK, signing material and required native toolchain are protected under Git-ignored `private/`; see [operations and recovery](docs/OPERATIONS_AND_RECOVERY.md).
+**Windows development workspace:** `I:\codex\CINEFIRETV` is the sole active checkout and tracks `main`. The current signed APK is in `private/current/releases/CINEFIRETV-5821-signed.apk`. The external TV snapshot, original private playlists, rollback APK 5820, signing material and working JDK/native tools remain Git-ignored under `private/`. See [current TV baseline](docs/CURRENT_TV_BASELINE.md) and [operations and recovery](docs/OPERATIONS_AND_RECOVERY.md).
 
 ## What it does
 
@@ -34,39 +34,29 @@ The new **Midnight Sapphire** design uses a near-black navy canvas, soft sapphir
 
 See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
-## Screenshots (historical TV release 5813)
+## Screenshots (current release 5821)
 
-Real 1920 × 1080 captures from the Android 9 emulator after installing the signed 5813 candidate. These document the older November 6 TV release, not the newest catalog redesign on `main`. Current emulator evidence is in the [November 7 mass-series report](docs/qa/CINEFIRETV_SERIES_MASS_EMULATOR_2026-11-07.md), with seven screenshots. Some example streams may be unavailable in the emulator.
+Captured on the Android 9 / API 28 emulator with CINEFIRETV **5.8-cinefire.10** installed in place. The images document real D-pad-compatible screens. They do not establish that every Live TV source is playable. Private account settings, streaming URLs, tokens and TV data are not included.
 
-### Home
+### Home and daily featured films
 
-![CINEFIRETV home and watch history](docs/screenshots/01-home-5813.png)
+![Current CINEFIRETV Home with TMDB featured carousel](docs/screenshots/01-home-5821.png)
 
 ### Live TV
 
-![Live TV channel shelves](docs/screenshots/02-live-tv-5813.png)
+![Current Live TV horizontal category shelves](docs/screenshots/02-live-tv-5821.png)
 
 ### Movies
 
-![Movies by genre](docs/screenshots/03-movies-5813.png)
+![Current movie catalog and genre filtering](docs/screenshots/03-movies-5821.png)
 
 ### Series
 
-![Series by genre](docs/screenshots/04-series-5813.png)
+![Current series catalog and genre filtering](docs/screenshots/04-series-5821.png)
 
-### Sports
+### Movie details
 
-![Sports fixtures](docs/screenshots/05-sports-5813.png)
-
-### Settings
-
-![TV settings and configured public sample providers](docs/screenshots/06-settings-5813.png)
-
-### Player controls
-
-![D-pad player overlay with subtitles, audio, quality and versions](docs/screenshots/07-player-5813.png)
-
-The video surface is black because this emulator capture does not prove a working stream.
+![Current movie details, play, search sources and trailer controls](docs/screenshots/05-movie-details-5821.png)
 
 ## Compatibility-first rebrand
 
@@ -80,8 +70,8 @@ Open the project in Android Studio, or run from its Windows project directory:
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
-.\tools\test-quickjs-windows.ps1 # builds native QuickJS JNI and runs all Windows JVM tests
-.\gradlew.bat :app:assembleRelease
+.\tools\test-quickjs-windows.ps1 # native QuickJS and Windows JVM tests
+.\tools\build-verified-release-win.cmd # validated signed release + JVM tests
 ```
 
 The release build reads local, Git-ignored signing configuration when available. Signing keys, API credentials and user settings are never committed. Generate launcher images and Leanback banners reproducibly with `tools/generate-cinefire-assets.ps1`.
@@ -92,14 +82,16 @@ The canonical emulator target is `Lumora_FireTV7_API28` (Android 9/API 28, 1920 
 
 | Start here | Purpose |
 | --- | --- |
-| [GitHub workboard](docs/GITHUB_WORKBOARD_2026-11-04.md) | Active issue/PR triage, integrated state and ordered acceptance gates |
+| [Current release and TV baseline](docs/CURRENT_TV_BASELINE.md) | Installed 5821, release identity, backup locations and validation |
+| [Daily Home QA](docs/qa/HOME_DAILY_FEATURED_REFRESH_2026-11-09.md) | TMDB date rollover, tests, build workaround and emulator evidence |
+| [Live TV imports QA](docs/qa/VERIFIED_LIVE_IMPORT_2026-11-08.md) | Source counts, imported playlists, limits and stream verification |
+| [GitHub workboard](docs/GITHUB_WORKBOARD_2026-11-04.md) | Historical issue/PR triage and ordered acceptance gates |
 | [Navigation stress audit](docs/CINEFIRETV_NAVIGATION_STRESS.md) | Remote-key routes, fixes and pending verification |
 | [Issue #20 QA matrix](docs/qa/CINEFIRETV_TEST_MATRIX.md) | Verified build, catalog, D-pad, subtitles and recovery status with explicit remaining gates |
 | [In-process D-pad stress](docs/qa/ISSUE20_INPROCESS_NAVIGATION_STRESS.md) | Android 9 View-focus instrumentation and reproducible stress commands |
 | [Isolated backup/restore proof](docs/qa/ISSUE20_BACKUP_RESTORE.md) | Separate synthetic QA app, verified restore, conflict gate and checksum tamper rejection |
 | [Screenshot regression decision](docs/qa/ISSUE20_SCREENSHOT_TEST_DECISION.md) | Roborazzi vs Paparazzi evaluation, compatibility constraints and staged proof-of-concept plan |
 | [Release-gate audit](docs/qa/ISSUE20_RELEASE_GATE_AUDIT.md) | Toolchain, provenance, signing, backup and physical-device blockers |
-| [Private signed 5813 candidate](docs/qa/ISSUE20_PRIVATE_TV_CANDIDATE_5813.md) | Verified local APK, signing continuity, privacy and safe TV installation checklist |
 | [Visual audit and progress](docs/CINEFIRETV_DESIGN_AUDIT.md) | Screen inventory, defects, before/after references, current limitations |
 | [Reference atlas and quality runbook](docs/research/CINEFIRETV_ENGINEERING_REFERENCE_ATLAS.md) | Curated Android engineering patterns and test/release plan |
 | [Emulator lab](tools/EMULATOR_LAB.md) | Emulator-safe diagnostics and screenshot procedures |
