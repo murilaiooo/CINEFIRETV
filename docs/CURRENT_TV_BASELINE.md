@@ -1,8 +1,17 @@
-# Current physical Fire TV baseline: CINEFIRETV 10.0.1
+# Current physical Fire TV baseline: CINEFIRETV 10.0.2
 
-Verified on November 9, 2026. This supersedes the prior 5821 baseline preserved in Git history.
+Verified on November 9, 2026, on the authorized physical Hisense Fire TV. The prior 10.0.1 details below are retained as historical release evidence.
 
-## Installed release
+## Installed release (10.0.2)
+
+- Visible app: **CINEFIRETV 10.0.2**, Android `versionCode=10002`.
+- Package `com.lumora`, updated in place using owner-authorized `adb -s 192.168.1.170:5555 install -r`; output: `Success`.
+- The APK SHA-256 was verified against `D68571D3B9C0F5E7F5608E4F148D00685C8B4028CFCD3AEDE4BA0E2F2F1EC2E` before installation.
+- On TV, `dumpsys package` confirmed `versionName=10.0.2` and `versionCode=10002`, and `com.lumora/.MainActivity` was launched and resumed in the foreground.
+- No uninstall or data-clear operation occurred. This installation method preserves existing app data; individual personal settings were not re-audited after installation.
+- Source release commit: `92907ce`. See [release verification](qa/FINAL_RELEASE_10.0.2_2026-11-09.md) for test coverage and known verification gaps.
+
+## Previous installed release (10.0.1, historical)
 
 - Visible app: **CINEFIRETV 10.0.1**, Android `versionCode=10001`.
 - Package: `com.lumora` (unchanged so existing installation data remains compatible).
@@ -37,8 +46,8 @@ All locations below are local and Git-ignored:
 
 Keep `com.lumora`, preserve the signing identity and all data, verify a greater `versionCode` before any subsequent in-place update, and obtain fresh owner authorization before touching the physical TV again.
 
-## Signed 10.0.2 candidate
+## Signed 10.0.2 artifact
 
-- CINEFIRETV 10.0.2, code 10002, is archived privately at `private/current/releases/CINEFIRETV-10.0.2-signed.apk`.
+- CINEFIRETV 10.0.2, code 10002, is installed on the Hisense and archived privately at `private/current/releases/CINEFIRETV-10.0.2-signed.apk`.
 - APK SHA-256 is `D68571D3B9C0F5E7F5608E4F148D00685C8B4028CFCD3AEDE4BA0E2F2F1EC2E2`. The v2 signer matches the 10.0.1 release above.
-- The signed build passed the full JVM suite and release build and was installed on the emulator. The Hisense baseline is 10.0.1. See the [release verification](qa/FINAL_RELEASE_10.0.2_2026-11-09.md).
+- The signed build passed the full 562-test JVM suite and release build, was verified on the emulator, and was subsequently installed on the Hisense via `adb install -r`. See the [release verification](qa/FINAL_RELEASE_10.0.2_2026-11-09.md).
