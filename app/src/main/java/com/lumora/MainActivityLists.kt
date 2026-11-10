@@ -837,6 +837,7 @@ internal fun MainActivity.showContentDetail(
     item: Channel,
     versionGroup: List<Channel>? = null,
     playWhenReady: Boolean = false,
+    returnEpisode: Channel? = null,
 ) {
     isContentDetailVisible = true
     // Any opening starts a fresh trail; the person-page return flag is re-armed by
@@ -1423,7 +1424,7 @@ internal fun MainActivity.showContentDetail(
         }
     }
 
-    fun showSeason(seasons: List<Pair<String, List<Channel>>>, index: Int) {
+    fun showSeason(seasons: List<Pair<String, List<Channel>>>, index: Int, returnRow: Int? = null) {
         for (i in 0 until seasonRow.childCount) {
             val cell = seasonRow.getChildAt(i) as? ViewGroup ?: continue
             val chip = cell.findViewById<View>(R.id.seasonChipLabel) ?: continue
@@ -1442,7 +1443,11 @@ internal fun MainActivity.showContentDetail(
         // The chip is the focusable label inside the cell, not the cell itself.
         selectedSeasonChip = (seasonRow.getChildAt(index) as? ViewGroup)
             ?.findViewById<View>(R.id.seasonChipLabel)
-        itemAdapter.submitList(seasons[index].second)
+        itemAdapter.submitList(seasons[index].second) {
+            if (returnRow != null && itemsList.adapter === itemAdapter && !isPersonDetailVisible) {
+                focusDetailEpisode(returnRow)
+            }
+        }
         enrichSeasonFromTmdb(seasons, index)
     }
 
@@ -1620,7 +1625,7 @@ internal fun MainActivity.showContentDetail(
                                     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> check.isShown && check.requestFocus()
                                     android.view.KeyEvent.KEYCODE_DPAD_UP ->
                                         (selectedVersionChip()?.requestFocus() ?: focusFirstDetailActionFromBelow())
-                                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusFirstDetailEpisode()
+                                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusDetailEpisode()
                                     else -> false
                                 }
                             }
@@ -1630,7 +1635,7 @@ internal fun MainActivity.showContentDetail(
                                     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> chip.requestFocus()
                                     android.view.KeyEvent.KEYCODE_DPAD_UP ->
                                         (selectedVersionChip()?.requestFocus() ?: focusFirstDetailActionFromBelow())
-                                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusFirstDetailEpisode()
+                                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusDetailEpisode()
                                     else -> false
                                 }
                             }
@@ -1638,16 +1643,15 @@ internal fun MainActivity.showContentDetail(
                         }
                         refreshSeasonChipStates(seasons)
                     }
-                    // Default the season selector to the season of the episode the user
-                    // is actually on (the same "next episode to watch" the Play button
-                    // targets), not season 1 - a resume from Continue Watching shouldn't
-                    // land on the wrong season's episode list. Re-runs on return from
-                    // playback (hidePlayer re-opens the detail), so the chip follows the
-                    // episode the user just finished too.
+                    val returnPosition = if (isTv) returnEpisode?.let { episodeReturnPosition(seasons, it) } else null
+                    // For a fresh detail, use the season of the Play button's target.
+                    // After playback, restore the episode that was actually playing.
                     val targetEp = findSeriesTargetEpisode(seasons)?.target
-                    val targetSeasonIndex = seasons.indexOfFirst { (_, eps) -> targetEp?.let { target -> eps.any { it.sameCatalogIdentity(target) } } == true }.coerceAtLeast(0)
-                    showSeason(seasons, targetSeasonIndex)
-                    wirePlayButton(seasons)
+                    val targetSeasonIndex = returnPosition?.first ?: seasons.indexOfFirst { (_, eps) ->
+                        targetEp != null && eps.any { it.sameCatalogIdentity(targetEp) }
+                    }.coerceAtLeast(0)
+                    showSeason(seasons, targetSeasonIndex, returnPosition?.second)
+                    wirePlayButton(seasons, refocus = returnPosition == null)
                 }
             } else {
                 // Xtream has a separate get_vod_info call for a film's plot/cast/genre;
@@ -1812,6 +1816,27 @@ internal fun seasonNumberOf(episode: Channel): Int? =
         ?: EPISODE_SEASON_TRAIL_REGEX.find(episode.name)?.groupValues?.getOrNull(1)?.toIntOrNull()
         ?: episode.id.takeIf { it.contains(":s") }
             ?.substringAfterLast(":s")?.substringBefore("e")?.toIntOrNull()
+
+/** The resolved stream can have a different ID from the episode in this series' detail list. */
+internal fun episodeReturnPosition(
+    seasons: List<Pair<String, List<Channel>>>,
+    played: Channel,
+): Pair<Int, Int>? {
+    val number = played.episodeNum ?: return null
+    val season = seasonNumberOf(played)
+    var coordinateMatch: Pair<Int, Int>? = null
+    var ambiguous = false
+    seasons.forEachIndexed { seasonIndex, (_, episodes) ->
+        episodes.forEachIndexed { episodeIndex, episode ->
+            if (episode.sameCatalogIdentity(played)) return seasonIndex to episodeIndex
+            if (season != null && episode.episodeNum == number && seasonNumberOf(episode) == season) {
+                ambiguous = coordinateMatch != null
+                coordinateMatch = seasonIndex to episodeIndex
+            }
+        }
+    }
+    return coordinateMatch.takeUnless { ambiguous }
+}
 /** What a provider with no episode titles actually sends: nothing, or the word itself
  *  ("Episode", "Episode 4", "Ep 4"). Anything else is a real title and is left alone. */
 private val PLACEHOLDER_EPISODE_TITLE_REGEX = Regex("""^(?:episode|ep|bölüm|folge)\s*\d*$""", RegexOption.IGNORE_CASE)

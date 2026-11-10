@@ -36,3 +36,9 @@ All locations below are local and Git-ignored:
 ## Future release safety
 
 Keep `com.lumora`, preserve the signing identity and all data, verify a greater `versionCode` before any subsequent in-place update, and obtain fresh owner authorization before touching the physical TV again.
+
+## Signed 10.0.2 candidate
+
+- CINEFIRETV 10.0.2, code 10002, is archived privately at `private/current/releases/CINEFIRETV-10.0.2-signed.apk`.
+- APK SHA-256 is `D68571D3B9C0F5E7F5608E4F148D00685C8B4028CFCD3AEDE4BA0E2F2F1EC2E2`. The v2 signer matches the 10.0.1 release above.
+- The signed build passed the full JVM suite and release build and was installed on the emulator. The Hisense baseline is 10.0.1. See the [release verification](qa/FINAL_RELEASE_10.0.2_2026-11-09.md).

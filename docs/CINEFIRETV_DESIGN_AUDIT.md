@@ -1,5 +1,13 @@
 # CINEFIRETV: Android TV Visual Audit and Progress
 
+## November 9 release pass
+
+The Android 9 TV emulator showed two visual issues at 1920 × 1080. The Movies and Series grids read as part of the preceding calendar shelf, and scrolled player controls covered the transport buttons. Private before/after captures show the new grid heading and the player controls confined to their own viewport. D-pad focus crossed both catalog headings and reached the scrolled player chips.
+
+Series playback exposed a separate return-focus regression. Back from S02E02 reopened the series at the header. The final candidate restored the selected season and focused episode row after a D-pad resume and Back. A touch tap on the emulator before Back left the episode visible without a focus outline. See the [10.0.2 release verification](qa/FINAL_RELEASE_10.0.2_2026-11-09.md) for screen-level results and limits.
+
+## November 4 baseline
+
 **Audit session:** 2026-11-04 (emulator only)
 **Branch:** `codex/cinefiretv-design-20261104`
 **Device:** Android TV 9/API 28, 1920 × 1080 at 320 dpi, ADB `emulator-5554`. The physical Fire TV is a separate ADB target and was not touched.

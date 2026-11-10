@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.doOnNextLayout
 import com.lumora.data.remote.tmdb.TmdbClient
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
@@ -42,13 +43,25 @@ internal fun MainActivity.firstDetailAction(): View? = listOf(
     binding.detailTrailerButton
 ).firstOrNull { it.isShown && it.isFocusable }
 
-/** Focuses row 0 of the detail screen's episode list, scrolling it in first when it is
- *  not laid out yet. True when the key is claimed (focus lands on the next frames). */
-internal fun MainActivity.focusFirstDetailEpisode(): Boolean {
+/** Focuses an episode row after scrolling it into the layout. */
+internal fun MainActivity.focusDetailEpisode(position: Int = 0): Boolean {
     val list = binding.detailItemsList
-    if (list.visibility != View.VISIBLE || (list.adapter?.itemCount ?: 0) == 0) return false
-    list.scrollToPosition(0)
-    list.post { list.post { list.layoutManager?.findViewByPosition(0)?.requestFocus() } }
+    val adapter = list.adapter ?: return false
+    if (!list.isShown || position !in 0 until adapter.itemCount) return false
+    list.post {
+        if (!list.isShown || list.adapter !== adapter) return@post
+        val bounds = android.graphics.Rect()
+        list.getDrawingRect(bounds)
+        binding.detailScroll.offsetDescendantRectToMyCoords(list, bounds)
+        binding.detailScroll.scrollTo(0, bounds.top)
+        list.doOnNextLayout {
+            if (list.isShown && list.adapter === adapter) {
+                list.layoutManager?.findViewByPosition(position)?.requestFocus()
+            }
+        }
+        list.scrollToPosition(position)
+        list.requestLayout()
+    }
     return true
 }
 
@@ -61,7 +74,7 @@ internal fun MainActivity.focusBelowDetailHeader(): Boolean {
         ?.takeIf { binding.detailVersionsScroll.isShown && it.isShown }
     if (versionsFirst?.requestFocus() == true) return true
     if (selectedSeasonChip?.takeIf { it.isShown }?.requestFocus() == true) return true
-    return focusFirstDetailEpisode()
+    return focusDetailEpisode()
 }
 
 /**

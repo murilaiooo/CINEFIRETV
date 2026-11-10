@@ -37,6 +37,7 @@ import com.lumora.model.sameCatalogIdentity
 import com.lumora.model.vodAlternativeCandidates
 import com.lumora.data.IptvProviderStore
 import com.lumora.plugin.ResolveResult
+import com.lumora.player.LiveRetryPolicy
 import com.lumora.player.PlayerManager
 import com.lumora.player.VideoAspectFrameLayout
 import com.lumora.util.extractLeadingTag
@@ -55,11 +56,6 @@ import java.util.Locale
 // ── Playback: controls, aspect, stream resolution, failover & overlays ──
 //
 // Extracted from MainActivity.kt; see that file's header.
-
-/** Backoff schedule for retrying a single-source live channel's exact URL after a hard
- *  player error (see onPlayerError) - a provider-side throttle (HTTP 509 etc.) often clears
- *  within seconds, and there is no other version to fail over to for that case. */
-private val LIVE_RETRY_DELAYS_MS = longArrayOf(5_000L, 15_000L, 30_000L)
 
 /** Backoff schedule for a film/episode's own same-URL retry. Shorter and fewer than live's:
  *  a VOD file is being watched from a position, so every second of retrying is a second of
@@ -603,6 +599,9 @@ internal fun MainActivity.setupPlayerControls() {
             if (!tryNextQualityVersion()) {
                 val liveChannel = nowPlayingChannel?.takeIf { it.mediaType == MediaType.LIVE && !it.isOwnLibrary }
                 val vodChannel = nowPlayingChannel?.takeIf { it.mediaType != MediaType.LIVE && !it.isOwnLibrary }
+                val liveRetryDelayMs = liveChannel?.let {
+                    LiveRetryPolicy.delayFor(liveRetryAttempt, playbackHttpStatus(error))
+                }
                 // Media-server direct-play: one fresh-URL re-resolve before giving up - a
                 // transient server timeout or an expired direct-play URL often recovers.
                 if (nowPlayingChannel?.isJellyfin == true && !jellyfinRetryAttempted) {
@@ -621,11 +620,10 @@ internal fun MainActivity.setupPlayerControls() {
                 } else if (vodChannel != null && tryNextVodVersion()) {
                     // Another copy of this exact title (another provider's, or another quality)
                     // is the next thing to try - the same failover live has always had.
-                } else if (liveChannel != null && liveRetryAttempt < LIVE_RETRY_DELAYS_MS.size) {
+                } else if (liveChannel != null && liveRetryDelayMs != null) {
                     // No other version to fail over to (a single-source channel), so retry
                     // the exact same URL - HTTP 509 and similar provider-side throttles are
-                    // often transient and clear within seconds.
-                    val delayMs = LIVE_RETRY_DELAYS_MS[liveRetryAttempt]
+                    // often transient and clear within seconds. HTTP 403/404 get one short retry.
                     liveRetryAttempt++
                     binding.bufferingSpinner.visibility = View.VISIBLE
                     mainHandler.postDelayed({
@@ -638,7 +636,7 @@ internal fun MainActivity.setupPlayerControls() {
                         if (!playerManager.replayLast(0L)) {
                             showPlaybackFailed(describePlaybackError(error))
                         }
-                    }, delayMs)
+                    }, liveRetryDelayMs)
                 } else {
                     // Every internal recovery is spent: retries, version failover and
                     // Jellyfin's re-resolve (if any) all failed. Another player on the device
@@ -1540,6 +1538,12 @@ internal fun isRetryablePlaybackError(error: PlaybackException): Boolean {
     if (causes.any { it is androidx.media3.common.ParserException || it is RuntimeException }) return false
     return error.errorCode in RETRYABLE_PLAYER_ERROR_CODES
 }
+
+/** The HTTP status behind a player error, when the failure was a non-OK response. */
+private fun playbackHttpStatus(error: PlaybackException): Int? =
+    generateSequence(error.cause) { it.cause }.take(MAX_CAUSE_DEPTH)
+        .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+        .firstOrNull()?.responseCode
 
 /** Cause chains are walked with a bound: a self-referential cause would otherwise hang the
  *  main thread here, and nothing useful lives that deep anyway. */
@@ -2723,7 +2727,8 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     // What was playing is the best preview target when nothing in the guide was ever
     // focused - a launch that resumes straight into the player never fires a focus
     // event, so lastFocusedLiveChannel is null and the preview pane came back blank.
-    val wasPlaying = nowPlayingChannel?.takeIf { it.mediaType == MediaType.LIVE }
+    val closingChannel = nowPlayingChannel
+    val wasPlaying = closingChannel?.takeIf { it.mediaType == MediaType.LIVE }
     autoSubtitleSession++
     autoSubtitleJob?.cancel()
     autoSubtitleJob = null
@@ -2842,7 +2847,7 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     detailReturnItem = null
     detailReturnGroup = null
     if (returnTo != null) {
-        showContentDetail(returnTo, returnGroup)
+        showContentDetail(returnTo, returnGroup, returnEpisode = closingChannel)
         return
     }
     // Full-width shelves: back on the card that was pressed (same shelf, same offsets - the

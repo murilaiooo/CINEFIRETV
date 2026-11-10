@@ -444,12 +444,16 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
                 val selectedKind = if (s.query?.providerId == null) null else if (s.kind == CatalogKind.MOVIE) "movie" else "tv"
                 rows.add(CatalogFeedRow.Filters(labels, selectedKind))
             }
-            s.sections.values.firstOrNull { it.id.startsWith("calendar:") }?.let { rows.add(CatalogFeedRow.Shelf(it)) }
+            val calendarShelf = s.sections.values.firstOrNull { it.id.startsWith("calendar:") }
+            calendarShelf?.let { rows.add(CatalogFeedRow.Shelf(it)) }
             if(s.loading)rows.add(CatalogFeedRow.Message(context.getString(R.string.catalog_loading)))
             if(s.page?.stale==true)rows.add(CatalogFeedRow.Message(context.getString(R.string.catalog_cached),context.getString(R.string.catalog_retry)){retry()})
             val page=s.page
             if(page!=null){
                 if(page.items.isEmpty())rows.add(CatalogFeedRow.Message(context.getString(R.string.catalog_empty),context.getString(R.string.catalog_reset)){reset()})
+                else if (calendarShelf != null) {
+                    rows.add(CatalogFeedRow.Heading(sortName(s.query?.sort ?: CatalogSort.POPULAR)))
+                }
                 rows.addAll(page.items.map{CatalogFeedRow.Card(it)})
                 rows.add(CatalogFeedRow.Footer(page.number,page.totalPages,page.totalResults))
             }

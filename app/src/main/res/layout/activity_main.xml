@@ -2947,122 +2947,128 @@
                         android:layout_marginHorizontal="14dp"
                         android:background="@color/divider" />
 
-                    <HorizontalScrollView
+                    <!-- Clip the scroll viewport separately from the transport buttons' focus scale. -->
+                    <FrameLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:clipChildren="true"
-                        android:clipToPadding="false"
-                        android:overScrollMode="never"
-                        android:paddingVertical="8dp"
-                        android:paddingHorizontal="6dp"
-                        android:scrollbars="none">
+                        android:layout_weight="1">
 
-                        <LinearLayout
-                            android:id="@+id/playerTrackButtons"
-                            android:layout_width="wrap_content"
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:clipChildren="false"
+                            android:clipChildren="true"
                             android:clipToPadding="false"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:overScrollMode="never"
+                            android:paddingVertical="8dp"
+                            android:paddingHorizontal="6dp"
+                            android:scrollbars="none">
 
-                            <TextView
-                                android:id="@+id/btnSubtitleTrack"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/subtitles" />
-
-                            <TextView
-                                android:id="@+id/btnAudioTrack"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/audio" />
-
-                            <TextView
-                                android:id="@+id/btnVideoQuality"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/quality" />
-
-                            <TextView
-                                android:id="@+id/btnLiveVersions"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/versions"
-                                android:visibility="gone" />
-
-                            <TextView
-                                android:id="@+id/btnChapters"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/chapters"
-                                android:visibility="gone" />
-
-                            <TextView
-                                android:id="@+id/btnSpeed"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/speed_default" />
-
-                            <TextView
-                                android:id="@+id/btnAspectRatio"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/fit" />
-
-                            <!-- Opens the multiview grid with the live channel playing (live only). -->
-                            <TextView
-                                android:id="@+id/btnMultiview"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/mv_multiview" />
-
-                            <TextView
-                                android:id="@+id/btnAudioOffset"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/play_audio_offset_default" />
-
-                            <TextView
-                                android:id="@+id/btnSleepTimer"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/sleep_timer_button" />
-
-                            <TextView
-                                android:id="@+id/btnRecord"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/rec"
-                                android:textColor="@color/live_red" />
-
-                            <androidx.mediarouter.app.MediaRouteButton
-                                android:id="@+id/btnCast"
+                            <LinearLayout
+                                android:id="@+id/playerTrackButtons"
                                 android:layout_width="wrap_content"
-                                android:layout_height="@dimen/player_chip_height"
-                                android:layout_marginEnd="8dp"
-                                android:background="@drawable/bg_toolbar_button"
-                                android:focusable="true"
-                                android:nextFocusUp="@id/seekBar"
-                                android:paddingHorizontal="8dp"
-                                android:stateListAnimator="@animator/focus_scale" />
+                                android:layout_height="wrap_content"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
 
-                            <!-- Hands the stream to an installed external player at the current
-                                 position (MainActivityExternalPlayer.kt). Long-press sets the default. -->
-                            <TextView
-                                android:id="@+id/btnExternalPlayer"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/open_in_external_player_short" />
+                                <TextView
+                                    android:id="@+id/btnSubtitleTrack"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/subtitles" />
 
-                            <TextView
-                                android:id="@+id/btnDiagnostics"
-                                style="@style/Widget.Lumora.PlayerChip"
-                                android:nextFocusUp="@id/seekBar"
-                                android:text="@string/diag" />
-                        </LinearLayout>
-                    </HorizontalScrollView>
+                                <TextView
+                                    android:id="@+id/btnAudioTrack"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/audio" />
+
+                                <TextView
+                                    android:id="@+id/btnVideoQuality"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/quality" />
+
+                                <TextView
+                                    android:id="@+id/btnLiveVersions"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/versions"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/btnChapters"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/chapters"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/btnSpeed"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/speed_default" />
+
+                                <TextView
+                                    android:id="@+id/btnAspectRatio"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/fit" />
+
+                                <!-- Opens the multiview grid with the live channel playing (live only). -->
+                                <TextView
+                                    android:id="@+id/btnMultiview"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/mv_multiview" />
+
+                                <TextView
+                                    android:id="@+id/btnAudioOffset"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/play_audio_offset_default" />
+
+                                <TextView
+                                    android:id="@+id/btnSleepTimer"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/sleep_timer_button" />
+
+                                <TextView
+                                    android:id="@+id/btnRecord"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/rec"
+                                    android:textColor="@color/live_red" />
+
+                                <androidx.mediarouter.app.MediaRouteButton
+                                    android:id="@+id/btnCast"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="@dimen/player_chip_height"
+                                    android:layout_marginEnd="8dp"
+                                    android:background="@drawable/bg_toolbar_button"
+                                    android:focusable="true"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:paddingHorizontal="8dp"
+                                    android:stateListAnimator="@animator/focus_scale" />
+
+                                <!-- Hands the stream to an installed external player at the current
+                                     position (MainActivityExternalPlayer.kt). Long-press sets the default. -->
+                                <TextView
+                                    android:id="@+id/btnExternalPlayer"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/open_in_external_player_short" />
+
+                                <TextView
+                                    android:id="@+id/btnDiagnostics"
+                                    style="@style/Widget.Lumora.PlayerChip"
+                                    android:nextFocusUp="@id/seekBar"
+                                    android:text="@string/diag" />
+                            </LinearLayout>
+                        </HorizontalScrollView>
+                    </FrameLayout>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

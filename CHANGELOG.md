@@ -1,3 +1,10 @@
+## CINEFIRETV 10.0.2 (10002) — 2026-11-09
+
+- A live source that returns a definitive HTTP 4xx gets one short retry before the playback error dialog. Timeouts and rate limits keep the existing backoff.
+- Movies and Series label the results grid by its current sort when it appears below the calendar shelf.
+- Back from series playback restores focus to the episode in its season.
+- Scrolling the player’s track and settings controls keeps the chips within their own row segment, clear of the transport buttons.
+
 ## CINEFIRETV 5.8-cinefire.10 (5821) — 2026-11-09
 
 - Home featured movies refresh from TMDB's daily trending list once per local calendar day, including when the app stays open, preserving last-known highlights if offline.
