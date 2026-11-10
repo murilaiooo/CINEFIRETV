@@ -1,3 +1,9 @@
+## CINEFIRETV 10.0.3 (10003) — 2026-11-09
+
+- Recover gracefully when an IPTV playlist advances beyond the position currently held in the live player (Media3 `ERROR_CODE_BEHIND_LIVE_WINDOW`). Seek to the live window's valid default position and prepare without restarting the app.
+- Limit recoveries per stream to avoid endless replay loops on broken servers. Keep the previous 403/404 retry and source-failover behavior intact.
+- Motivated by real Hisense Fire TV CazeTV logs showing 1080p decoding, repeated short buffer underruns, HTTP 404 and an expired HLS live window. No promise that buffering can fix a server that stops delivering segments.
+
 ## CINEFIRETV 10.0.2 (10002) — 2026-11-09
 
 - A live source that returns a definitive HTTP 4xx gets one short retry before the playback error dialog. Timeouts and rate limits keep the existing backoff.

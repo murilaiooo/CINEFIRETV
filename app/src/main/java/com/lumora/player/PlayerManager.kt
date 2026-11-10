@@ -113,6 +113,7 @@ class PlayerManager(
         .build()
         .also { it.setHandleAudioBecomingNoisy(true) }
     private val listeners = CopyOnWriteArrayList<Player.Listener>()
+    private val liveWindowRecoveryPolicy = LiveWindowRecoveryPolicy()
     private var released = false
 
     // A seekable HLS item can briefly report no seekable window while Media3 refreshes
@@ -188,6 +189,23 @@ class PlayerManager(
         pendingReplayPositionMs = startPositionMs
         replay()
         return true
+    }
+
+    /** An HLS/DASH playlist can advance past the current position during a stall.
+     * Resume within the current live window without resolving or restarting the stream.
+     * A short rolling limit prevents an endless recovery loop on a broken source. */
+    fun recoverExpiredLiveWindow(): Boolean {
+        if (released || player.currentMediaItem == null) return false
+        val source = lastResolvedStream?.url ?: return false
+        if (!liveWindowRecoveryPolicy.allow(source, android.os.SystemClock.elapsedRealtime())) return false
+        return try {
+            player.seekToDefaultPosition()
+            player.prepare()
+            player.play()
+            true
+        } catch (_: IllegalStateException) {
+            false // Normal source failover can handle a player that cannot reprepare.
+        }
     }
 
     /** Set only for the duration of a [replayLast] call, so the replay starts where the failed

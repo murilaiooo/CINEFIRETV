@@ -584,6 +584,19 @@ internal fun MainActivity.setupPlayerControls() {
                 "error",
                 "${error.errorCodeName} on ${nowPlayingChannel?.name}: ${error.cause?.message ?: error.message}"
             )
+            // An HLS live playlist can move past its current segment while the TV buffers.
+            // Media3 recommends seeking to the valid default live position and preparing
+            // again, not treating the channel as dead or replaying its stale position.
+            // The player bounds these recoveries so an unhealthy feed cannot loop forever.
+            if (nowPlayingChannel?.mediaType == MediaType.LIVE &&
+                error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW &&
+                playerManager.recoverExpiredLiveWindow()
+            ) {
+                resetStallTracking()
+                binding.bufferingSpinner.visibility = View.VISIBLE
+                com.lumora.diagnostics.SessionLog.event("recovery", "Expired live window: seek and prepare")
+                return
+            }
             // A panel that died after the scan found it fails every one of its channels this way
             // (an HTTP status or a refused connection), and the user deserves to hear "that
             // provider is gone" once rather than "channel offline" per click - see the helper.

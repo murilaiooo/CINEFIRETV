@@ -1,8 +1,15 @@
-# Current physical Fire TV baseline: CINEFIRETV 10.0.2
+# Current physical Fire TV baseline: CINEFIRETV 10.0.3
 
-Verified on November 9, 2026, on the authorized physical Hisense Fire TV. The prior 10.0.1 details below are retained as historical release evidence.
+Verified on November 9, 2026, on the authorized physical Hisense Fire TV. Prior 10.0.2 and 10.0.1 release details remain below for historical reference.
 
-## Installed release (10.0.2)
+## Installed release (10.0.3)
+
+- CINEFIRETV **10.0.3**, Android `versionCode=10003`, package `com.lumora`.
+- Owner-authorized in-place installation through `adb install -r` returned `Success`; version and foreground launch confirmed on the physical TV. No uninstall or data clearing.
+- Signed artifact: `private/current/releases/CINEFIRETV-10.0.3-signed.apk`, SHA-256 `5852A6B622A410BE3B9E6B26C58BDA784C012112CD2D0B2F0304AE4E0C1A0F18`; certificate matches 10.0.2.
+- 565 JVM tests passed; release build, R8 and lint passed. Live HLS window recovery added; CazeTV continued to buffer and return intermittent HTTP 404. This release is **not** a solution for missing source segments. See [Hisense live buffer QA](qa/LIVE_BUFFER_HISENSE_2026-11-09.md).
+
+## Previous installed release (10.0.2, historical)
 
 - Visible app: **CINEFIRETV 10.0.2**, Android `versionCode=10002`.
 - Package `com.lumora`, updated in place using owner-authorized `adb -s 192.168.1.170:5555 install -r`; output: `Success`.
