@@ -20,8 +20,8 @@ A **single, personal, native Android/Fire TV app** optimized specifically for Hi
 | Branding | CINEFIRETV / own Midnight Sapphire visual identity (may polish tokens) | Nuvio, IPVIO, Lumora, Cinejoy branding or other projects' logos |
 | Home | Cinematic featured hero + fast category shelves, usable with **zero stream sources**, with distinct availability | Empty library merely because no stream addon is installed |
 | Global navigation | **Top strip:** Início, TV ao Vivo, Filmes, Séries, Esportes. Separate visible Search and Settings actions. Same on all catalog sections | A left categories sidebar; different Live menu; two Search experiences |
-| Live browsing | One **full-width horizontal shelf per category**; LEFT/RIGHT cards, UP/DOWN shelves; \`Ver tudo\` accessible on every category, fast channel switch | Mandatory full-screen EPG grid/timeline or preview decoder while browsing |
-| Movies/Series | Complete metadata discovery, independent of playable source; paginated/virtualized, real genre shelves and \`Ver tudo\` | Arbitrary 20/30-item caps; incorrectly mixed live channels in VOD |
+| Live browsing | One **full-width horizontal shelf per category**; LEFT/RIGHT cards, UP/DOWN shelves; `Ver tudo` accessible on every category, fast channel switch | Mandatory full-screen EPG grid/timeline or preview decoder while browsing |
+| Movies/Series | Complete metadata discovery, independent of playable source; paginated/virtualized, real genre shelves and `Ver tudo` | Arbitrary 20/30-item caps; incorrectly mixed live channels in VOD |
 | Sports | Events separate from 24/7 channels, ESPN-first duplicate policy, correct timezone and broadcast region | Mistaking scheduled broadcaster listing for confirmed playable stream |
 | Sources | Existing sources retained; one canonical resolver for local/native plugins, supported addons, M3U/Xtream/Stalker and personal servers | Hardcoded public playlists or no-source titles disappearing; torrent/magnet engine |
 | Search | **One** instant search, categories All/Live/Movies/Series (Sports when appropriate), query/filter/focus restored on Back | Separate slow Search screens, cursor/focus reset after watching |
@@ -33,7 +33,7 @@ A **single, personal, native Android/Fire TV app** optimized specifically for Hi
 
 ### Canonical top-level information architecture
 
-\`\`\`
+```
 CINEFIRETV
   Início (daily hero + Continue Watching + favorites + recommendations + shelves)
   TV ao Vivo (horizontal category shelves, See All, quick actions, source versions)
@@ -43,13 +43,13 @@ CINEFIRETV
   Search (one unified instant search; typed query and focus never lost)
   Settings (Essentials / Advanced; addons/playlists/providers; backups)
   Player (fullscreen; overlays only on control interaction; back restores context)
-\`\`\`
+```
 
 Original styling should be **NuvioTV Modern-level polish**, not a pixel-for-pixel trademark/artwork copy. Keep existing Cinejoy-inspired catalog density and Midnight Sapphire brand. Every clickable UI affordance must be meaningful and have real behavior.
 
 ## B. VERIFIED UPSTREAM SOURCE MAP — SPECIFIC FILES AND WHAT TO EXTRACT
 
-**Source ref snapshots when checked:** NuvioTV default \`dev\` branch; IPVIO Stream default \`main\` branch; CINEFIRETV default \`main\`. They evolve. Before implementation, record the exact SHA/commit and verify these paths; do not silently assume snippets apply to current HEAD. Each link points to inspected source or to a documented upstream issue.
+**Source ref snapshots when checked:** NuvioTV default `dev` branch; IPVIO Stream default `main` branch; CINEFIRETV default `main`. They evolve. Before implementation, record the exact SHA/commit and verify these paths; do not silently assume snippets apply to current HEAD. Each link points to inspected source or to a documented upstream issue.
 
 ### B1. NuvioTV: exact engineering references
 
@@ -80,7 +80,7 @@ Base: https://github.com/Emrodev/IPVIO-Stream/tree/main . The repo is GPLv3, rel
 | Xtream Codes adapter | [XtreamApi.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/XtreamApi.kt) | Authentication, category/playlist/stream/episode fetching and failure handling; preserve each user's own credentials and only their configured hosts |
 | Stalker/Ministra integration | [StalkerApi.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/StalkerApi.kt) | Study session/token/429 handling and safe expiry. Implement only for legitimately configured portals and test with synthetic/mock responses |
 | Live TV remote ergonomics | [LiveTab.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/LiveTab.kt), [PlayerScreen.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/PlayerScreen.kt) | Channel zapping, held-D-pad behavior, selected channel preservation, quality/audio controls. **Our browse layout stays horizontal shelves**, not IPVIO left column |
-| **Disk-backed LIVE timeshift** | [LiveTimeshift.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/LiveTimeshift.kt) | Its \`LiveSettings\` exposes 256/512/1024/2048 MB disk quotas; \`TapDataSource\` and \`LiveTimeshift\` read buffered bytes. **Not an ordinary Media3 2GB RAM buffer;** pilot and test stream eligibility, disk writes/wear, ring eviction, low storage and source interruptions. Opt-in only |
+| **Disk-backed LIVE timeshift** | [LiveTimeshift.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/LiveTimeshift.kt) | Its `LiveSettings` exposes 256/512/1024/2048 MB disk quotas; `TapDataSource` and `LiveTimeshift` read buffered bytes. **Not an ordinary Media3 2GB RAM buffer;** pilot and test stream eligibility, disk writes/wear, ring eviction, low storage and source interruptions. Opt-in only |
 | Recording and catch-up | [Recorder.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/Recorder.kt), [CatchupLogic.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/CatchupLogic.kt) | Recording permissions/storage, playlist archive support; preserve current CINE recordings/reminders; optional capability |
 | Per-playlist Xtream host failover | [HostFailover.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/HostFailover.kt) | Failover to **hosts configured for that same playlist**. Never send credentials to untrusted/mismatched hosts or blindly conflate host failover with source failover |
 | Phone setup and remote | [PhoneImport.kt](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/PhoneImport.kt), [SECURITY.md](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/SECURITY.md) | Read as a UX prototype, **not security-ready code**. Its local HTTP pairing has documented risks. For CINE require opt-in, authenticated/expiring tokens, trusted LAN binding, input limits, no secrets embedded in QR or page source |
@@ -93,7 +93,7 @@ Base: https://github.com/murilaiooo/CINEFIRETV/tree/main (PRIVATE; accessible on
 
 | Component of current CINEFIRETV | Concrete location to inspect | Required invariant |
 |---|---|---|
-| Top-level TV app and routing | [MainActivity.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivity.kt) | \`com.lumora\` installation/data identity; consistent global navigation |
+| Top-level TV app and routing | [MainActivity.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivity.kt) | `com.lumora` installation/data identity; consistent global navigation |
 | Full-width browse shelves & return focus | [MainActivityBrowseShelves.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivityBrowseShelves.kt) | Respect full-width shelves and stable item identity; replace weak View references with durable keyed navigation state as needed |
 | Existing search and focus restoration | [MainActivitySearch.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivitySearch.kt) | Migrate query/results/focus; eliminate duplicate search entry flows |
 | Classification & providerless behavior | [MainActivityCatalog.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivityCatalog.kt) | Metadata catalog even when channels empty; strict LIVE/VOD types |
@@ -103,15 +103,15 @@ Base: https://github.com/murilaiooo/CINEFIRETV/tree/main (PRIVATE; accessible on
 | Player orchestration | [MainActivityPlayer.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivityPlayer.kt), [PlayerManager.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/player/PlayerManager.kt) | Preserve non-torrent source policy, playable version fallback and A/V controls; solve player source-switch old-frame flashes |
 | Live window recovery | [LiveWindowRecoveryPolicy.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/player/LiveWindowRecoveryPolicy.kt), [LIVE_BUFFER_HISENSE report](https://github.com/murilaiooo/CINEFIRETV/blob/main/docs/qa/LIVE_BUFFER_HISENSE_2026-11-09.md) | Keep bounded Media3 behind-live-window recovery; missing upstream HLS segments cannot be fabricated |
 | Sports and mapping | [MainActivitySports.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/MainActivitySports.kt) | Preserve ESPN/SportAPI.ai and truthful verified broadcaster/channel match |
-| Backup and user-data continuity | [ProductionLocalRestore.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/ProductionLocalRestore.kt), [CURRENT_TV_BASELINE.md](https://github.com/murilaiooo/CINEFIRETV/blob/main/docs/CURRENT_TV_BASELINE.md) | Schema-level migration test; no \`pm clear\`, uninstall, or new signing key on personal installed release |
+| Backup and user-data continuity | [ProductionLocalRestore.kt](https://github.com/murilaiooo/CINEFIRETV/blob/main/app/src/main/java/com/lumora/ProductionLocalRestore.kt), [CURRENT_TV_BASELINE.md](https://github.com/murilaiooo/CINEFIRETV/blob/main/docs/CURRENT_TV_BASELINE.md) | Schema-level migration test; no `pm clear`, uninstall, or new signing key on personal installed release |
 
 **Do not treat a file's presence as proof its runtime path works.** Some older docs refer to outdated builds. Audit local Windows worktree, SHA and actual installed app independently before refactor.
 
 ## C. TARGET ARCHITECTURE: DELIVERABLE CONTRACTS
 
 Declare these responsibilities even if the precise Kotlin package structure differs:
-1. **Catalog model:** canonical media ID (TMDB/IMDb/provider-mapped when reliable), \`MediaKind\` (LIVE_CHANNEL/LIVE_EVENT/MOVIE/SERIES/EPISODE), title, metadata, availability independent of sources; stable mapping across reloads.
-2. **Source adapter:** \`discover()\`, \`resolve(id)\`, \`health()\`, cancellation, resource budget, adapter-specific validation; secrets contained behind credential store; no direct UI calls to provider networking.
+1. **Catalog model:** canonical media ID (TMDB/IMDb/provider-mapped when reliable), `MediaKind` (LIVE_CHANNEL/LIVE_EVENT/MOVIE/SERIES/EPISODE), title, metadata, availability independent of sources; stable mapping across reloads.
+2. **Source adapter:** `discover()`, `resolve(id)`, `health()`, cancellation, resource budget, adapter-specific validation; secrets contained behind credential store; no direct UI calls to provider networking.
 3. **StreamCandidate:** stream identity, owning provider, kind, protocol, selectable quality, URL + required headers (private), subtitle/audio hints, expiry, known-good/failure timestamps, validated decode capability. Never use a provider logo or list result as playback proof.
 4. **Source health:** UNKNOWN / RECENTLY_PLAYABLE / RECENTLY_FAILED; decay by TTL and separate transient failure from auth/codec/HTTP/segment expiry. Optional source ranking uses measured stability + user preference and never runs unbounded background checks.
 5. **Playback session:** isolated Media3 lifecycle, position and paused state, current source attempt budget, available alternatives, active tracks, audio focus, decoder resources, buffering phase, live-edge limitation; deterministic lifecycle cleanup.
@@ -128,7 +128,7 @@ Avoid copying deprecated code architecture simply because source license permits
 - Hero occupies a meaningful cinematic portion but NEVER hides the first visible shelf or primary nav. Featured title is real and updates daily from metadata, with last-good local cache and **no focus theft** during auto refresh.
 - Beneath hero: Continue Watching, Live Favorites, Trending Films, Trending Series, Recently Added and topic/genre shelves, only where data exists; honest placeholders if empty.
 - Large 2:3 film/series posters and 16:9 channels. Art placeholders keep stable card dimensions, then load without reflow. Cached covers should show quickly; prove by timing, not adjectives.
-- Play button visible only if verified/selectable source; otherwise \`Procurar fontes\` or equivalent clearly named action. A title with zero sources is still visible.
+- Play button visible only if verified/selectable source; otherwise `Procurar fontes` or equivalent clearly named action. A title with zero sources is still visible.
 - Home/Movies/Series/Live must share same menu, spacing and style; no second header implementation.
 
 ### D2. Live
@@ -138,13 +138,13 @@ Avoid copying deprecated code architecture simply because source license permits
 - Green = actual recent playable proof; yellow = not verified or stale; red = recently confirmed bad. Unavailability doesn't erase favorites or user source metadata.
 
 ### D3. Movies/Series/Search
-- Catalog exhaustiveness: \`0, 1, 20, 21, 30, 31, 100, 1000, 10000\` items in synthetic fixtures, paging all the way to the end, no duplicate cross-source title unless identity genuinely distinct.
+- Catalog exhaustiveness: `0, 1, 20, 21, 30, 31, 100, 1000, 10000` items in synthetic fixtures, paging all the way to the end, no duplicate cross-source title unless identity genuinely distinct.
 - Season/episode return keeps original episode highlighted; subtitle/quality picker return keeps player controls reachable.
 - Search examples **Paramount**, **Matrix**, **Batman**: edit query, open first result, play/fail, Back, focus adjacent result, open it, Back. Repeat without app restart. No two simultaneous search focus trees.
 - Screens preserve loaded scroll and card focus after async catalog updates, process resume and friendly failure dialogs.
 
 ### D4. Sports
-- ESPN-first dedupe; human-readable local kickoff time; show pending/finished/live correctly. Match broadcaster/region/EPG truthfully. \`Watch\` only with an actual matching stream, otherwise \`Find Sources\`/unavailable state.
+- ESPN-first dedupe; human-readable local kickoff time; show pending/finished/live correctly. Match broadcaster/region/EPG truthfully. `Watch` only with an actual matching stream, otherwise `Find Sources`/unavailable state.
 - Sports Live Event NOT duplicated in 24/7 channel list. Back restores same fixture row.
 - No raw API response/error JSON shown to users.
 
@@ -171,7 +171,7 @@ Avoid copying deprecated code architecture simply because source license permits
 - Clear version/baseline vs build evidence with replayable logs and sanitized screenshots. Real 4K HDR requires approved physical-hardware test, not emulator-only success.
 
 ### Case IDs to include in the test ledger
-\`BASE-001\` signature/package/checksum and private backup, \`MIG-001\` restore across app architecture, \`UX-001\` global top nav, \`UX-002\` every action focusable, \`UX-003\` Back exact state, \`SEARCH-001\` Paramount test, \`SEARCH-002\` 100 varied no-restart cycles, \`CAT-001\` full 10k, \`LIVE-001\` >1600 channels/hidden IDs, \`SRC-001\` multi-provider success, \`SRC-002\` no-source metadata, \`SRC-003\` bounded failure, \`PLY-001\` actual frames, \`PLY-002\` 4K/Codec/hardware, \`PLY-003\` subtitle/audio, \`PLY-004\` 403/404/HLS-window recovery, \`PLY-005\` switching/resume, \`BUF-001\` disk quota/source window, \`SPORT-001\` region/guide truth, \`PERF-001\` 60-min memory, \`SEC-001\` secrets/licenses, \`REL-001\` signed rollout permission.
+`BASE-001` signature/package/checksum and private backup, `MIG-001` restore across app architecture, `UX-001` global top nav, `UX-002` every action focusable, `UX-003` Back exact state, `SEARCH-001` Paramount test, `SEARCH-002` 100 varied no-restart cycles, `CAT-001` full 10k, `LIVE-001` >1600 channels/hidden IDs, `SRC-001` multi-provider success, `SRC-002` no-source metadata, `SRC-003` bounded failure, `PLY-001` actual frames, `PLY-002` 4K/Codec/hardware, `PLY-003` subtitle/audio, `PLY-004` 403/404/HLS-window recovery, `PLY-005` switching/resume, `BUF-001` disk quota/source window, `SPORT-001` region/guide truth, `PERF-001` 60-min memory, `SEC-001` secrets/licenses, `REL-001` signed rollout permission.
 
 Each completed test record: **test ID; source SHA; build/APK and signature; device/emulator serial and API; prepared data; exact D-pad/actions; expected vs actual; duration; counters; PASS/PARTIAL/FAIL/BLOCKED/NOT RUN; redacted artifact path**. No invented pass counts.
 
@@ -180,18 +180,18 @@ Before promising launch times, instant covers or stutter improvements: benchmark
 
 ## F. IMPLEMENTATION SEQUENCE FOR AGENTS (MANDATORY)
 
-1. Read this playbook, master roadmap, \`AGENTS.md\`, issue #40 and all task dependencies. Inspect actual workspace \`I:\codex\CINEFIRETV\`, repository status, mounted local assets and data boundaries. **Local unpushed changes may be newer than GitHub main.**
+1. Read this playbook, master roadmap, `AGENTS.md`, issue #40 and all task dependencies. Inspect actual workspace `I:\codex\CINEFIRETV`, repository status, mounted local assets and data boundaries. **Local unpushed changes may be newer than GitHub main.**
 2. Identify upstream Git SHA/tag and inspected exact files listed in B1/B2. Build an explicit source-code reuse/provenance table. Do not copy blindly or change layout before migration plan.
 3. Execute [#41 baseline/migration](https://github.com/murilaiooo/CINEFIRETV/issues/41) FIRST. Preserve owner data using verified local backup/restore and isolate all test fixtures. Make a measured, written ADR: incremental or modular rebuild. The owner accepts complete rewrite **after** safety gate, not data loss.
 4. Implement a **vertical slice**: one original cinematic Home shelf → click/details → source resolver → working controlled player → Back same card. Prove it with emulator actual keys before multiplying screens.
 5. Build unified state/navigation/Search, then catalog/source adapters and channel shelves; then playback health/buffers and optional extras. Use small PRs/commits with a clear scope and matching tests. Reconcile existing issues rather than closing them without proof.
 6. Distinguish phases/features behind working flags; keep the app runnable on emulator and known-good APK preserved outside Git.
-7. For each task use a table in PR/issue: \`Upstream refs inspected\` | \`Adapted/reimplemented code\` | \`Why this approach\` | \`Tests/screenshots\` | \`Current limitations\`. Update test ledger and related issue.
+7. For each task use a table in PR/issue: `Upstream refs inspected` | `Adapted/reimplemented code` | `Why this approach` | `Tests/screenshots` | `Current limitations`. Update test ledger and related issue.
 8. Treat every manual test involving personal device as **requires fresh explicit approval**. No background/automatic TV install, wipe, signing rotation, or actual credential upload.
 9. Final release requires all mandatory gates, user-facing walkthrough, notes of residual upstream-only failures, and **owner authorization before actual Hisense APK installation**.
 
 ### If instructions conflict
-Priority: (1) latest explicit owner's constraints; (2) data/physical-device safety, credentials and legal rights; (3) this playbook + master roadmap + #40; (4) active new-phase issue; (5) older \`PROJECT_DECISIONS.md\`, old workboard and upstream suggestions where not superseded. **Never silently change a decided UX contract because one upstream project does it differently.** Record any justified deviation and obtain owner decision on material tradeoffs.
+Priority: (1) latest explicit owner's constraints; (2) data/physical-device safety, credentials and legal rights; (3) this playbook + master roadmap + #40; (4) active new-phase issue; (5) older `PROJECT_DECISIONS.md`, old workboard and upstream suggestions where not superseded. **Never silently change a decided UX contract because one upstream project does it differently.** Record any justified deviation and obtain owner decision on material tradeoffs.
 
 ### Target result
 CINEFIRETV launches directly into a gorgeous, fast, content-first Home; shows complete film/series catalogs independently of playback sources; organizes all configured Live TV and Sports clearly; lets one TV remote navigate for an hour without broken focus; chooses working source intelligently; plays supported 1080p/4K smoothly when upstream allows; recovers predictably when upstream fails; keeps the original user's data; can eventually be installed in-place safely on their Hisense Fire TV after separate approval.
