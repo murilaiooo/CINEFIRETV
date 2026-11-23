@@ -1,4 +1,6 @@
 # CINEFIRETV NEXT — Ultimate Personal IPTV Experience
+
+**Mandatory companion:** [FINAL BUILD AGENT PLAYBOOK](CINEFIRETV_FINAL_BUILD_AGENT_PLAYBOOK.md). Contains direct verified NuvioTV/IPVIO/CINE source-file links and mandatory Codex/Claude implementation contracts, navigation/source/playback decisions and comprehensive acceptance test IDs. Root `AGENTS.md` and `CLAUDE.md` require reading it **before** implementing this roadmap. For precise implementation instructions, the playbook supersedes generic reference suggestions in this document.
 **Status:** PLANNED / NOT IMPLEMENTED  
 **Owner brief:** Build the best possible IPTV, movie, series and sports experience on the Hisense Fire TV; full freedom to replace UI, player, state architecture and source pipeline, including a clean rebuild when evidence justifies it. Preserve personal data and a working recovery path.  
 **Date:** 2026-11-22 (America/Phoenix)  
