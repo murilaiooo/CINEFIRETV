@@ -208,6 +208,22 @@ Do not touch physical Hisense without renewed owner permission. First prove emul
 | 4 — Advanced | Optional timeshift, recording, multiview admission, phone setup, personalization | Opt-in and resource/security gates |
 | 5 — QA / delivery | End-to-end emulator, signed candidate, user-approved physical test | No P0 blockers, evidence-based release note |
 
+## Phase issues — implementation work packages
+- [#41](https://github.com/murilaiooo/CINEFIRETV/issues/41) — P0: Protected baseline, data migration, legal/provenance audit and rebuild architecture decision.
+- [#42](https://github.com/murilaiooo/CINEFIRETV/issues/42) — P0: Cinematic design system, single nav shell and zero-trap D-pad / Back.
+- [#43](https://github.com/murilaiooo/CINEFIRETV/issues/43) — P1: Complete film/series catalog, Home metadata, image caches and `Ver tudo`.
+- [#44](https://github.com/murilaiooo/CINEFIRETV/issues/44) — P0: Unified addon/plugin/stream adapters, source health and ranked finite fallback.
+- [#45](https://github.com/murilaiooo/CINEFIRETV/issues/45) — P0: IPTV-first Live TV: M3U/Xtream/Stalker, favorites/hidden IDs and EPG on demand.
+- [#46](https://github.com/murilaiooo/CINEFIRETV/issues/46) — P0: Reliable player: Live/4K VOD, buffer policy, failure recovery and source switches.
+- [#47](https://github.com/murilaiooo/CINEFIRETV/issues/47) — P0: One instant search with complete results and exact Play→Back return.
+- [#48](https://github.com/murilaiooo/CINEFIRETV/issues/48) — P1: Sports and honest event-to-channel/broadcast mapping.
+- [#49](https://github.com/murilaiooo/CINEFIRETV/issues/49) — P1: PT-BR subtitles, audio, track selection, episodes and player control polish.
+- [#50](https://github.com/murilaiooo/CINEFIRETV/issues/50) — P2: Opt-in timeshift, recording, multiview and secure phone/QR remote.
+- [#51](https://github.com/murilaiooo/CINEFIRETV/issues/51) — P1: Fire OS performance, caching, network and memory/decoder budgets.
+- [#52](https://github.com/murilaiooo/CINEFIRETV/issues/52) — P0: Long-session QA, migration/provenance/release gates, approved TV rollout.
+
+Start with [#41](https://github.com/murilaiooo/CINEFIRETV/issues/41) before any destructive implementation. P0 and P1 represent priority, not proof or permission to deploy.
+
 ## 10. External references & existing project evidence
 - [NuvioTV](https://github.com/NuvioMedia/NuvioTV) (GPLv3); [Essential Mode](https://github.com/NuvioMedia/NuvioTV/blob/dev/docs/essential-mode.md); [Accessibility handover](https://github.com/NuvioMedia/NuvioTV/blob/dev/ACCESSIBILITY_HANDOVER.md); [Usenet-specific failover](https://github.com/NuvioMedia/NuvioTV/blob/dev/STREAM_FALLBACK.md).
 - [IPVIO Stream](https://github.com/Emrodev/IPVIO-Stream) (GPLv3); [Features](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/FEATURES.md); [LiveTimeshift implementation](https://github.com/Emrodev/IPVIO-Stream/blob/main/app/src/main/java/com/ipvio/stream/LiveTimeshift.kt); [Technical debt](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/TECH-DEBT.md); [Security](https://github.com/Emrodev/IPVIO-Stream/blob/main/docs/SECURITY.md).
