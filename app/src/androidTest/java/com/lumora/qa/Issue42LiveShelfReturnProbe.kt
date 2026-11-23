@@ -16,7 +16,9 @@ import java.io.File
 
 /** Exercises the real Live card and Back listeners with an in-memory catalog and local video. */
 internal object Issue42LiveShelfReturnProbe {
-    fun run(ins: Instrumentation, activity: MainActivity): String {
+    fun run(ins: Instrumentation, activity: MainActivity, mode: String): String {
+        require(mode == "shelf" || mode == "grid")
+        val fromGrid = mode == "grid"
         fun <T> main(block: () -> T): T = ins.onMainThread(block)
         fun await(message: String, timeoutMs: Long = 8_000, predicate: () -> Boolean) {
             val deadline = SystemClock.uptimeMillis() + timeoutMs
@@ -35,10 +37,14 @@ internal object Issue42LiveShelfReturnProbe {
         val filler = (0..7).map { ContentShelf("QA Spacer $it", listOf(other), categoryId = "qa-spacer-$it") }
         val shelves = activity.binding.liveShelves
         val adapter = activity.liveShelfAdapter
+        val grid = activity.liveGridAdapter
         fun row(position: Int) = (shelves.findViewHolderForAdapterPosition(position) as? ShelfAdapter.ShelfViewHolder)?.itemsList
         fun card(position: Int, column: Int) = row(position)?.layoutManager?.findViewByPosition(column)
         fun capture(name: String) {
-            val dir = File(checkNotNull(activity.getExternalFilesDir(null)), "qa-live-shelf-return")
+            ins.waitForIdleSync()
+            // Focus can land before the compositor presents the frame without the player surface.
+            SystemClock.sleep(250)
+            val dir = File(checkNotNull(activity.getExternalFilesDir(null)), "qa-live-$mode-return")
             val image = checkNotNull(ins.uiAutomation.takeScreenshot())
             try {
                 dir.mkdirs()
@@ -60,9 +66,17 @@ internal object Issue42LiveShelfReturnProbe {
         }
         await("Origin shelf was not laid out") { adapter.currentList.getOrNull(1) == origin && card(1, 0)?.isShown == true }
         main { check(card(1, 0)?.requestFocus() == true) }
+        if (fromGrid) {
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("See All did not focus its first channel") {
+                shelves.adapter === grid && shelves.findViewHolderForAdapterPosition(1)?.itemView?.hasFocus() == true
+            }
+        }
         ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
         val original = main {
-            checkNotNull(card(1, 1)).also { check(it.hasFocus()) { "D-pad did not reach the origin card" } }
+            val target = if (fromGrid) shelves.findViewHolderForAdapterPosition(2)?.itemView else card(1, 1)
+            checkNotNull(target).also { check(it.hasFocus()) { "D-pad did not reach the origin card" } }
         }
         capture("01-before-play")
         ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -72,24 +86,38 @@ internal object Issue42LiveShelfReturnProbe {
         }
 
         val renamedOrigin = origin.copy(title = "QA Source Shelf Updated", items = listOf(source, other))
+        val rebuiltGrid = renamedOrigin.copy(items = List(80) { other.copy(id = "qa-42-grid-$it") } + source)
         main {
             shelves.adapter = null
-            adapter.submitList(null)
-            shelves.adapter = adapter
-            adapter.submitList(listOf(duplicate) + filler + renamedOrigin)
+            if (fromGrid) {
+                activity.liveSeeAllShelf = rebuiltGrid
+                grid.show(rebuiltGrid.title, rebuiltGrid.items, grid.spanCount)
+                shelves.adapter = grid
+            } else {
+                adapter.submitList(null)
+                shelves.adapter = adapter
+                adapter.submitList(listOf(duplicate) + filler + renamedOrigin)
+            }
             shelves.scrollToPosition(0)
             check(!original.isAttachedToWindow) { "The original card survived the adapter rebuild" }
         }
         ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         if (main { activity.isPlayerVisible }) ins.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        await("Back did not restore the original Live shelf and source") {
+        fun returnedToOrigin(): Boolean {
             val current = activity.currentFocus
             val restoredRow = current?.let(shelves::findContainingViewHolder)?.bindingAdapterPosition
                 ?: RecyclerView.NO_POSITION
-            !activity.isPlayerVisible && current?.tag == source.playbackSourceIdentity() &&
-                adapter.currentList.getOrNull(restoredRow)?.categoryId == "qa-origin"
+            val originalCategory = if (fromGrid) {
+                shelves.adapter === grid && activity.liveSeeAllShelf?.categoryId == "qa-origin" &&
+                    restoredRow == rebuiltGrid.items.size
+            } else {
+                shelves.adapter === adapter && adapter.currentList.getOrNull(restoredRow)?.categoryId == "qa-origin"
+            }
+            return !activity.isPlayerVisible && current?.tag == source.playbackSourceIdentity() && originalCategory
         }
+        await("Back did not restore the original Live $mode and source", predicate = ::returnedToOrigin)
         capture("02-after-back")
-        return "PASS liveshelfreturn decodedFrame=true rebuiltShelf=true exactShelfAndSource=true"
+        check(main(::returnedToOrigin)) { "Focus moved before the restored Live $mode was presented" }
+        return "PASS liveshelfreturn mode=$mode decodedFrame=true exactCategoryAndSource=true"
     }
 }

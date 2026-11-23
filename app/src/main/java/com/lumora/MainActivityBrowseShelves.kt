@@ -32,9 +32,13 @@ internal data class LiveShelfFocus(val categoryId: String?, val title: String) {
 
 private fun MainActivity.liveShelfContaining(view: View): ContentShelf? {
     val list = binding.liveShelves
-    if (list.adapter !== liveShelfAdapter) return null
     val holder = list.findContainingViewHolder(view) ?: return null
-    return liveShelfAdapter.currentList.getOrNull(holder.bindingAdapterPosition)
+    val position = holder.bindingAdapterPosition
+    return when {
+        list.adapter === liveShelfAdapter -> liveShelfAdapter.currentList.getOrNull(position)
+        list.adapter === liveGridAdapter && position > 0 -> liveSeeAllShelf
+        else -> null
+    }
 }
 
 /** Remembers the card under focus as the one to come back to - see browseReturnFocus. */
@@ -57,10 +61,29 @@ internal fun MainActivity.restoreBrowseFocus(channelId: Any?): Boolean {
             liveShelfContaining(view)?.let(anchor::matches) == true && view.requestFocus()) {
             return true
         }
-        return restoreLiveShelfFocus(anchor, expected)
+        return if (binding.liveShelves.adapter === liveGridAdapter) restoreLiveGridFocus(anchor, expected)
+        else restoreLiveShelfFocus(anchor, expected)
     }
     if (view == null || !canReturnFocusTo(view.tag, view.isAttachedToWindow && view.isShown, expected)) return false
     view.post { view.requestFocus() }
+    return true
+}
+
+private fun MainActivity.restoreLiveGridFocus(anchor: LiveShelfFocus, identity: Any): Boolean {
+    val list = binding.liveShelves
+    fun canRestore(): Boolean = list.isShown && list.adapter === liveGridAdapter &&
+        browseReturnLiveShelf === anchor && !isPlayerVisible && liveSeeAllShelf?.let(anchor::matches) == true
+    if (!canRestore()) return false
+    val position = (1..liveGridAdapter.channelCount).firstOrNull {
+        liveGridAdapter.itemAt(it)?.playbackSourceIdentity() == identity
+    } ?: return false
+
+    list.scrollToPosition(position)
+    list.doOnPreDraw {
+        if (!canRestore()) return@doOnPreDraw
+        val card = list.findViewHolderForAdapterPosition(position)?.itemView
+        if (card == null || card.tag != identity || !card.requestFocus()) focusLiveShelfCard(null)
+    }
     return true
 }
 
@@ -260,7 +283,13 @@ internal fun MainActivity.focusLiveShelfCard(channel: Channel?) {
     val list = binding.liveShelves
     list.post {
         val target = channel?.let { list.findItemViewByCatalogIdentity(it.playbackSourceIdentity()) }
-        if (target?.requestFocus() != true) focusFirstShelfCard(list)
+        if (target?.requestFocus() == true) return@post
+        if (list.adapter === liveGridAdapter) {
+            list.scrollToPosition(1)
+            focusFirstLiveGridCard()
+        } else {
+            focusFirstShelfCard(list)
+        }
     }
 }
 

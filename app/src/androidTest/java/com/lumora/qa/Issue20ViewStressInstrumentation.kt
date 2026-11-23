@@ -80,7 +80,9 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                 else if (mode == "navigationchrome") Issue42NavigationChromeProbe.run(
                     this, activity as com.lumora.MainActivity, options.getString("navCase", "order")
                 )
-                else if (mode == "liveshelfreturn") Issue42LiveShelfReturnProbe.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "liveshelfreturn") Issue42LiveShelfReturnProbe.run(
+                    this, activity as com.lumora.MainActivity, options.getString("liveReturn", "shelf")
+                )
                 else if (mode == "versiondots") PlayerVersionDotsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "realplaybackstress") RealEmulatorPlaybackStressAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "focusprobe") FocusProbeAudit.run(this, activity as com.lumora.MainActivity)
