@@ -48,6 +48,11 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         var resultCode = Activity.RESULT_CANCELED
         try {
             val mode = options.getString("testMode", "navigation")
+            if (mode == "migrationbackup") {
+                result.putString("summary", Issue41HistoricalBackupProbe.run(this))
+                resultCode = Activity.RESULT_OK
+                return
+            }
             check(mode == "navigation" || mode == "backup" || mode in FOCUS_MODES) { "Unsupported testMode: $mode" }
             val expectedPackage = if (mode == "catalogsourcefree") "com.lumora.catalogqa" else if (mode == "backup" || mode == "empty") "com.lumora.qa" else "com.lumora.debug"
             check(targetContext.packageName == expectedPackage) {
