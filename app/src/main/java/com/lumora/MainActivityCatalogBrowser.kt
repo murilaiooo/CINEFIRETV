@@ -119,11 +119,11 @@ private fun MainActivity.hideLegacyChromeForCatalog() {
     binding.statusRow.visibility = View.GONE
 }
 
-internal fun MainActivity.resumeNativeDiscovery(): Boolean {
+internal fun MainActivity.resumeNativeDiscovery(navigationFocus: Int? = null): Boolean {
     val browser = catalogBrowser ?: return false
     if (!usesNativeDiscovery()) return false
     hideLegacyChromeForCatalog()
-    browser.resumeBrowsing()
+    browser.resumeBrowsing(navigationFocus)
     return true
 }
 internal fun MainActivity.leaveNativeDiscovery(){

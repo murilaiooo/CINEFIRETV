@@ -105,9 +105,9 @@ internal class CatalogTopBar(
 
         tab(R.string.catalog_home, actions.home)
         tab(R.string.catalog_live, actions.live)
-        tab(R.string.nav_sports, actions.sports)
         tab(R.string.catalog_movies, actions.movies)
         tab(R.string.catalog_series, actions.series)
+        tab(R.string.tab_sports, actions.sports)
         icon(R.drawable.ic_search, R.string.catalog_search, actions.search)
         icon(R.drawable.ic_settings, R.string.catalog_settings, actions.settings)
         tab(R.string.catalog_more, actions.more)
@@ -129,8 +129,7 @@ internal class CatalogTopBar(
         }
     }
 
-    /** Sports sits right after Live TV, but only when a live IPTV lineup backs it and the
-     *  user has not hidden it in Settings (the same gate as the legacy tab). */
+    /** Sports shares the visibility rule of the original navigation bar. */
     fun setSportsAvailable(available: Boolean) {
         val button = navButtons.getOrNull(SPORTS) ?: return
         val visibility = if (available) View.VISIBLE else View.GONE
@@ -159,12 +158,12 @@ internal class CatalogTopBar(
     }
 
     companion object {
-        /** Positions in [navButtons]. Sports follows Live TV (see setSportsAvailable). */
+        /** Positions in [navButtons], in the same order as the TV startup navigation. */
         const val HOME = 0
         const val LIVE = 1
-        const val SPORTS = 2
-        const val MOVIES = 3
-        const val SERIES = 4
+        const val MOVIES = 2
+        const val SERIES = 3
+        const val SPORTS = 4
         const val SEARCH = 5
         const val SETTINGS = 6
         const val MORE = 7

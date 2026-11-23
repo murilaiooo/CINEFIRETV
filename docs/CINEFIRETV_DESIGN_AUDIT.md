@@ -1,5 +1,17 @@
 # CINEFIRETV: Android TV Visual Audit and Progress
 
+## November 22 navigation checkpoint for issue #42
+
+On `Lumora_FireTV7_API28` at 1920 × 1080, the signed 10.0.3 baseline showed Films and Series before Sports while loading, then moved Sports ahead of both. Pressing Back from the Series header's Search action reopened Series with focus on the hero. The new debug build keeps Home, Live, Films, Series, and Esportes in the same order during loading and on the settled catalog. The TV startup rail links the currently visible controls in that order. Opening Search from the Series header and pressing Back now restores the Search ring while Series stays selected, including when metadata requests fail.
+
+Both D-pad assertions failed before the patch and passed afterward on `emulator-5554` at the normal font scale and at 1.3×. The original 1.0× setting was restored. A separate uninterrupted manual trace confirmed the focus ring and the new order. The 1.3× capture showed the five tab labels, Search and Settings fully visible. The build passed `:app:testDebugUnitTest`, `:app:assembleDebug`, and `:app:assembleDebugAndroidTest` with 565 JVM tests and zero failures or skips. The debug package is `com.lumora.debug`, version 10.0.3 / 10003.
+
+Private captures and build/test logs are stored under `private/qa/issue42-20261122/`. The signed baseline captures are under `private/qa/issue41-20261122/`. The corrected debug APK SHA-256 is `E3DBAF970BB8ACB6E9BCB627D202E6DC7C9C49D5CE34AD9F36D13CCC15C2BA9D`. The debug app was left on Home and the physical TV was untouched.
+
+For focus semantics, inspected [ModernHomeContent](https://github.com/NuvioMedia/NuvioTV/blob/a740755e0f5a43874b3fee1ac808fdfc4c3884e7/app/src/main/java/com/nuvio/tv/ui/screens/home/ModernHomeContent.kt), [ModernHomeRowsList](https://github.com/NuvioMedia/NuvioTV/blob/a740755e0f5a43874b3fee1ac808fdfc4c3884e7/app/src/main/java/com/nuvio/tv/ui/screens/home/ModernHomeRowsList.kt), and [HomeScreenFocusState](https://github.com/NuvioMedia/NuvioTV/blob/a740755e0f5a43874b3fee1ac808fdfc4c3884e7/app/src/main/java/com/nuvio/tv/ui/screens/home/HomeScreenFocusState.kt) under GPLv3 at `a740755`. The patch independently remembers the fixed navigation action and restores it independently of the selected content tab. It imports no upstream code or assets.
+
+**Issue #42 remains partial.** Back from Settings opened on Series still moves focus to the catalog filter rather than to Settings. The next targeted regression should reproduce that path in `Issue42NavigationChromeProbe`, then use the catalog's navigation return path for Settings. The startup and browsing implementations still differ in their utility controls. Exact durable focus after returning from recycled Live shelves, Details and Player, accessibility across all surfaces, and the long-session acceptance matrix remain open.
+
 ## November 9 release pass
 
 The Android 9 TV emulator showed two visual issues at 1920 × 1080. The Movies and Series grids read as part of the preceding calendar shelf, and scrolled player controls covered the transport buttons. Private before/after captures show the new grid heading and the player controls confined to their own viewport. D-pad focus crossed both catalog headings and reached the scrolled player chips.
