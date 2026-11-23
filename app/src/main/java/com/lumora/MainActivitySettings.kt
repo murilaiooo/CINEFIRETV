@@ -830,6 +830,7 @@ internal fun MainActivity.showProviderSettings() {
     // render stacked on top of each other (see showSearchDialog).
     activeSearchOverlay?.dismiss()
     val returnToCatalog = catalogBrowser?.visibility == View.VISIBLE
+    val returnNavigationFocus = catalogBrowser?.takeIf { returnToCatalog }?.focusedNavigationIndex()
     if (returnToCatalog) {
         if (isContentDetailVisible) hideContentDetail()
         leaveNativeDiscovery()
@@ -2574,7 +2575,7 @@ internal fun MainActivity.showProviderSettings() {
         // yet - let the tab render empty under the "Loading..." status and let the load's
         // own classifyAndShow fill it in.
         val loadInFlight = providerLoadJob?.isActive == true
-        if (returnToCatalog && resumeNativeDiscovery()) return@setOnDismissListener
+        if (returnToCatalog && resumeNativeDiscovery(returnNavigationFocus)) return@setOnDismissListener
         if (!hasProviderEnabled() && !hasPlugin) {
             showEmptyState()
         } else if (allChannels.isEmpty() && !hasPlugin && !loadInFlight) {

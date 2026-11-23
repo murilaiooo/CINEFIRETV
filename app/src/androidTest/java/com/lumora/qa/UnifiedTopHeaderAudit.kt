@@ -3,13 +3,12 @@ package com.lumora.qa
 import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import com.lumora.MainActivity
 import com.lumora.catalog.CatalogKind
 import com.lumora.catalog.ui.CatalogTopBar
 import com.lumora.showNativeDiscovery
-import com.lumora.selectSports
-import com.lumora.selectCatchup
 import java.io.File
 import java.io.FileOutputStream
 
@@ -55,6 +54,10 @@ internal object UnifiedTopHeaderAudit {
             }
             image.recycle()
         }
+        fun activate(header: CatalogTopBar, destination: Int) {
+            main { check(header.navButtons[destination].requestFocus()) }
+            ins.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
         main { activity.showNativeDiscovery(null) }
         waitFor("native Home") { main {
             activity.catalogBrowser?.isShown == true && native().navButtons[0].isSelected
@@ -64,7 +67,7 @@ internal object UnifiedTopHeaderAudit {
         capture("01-native-home")
         val originalGeometry = location(nativeHeader)
 
-        main { check(nativeHeader.navButtons[1].performClick()) }
+        activate(nativeHeader, CatalogTopBar.LIVE)
         waitFor("shared Live TV header") { main {
             activity.liveCatalogTopBar?.isShown == true &&
                 activity.liveCatalogTopBar?.navButtons?.get(1)?.isSelected == true &&
@@ -85,7 +88,7 @@ internal object UnifiedTopHeaderAudit {
         }
         capture("02-live-tv")
 
-        main { check(liveHeader.navButtons[CatalogTopBar.MOVIES].performClick()) }
+        activate(liveHeader, CatalogTopBar.MOVIES)
         waitFor("native Movies") { main {
             activity.catalogBrowser?.isShown == true &&
                 nativeHeader.navButtons[CatalogTopBar.MOVIES].isSelected &&
@@ -93,14 +96,14 @@ internal object UnifiedTopHeaderAudit {
         }}
         capture("03-movies")
 
-        main { check(nativeHeader.navButtons[CatalogTopBar.SERIES].performClick()) }
+        activate(nativeHeader, CatalogTopBar.SERIES)
         waitFor("native Series") { main {
             activity.catalogBrowser?.isShown == true &&
                 nativeHeader.navButtons[CatalogTopBar.SERIES].isSelected
         }}
         capture("04-series")
 
-        main { check(nativeHeader.navButtons[1].performClick()) }
+        activate(nativeHeader, CatalogTopBar.LIVE)
         waitFor("return to Live") { main {
             liveHeader.isShown && liveHeader.navButtons[1].isSelected &&
                 activity.catalogBrowser?.visibility == View.GONE
@@ -112,19 +115,20 @@ internal object UnifiedTopHeaderAudit {
         check(location(liveHeader) == originalGeometry)
         capture("05-live-return")
 
-        main { activity.selectSports() }
+        activate(liveHeader, CatalogTopBar.SPORTS)
         waitFor("Sports with shared catalog header") { main {
-            liveHeader.isShown && activity.binding.sportsPane.isShown &&
+            liveHeader.isShown && activity.sportsScreen?.isShown == true &&
+                liveHeader.navButtons[CatalogTopBar.SPORTS].isSelected &&
                 activity.binding.navRail.visibility == View.GONE
         }}
         capture("06-sports")
-        main { activity.showNativeDiscovery(null) }
+        activate(liveHeader, CatalogTopBar.HOME)
         waitFor("Home after Sports") { main {
             activity.catalogBrowser?.isShown == true &&
                 nativeHeader.navButtons[0].isSelected && liveHeader.visibility == View.GONE
         }}
         return "PASS sharedTopHeader=true routes=HomeLiveMoviesSeriesLiveSportsHome " +
-            "sameClass=true sameGeometry=true same7Buttons=true " +
+            "sameClass=true sameGeometry=true sameButtonCount=true " +
             "liveContentVisible=true sportsHeaderAligned=true " +
             "noSimultaneousHeaders=true oldNavigationHidden=true screenshots=6"
     }

@@ -59,6 +59,18 @@ internal object Issue42NavigationChromeProbe {
                     header.navButtons[CatalogTopBar.SETTINGS].hasFocus()
                 }
             }
+            "settings" -> {
+                val settings = main { header.navButtons[CatalogTopBar.SETTINGS] }
+                main { header.focus(CatalogTopBar.SETTINGS) }
+                await("Settings action never received focus") { settings.hasFocus() }
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                await("Settings overlay never opened") { activity.activeSettingsOverlay != null }
+                press(KeyEvent.KEYCODE_BACK)
+                await("Back failed to return to the Settings action on Series") {
+                    activity.activeSettingsOverlay == null && settings.hasFocus() &&
+                        header.navButtons[CatalogTopBar.SERIES].isSelected
+                }
+            }
             else -> error("Unsupported navigation case")
         }
         return "PASS navigationchrome case=$case"
