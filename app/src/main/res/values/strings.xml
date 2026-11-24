@@ -647,4 +647,15 @@
     <string name="sx_first_half">%1$s (1st half)</string>
     <string name="sx_second_half">%1$s (2nd half)</string>
     <string name="nav_sports">Sports</string>
+    <string name="player_buffer_profile">Playback buffer</string>
+    <string name="player_buffer_profile_hint">Applies on next stream. Live depends on the available playlist; paused movies may fill their bounded buffer.</string>
+    <string name="player_buffer_fast">Fast</string>
+    <string name="player_buffer_balanced">Balanced</string>
+    <string name="player_buffer_stable">Stable</string>
+    <string name="play_source_http_refused">This source refused access. Try another version.</string>
+    <string name="play_source_http_missing">This stream or segment is no longer available.</string>
+    <string name="play_source_tls">A secure connection to this source could not be established.</string>
+    <string name="play_source_codec">The device could not decode this source.</string>
+    <string name="play_source_invalid_media">This source returned invalid or unsupported media.</string>
+    <string name="play_source_window_expired">The live window expired and recovery did not succeed.</string>
 </resources>

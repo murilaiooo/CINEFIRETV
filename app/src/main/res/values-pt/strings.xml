@@ -573,4 +573,15 @@
     <string name="sx_first_half">%1$s (1º tempo)</string>
     <string name="sx_second_half">%1$s (2º tempo)</string>
     <string name="nav_sports">Sports</string>
+    <string name="player_buffer_profile">Buffer de reprodução</string>
+    <string name="player_buffer_profile_hint">Aplica na próxima fonte. TV ao vivo depende da janela disponível; filmes pausados podem preencher o buffer dentro do limite de memória.</string>
+    <string name="player_buffer_fast">Rápido</string>
+    <string name="player_buffer_balanced">Equilibrado</string>
+    <string name="player_buffer_stable">Estável</string>
+    <string name="play_source_http_refused">A fonte recusou o acesso. Tente outra versão.</string>
+    <string name="play_source_http_missing">Esta transmissão ou segmento não está mais disponível.</string>
+    <string name="play_source_tls">Não foi possível estabelecer uma conexão segura com a fonte.</string>
+    <string name="play_source_codec">O dispositivo não conseguiu decodificar esta fonte.</string>
+    <string name="play_source_invalid_media">A fonte retornou mídia inválida ou incompatível.</string>
+    <string name="play_source_window_expired">A janela ao vivo expirou e não foi possível recuperar a transmissão.</string>
 </resources>

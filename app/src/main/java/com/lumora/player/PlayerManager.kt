@@ -20,7 +20,6 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
-import androidx.media3.exoplayer.DefaultLoadControl
 import com.lumora.player.playback.AvOffsetManager
 import com.lumora.player.playback.AvOffsetRenderersFactory
 import java.util.concurrent.CopyOnWriteArrayList
@@ -57,59 +56,11 @@ class PlayerManager(
         .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
         .build()
 
+    private val profileLoadControl = ProfileLoadControl(context, smallBuffer)
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(AvOffsetRenderersFactory(context) { avOffsetUs })
         .setAudioAttributes(audioAttributes, handleAudioFocus)
-        .apply {
-            // Only deviates from Media3's defaults when the user has asked for it. The scraper
-            // providers stream from third-party embed hosts that deliver in bursts and stall
-            // between them, and Media3's default 50s ceiling is not enough headroom to ride that
-            // out - but a 5-minute buffer is a lot of RAM to hold on the budget TV sticks this
-            // app targets, so it is not the default.
-            //
-            // A LoadControl can only be set when the player is built, so this is read once at
-            // construction: toggling the setting takes effect on the next app start, which is
-            // what the settings row says.
-            if (smallBuffer) {
-                setLoadControl(
-                    DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(
-                            MULTIVIEW_MIN_BUFFER_MS,
-                            MULTIVIEW_MAX_BUFFER_MS,
-                            MULTIVIEW_BUFFER_FOR_PLAYBACK_MS,
-                            MULTIVIEW_BUFFER_AFTER_REBUFFER_MS,
-                        )
-                        .build()
-                )
-            } else if (android.os.Build.VERSION.SDK_INT == 28 && android.os.Build.MODEL == "AFTHA001") {
-                // Hisense Fire TV: avoid the 300s extra-buffer profile (which could consume
-                // over 1 GB at high-bitrate 4K). Keep a real byte cap on this 1.6 GB device,
-                // and require a healthier buffer after network/decoder stalls.
-                val extra = isExtraBufferingEnabled(context)
-                setLoadControl(
-                    DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(
-                            if (extra) 30_000 else 20_000,
-                            if (extra) 150_000 else 75_000,
-                            2_500,
-                            if (extra) 10_000 else 8_000,
-                        )
-                        .setTargetBufferBytes((if (extra) 160 else 128) * 1024 * 1024)
-                        .build()
-                )
-            } else if (isExtraBufferingEnabled(context)) {
-                setLoadControl(
-                    DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(
-                            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                            EXTRA_MAX_BUFFER_MS,
-                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-                        )
-                        .build()
-                )
-            }
-        }
+        .setLoadControl(profileLoadControl)
         .build()
         .also { it.setHandleAudioBecomingNoisy(true) }
     private val listeners = CopyOnWriteArrayList<Player.Listener>()
@@ -121,6 +72,63 @@ class PlayerManager(
     // instead of silently discarding it, and invalidate it on every media change.
     private val seekHandler = android.os.Handler(player.applicationLooper)
     private var mediaGeneration = 0L
+    private var startupWatch: Runnable? = null
+
+    private fun cancelStartupWatch() {
+        startupWatch?.let { seekHandler.removeCallbacks(it) }
+        startupWatch = null
+    }
+
+    private fun watchStartup() {
+        cancelStartupWatch()
+        val generation = mediaGeneration
+        val timeoutMs = when (bufferProfile(context)) {
+            BufferProfile.FAST -> 25_000L
+            BufferProfile.BALANCED -> 35_000L
+            BufferProfile.STABLE -> 45_000L
+        }
+        var elapsed = 0L
+        var previous = android.os.SystemClock.elapsedRealtime()
+        val task = object : Runnable {
+            override fun run() {
+                if (released || generation != mediaGeneration || player.playerError != null ||
+                    player.playbackState == Player.STATE_ENDED) {
+                    cancelStartupWatch()
+                    return
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (player.playWhenReady) elapsed += (now - previous).coerceAtLeast(0)
+                previous = now
+                val audioOnly = player.currentTracks.groups.any { g -> g.type == C.TRACK_TYPE_AUDIO && g.isSelected } &&
+                    player.currentTracks.groups.none { g -> g.type == C.TRACK_TYPE_VIDEO }
+                if (audioOnly && player.isPlaying && player.currentPosition > 500L) {
+                    cancelStartupWatch()
+                    return
+                }
+                if (elapsed >= timeoutMs) {
+                    cancelStartupWatch()
+                    player.stop()
+                    listeners.forEach { it.onPlayerError(PlaybackException(
+                        "No decoded frame before startup deadline", null, PlaybackException.ERROR_CODE_TIMEOUT)) }
+                    return
+                }
+                seekHandler.postDelayed(this, 500)
+            }
+        }
+        startupWatch = task
+        seekHandler.postDelayed(task, 500)
+    }
+
+    init {
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onRenderedFirstFrame(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                output: Any, renderTimeMs: Long) {
+                if (eventTime.mediaPeriodId != null && eventTime.mediaPeriodId == eventTime.currentMediaPeriodId) {
+                    cancelStartupWatch()
+                }
+            }
+        })
+    }
     private var pendingRelativeSeek: Runnable? = null
     private var pendingRelativeSeekMs = 0L
 
@@ -187,6 +195,8 @@ class PlayerManager(
         if (released) return false
         val replay = lastPlayCall ?: return false
         pendingReplayPositionMs = startPositionMs
+        pendingReplayPlayWhenReady = player.playWhenReady
+        pendingReplayAudioLanguage = selectedAudioLanguage()
         replay()
         return true
     }
@@ -199,9 +209,11 @@ class PlayerManager(
         val source = lastResolvedStream?.url ?: return false
         if (!liveWindowRecoveryPolicy.allow(source, android.os.SystemClock.elapsedRealtime())) return false
         return try {
+            val shouldPlay = player.playWhenReady
             player.seekToDefaultPosition()
             player.prepare()
-            player.play()
+            player.playWhenReady = shouldPlay
+            watchStartup()
             true
         } catch (_: IllegalStateException) {
             false // Normal source failover can handle a player that cannot reprepare.
@@ -211,6 +223,19 @@ class PlayerManager(
     /** Set only for the duration of a [replayLast] call, so the replay starts where the failed
      *  play had reached rather than where it originally began. */
     private var pendingReplayPositionMs: Long? = null
+    private var pendingReplayPlayWhenReady: Boolean? = null
+    private var pendingReplayAudioLanguage: String? = null
+
+    /** Capture compatible intent before a known same-title/provider-copy replacement. */
+    internal fun prepareReplacementIntent(preserve: Boolean) {
+        pendingReplayPlayWhenReady = if (preserve) player.playWhenReady else null
+        pendingReplayAudioLanguage = if (preserve) selectedAudioLanguage() else null
+    }
+
+    private fun selectedAudioLanguage(): String? =
+        player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            .firstNotNullOfOrNull { group -> (0 until group.length).firstOrNull { group.isTrackSelected(it) }
+                ?.let { group.getTrackFormat(it).language } }
 
     val isPlaying: Boolean
         get() = player.isPlaying
@@ -244,7 +269,7 @@ class PlayerManager(
             .setConnectTimeoutMs(15_000)
             // 60s read: slow remote Jellyfin/Plex/transcode servers can take a while to start
             // sending the stream - 20s made a cold server start read as "Playback error".
-            .setReadTimeoutMs(60_000)
+            .setReadTimeoutMs(25_000)
 
         // Entry-level UA (KODIPROP stream_headers / EXTVLCOPT) wins over the provider UA:
         // fetchM3uChannels stamps the provider UA via copy(streamUserAgent=...), so the
@@ -478,6 +503,9 @@ class PlayerManager(
         // original start position for any later replay.
         @Suppress("NAME_SHADOWING")
         val startPositionMs = pendingReplayPositionMs?.also { pendingReplayPositionMs = null } ?: startPositionMs
+        val resumePlaying = pendingReplayPlayWhenReady.also { pendingReplayPlayWhenReady = null } ?: true
+        val resumeAudio = pendingReplayAudioLanguage.also { pendingReplayAudioLanguage = null }
+        profileLoadControl.nextItem(!preferAudioLanguage)
         // Sidecar tracks pinned for this session ride along with every playUrl - including
         // the replay a pin itself triggers - without any call site having to know about them.
         // When the viewer or auto-search pins a new subtitle, it REPLACES provider
@@ -488,8 +516,15 @@ class PlayerManager(
         } else {
             subtitles.distinctBy { it.uri }
         }
-        val dataSourceFactory = dataSourceOverride
+        val upstream = dataSourceOverride
             ?: buildDataSourceFactory(userAgent, headers, maintainTokenQuery, manifestHeaders, url)
+        val dataSourceFactory = if (!smallBuffer && preferAudioLanguage && dataSourceOverride == null &&
+            bufferProfile(context) == BufferProfile.STABLE &&
+            VodReadThroughCache.eligible(url, mimeType,
+                !headers.isNullOrEmpty() || !manifestHeaders.isNullOrEmpty() || userAgent != null,
+                drm != null || maintainTokenQuery != null)) {
+            VodReadThroughCache.factory(context, upstream, Uri.parse(url))
+        } else upstream
 
         val mediaItemBuilder = MediaItem.Builder()
             .setUri(Uri.parse(url))
@@ -578,9 +613,10 @@ class PlayerManager(
             // the next title instead of following bandwidth. The quality picker re-applies
             // a choice per playback when the user wants one.
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .apply {
-                if (preferAudioLanguage) {
-                    val wanted = preferredAudioLanguage()
+                if (resumeAudio != null || preferAudioLanguage) {
+                    val wanted = resumeAudio ?: preferredAudioLanguage()
                     // Both code forms, since sources tag the same language either way.
                     val iso3 = runCatching { java.util.Locale(wanted).isO3Language }.getOrNull().orEmpty()
                     if (iso3.isNotEmpty() && iso3 != wanted) setPreferredAudioLanguages(wanted, iso3)
@@ -639,6 +675,15 @@ class PlayerManager(
         // We stop here only via the callback; playback continues so error listeners fire.
         val mediaSource = DefaultMediaSourceFactory(dataSourceFactory)
             .experimentalParseSubtitlesDuringExtraction(false)
+            .setLoadErrorHandlingPolicy(object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(2) {
+                override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+                    val http = generateSequence<Throwable>(info.exception) { it.cause }.take(10)
+                        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+                    if (http != null && http in 400..499 && http != 408 && http != 429) return C.TIME_UNSET
+                    if (info.errorCount > 2) return C.TIME_UNSET
+                    return super.getRetryDelayMsFor(info)
+                }
+            })
             .apply { if (drmManager != null) setDrmSessionManagerProvider { drmManager } }
             .createMediaSource(mediaItem)
 
@@ -672,12 +717,14 @@ class PlayerManager(
         }
 
         mediaGeneration++
+        cancelStartupWatch()
         clearPendingRelativeSeek()
         player.setMediaSource(mediaSource)
         // Seek before prepare, not after: the position is applied as the start position when
         // preparation runs, so a resumed title buffers once at the right place instead of
         // buffering the opening seconds and throwing that away on a seek.
         if (startPositionMs > 0) player.seekTo(startPositionMs)
+        player.playWhenReady = resumePlaying
         player.prepare()
         // Container labels often say "Português Brasil" but omit the ISO code.
         // Choose this after tracks arrive; never let a stale listener affect the next title.
@@ -695,7 +742,8 @@ class PlayerManager(
         if (!subtitlesEnabled) {
             attachOneShotForcedSubtitlePreference(preferredSubtitleLanguage())
         }
-        player.play()
+        player.playWhenReady = resumePlaying
+        watchStartup()
     }
 
     /**
@@ -1032,8 +1080,15 @@ class PlayerManager(
     fun stop() {
         if (released) return
         mediaGeneration++
+        cancelStartupWatch()
         clearPendingRelativeSeek()
         player.stop()
+        player.clearMediaItems()
+        lastPlayCall = null
+        lastResolvedStream = null
+        pendingReplayPositionMs = null
+        pendingReplayPlayWhenReady = null
+        pendingReplayAudioLanguage = null
     }
 
     /** Add a player event listener. */
@@ -1052,6 +1107,7 @@ class PlayerManager(
     fun release() {
         if (released) return
         mediaGeneration++
+        cancelStartupWatch()
         clearPendingRelativeSeek()
         released = true
         listeners.forEach { player.removeListener(it) }
@@ -1090,20 +1146,13 @@ class PlayerManager(
         /** Pref key for the extra-buffering toggle, shared with the scraper settings screen. */
         const val PREF_EXTRA_BUFFERING = "player_extra_buffering"
 
-        /**
-         * 5 minutes, matching what the upstream scraper app used. Deliberately far above
-         * Media3's 50s default: this exists for hosts that deliver in bursts, and a ceiling
-         * that only covers one burst does not help.
-         */
-        private const val EXTRA_MAX_BUFFER_MS = 300_000
+        const val PREF_BUFFER_PROFILE = "player_buffer_profile"
 
-        // Multiview pane buffer. Kept well under Media3's default ceiling: four panes each
-        // holding 50s of HD would be ~1GB of media buffers on a device chosen for being
-        // cheap, so panes ride a short buffer and accept the occasional re-buffer instead.
-        private const val MULTIVIEW_MIN_BUFFER_MS = 10_000
-        private const val MULTIVIEW_MAX_BUFFER_MS = 30_000
-        private const val MULTIVIEW_BUFFER_FOR_PLAYBACK_MS = 1_500
-        private const val MULTIVIEW_BUFFER_AFTER_REBUFFER_MS = 3_000
+        internal fun bufferProfile(context: Context): BufferProfile {
+            val prefs = context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+            return BufferProfile.fromPreference(prefs.getString(PREF_BUFFER_PROFILE, null),
+                prefs.getBoolean(PREF_EXTRA_BUFFERING, false))
+        }
 
         fun isExtraBufferingEnabled(context: Context): Boolean =
             context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
