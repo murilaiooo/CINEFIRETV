@@ -26,7 +26,7 @@ class StreamSourcePolicyTest {
             name = id, title = title
         ))
 
-    @Test fun manualProviderChoicesNeverContainTorrentsAndPreferBestReleasePerProvider() {
+    @Test fun manualChoicesKeepAllExactDirectVersionsAndExcludeTorrents() {
         val torrent = FoundSource.FromStremio(addon("torrent"), StremioStream(
             url = null, infoHash = "0123456789abcdef0123456789abcdef01234567",
             name = "torrent", title = "2160p"
@@ -35,7 +35,7 @@ class StreamSourcePolicyTest {
             listOf(direct("one", "720p"), torrent, direct("two", "1080p"), direct("one", "2160p")),
             lastGood = null, preferDub = false
         )
-        assertEquals(listOf("one", "two"), choices.map { (it as FoundSource.FromStremio).addon.id })
+        assertEquals(listOf("one", "two", "one"), choices.map { (it as FoundSource.FromStremio).addon.id })
         assertEquals("2160p", choices.first().title)
         assertFalse(choices.any { it.isTorrent })
     }
@@ -87,7 +87,7 @@ class StreamSourcePolicyTest {
         assertTrue(source.webStart)
         assertFalse(source.isTorrent)
         assertEquals("imported:cinejoy", source.familyKey())
-        assertEquals("imported:importedvod:movie:155", source.key())
+        assertTrue(source.key().startsWith("candidate:v3:"))
         assertEquals("https://cinejoy.pk", source.channel.streamHeaders?.get("Origin"))
     }
 

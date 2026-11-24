@@ -30,6 +30,9 @@ import com.lumora.util.cleanVodTitle
 import com.lumora.util.extractYearFromName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -101,8 +104,20 @@ internal class StreamResolver(
      * the only sane default when the caller does not know.
      */
     fun start() {
+        activity.cancelSourceResolution?.invoke()
+        activity.activeSourceSearch?.cancel()
         val searchEpoch = ++activity.findSearchEpoch
-        val plugin = if (onlySource == null) activity.enabledStreamSearchPlugin(item)?.takeUnless { it.resolvesNatively } else null
+        activity.sourceTrialActive = false
+        val plugins = if (onlySource == null) activity.enabledDirectSearchPlugins(item) else emptyList()
+        val requestScope = sourceDigest(item.playbackSourceIdentity().toString(), season?.toString(), episode?.toString())
+        val searchSlots = Semaphore(4)
+        val existingPlayback = activity.nowPlayingChannel
+        val resumePosition = if (activity.isPlayerVisible && activity.lastFindItem?.playbackSourceIdentity() == item.playbackSourceIdentity() &&
+            activity.lastFindSeason == season && activity.lastFindEpisode == episode &&
+            activity.lastFindSourcesFor == existingPlayback?.playbackSourceIdentity())
+            activity.playerManager.currentPosition.takeIf { it > 0 } else null
+        val library = if (chooseSource && onResolved == null && onlySource == null)
+            activity.compatibleLibraryCandidates(item) else emptyList()
         val siteProviders = if (onlySource == null) ScraperSiteStore.activeProviders(activity) else emptyList()
         // Stremio addons are the third kind of source, and there can be several enabled at once
         // - one per indexer is the normal setup - so they get a list where the other two get a
@@ -115,7 +130,7 @@ internal class StreamResolver(
             MediaType.SERIES -> ImportedSeriesSources.get(activity).sourceFor(item, season, episode)
             else -> null
         }
-        if (onlySource == null && plugin == null && siteProviders.isEmpty() && stremioAddons.isEmpty() && imported == null) {
+        if (onlySource == null && plugins.isEmpty() && siteProviders.isEmpty() && stremioAddons.isEmpty() && imported == null && library.isEmpty()) {
             activity.scraperToast(activity.getString(R.string.scraper_no_sources))
             return
         }
@@ -128,7 +143,8 @@ internal class StreamResolver(
         val searchTitle = streamSearchTitle(item.name)
         val searchYear = streamSearchYear(item)
         val prefs = activity.getSharedPreferences(FIND_STREAM_PREFS, Context.MODE_PRIVATE)
-        val lastGood = prefs.getString(KEY_LAST_GOOD, null)
+        val lastGood = prefs.getString(KEY_LAST_GOOD, null)?.takeIf { it.startsWith("candidate:v3:") }
+        if (lastGood == null) prefs.edit().remove(KEY_LAST_GOOD).apply()
         val preferDub = activity.prefs.getBoolean(PREF_PREFER_DUB_AUDIO, false)
         val health = StreamSourceHealth(activity)
 
@@ -152,9 +168,12 @@ internal class StreamResolver(
         val found = mutableListOf<FoundSource>()
         // A manual pick from the Versions picker arrives as a queue of one (see [onlySource]);
         // everything below walks it exactly like a search result.
-        onlySource?.let { found += it }
-        imported?.let { found += FoundSource.FromImported(it) }
-        val tried = mutableSetOf<String>()
+        onlySource?.let { it.requestScope = requestScope; if (!it.isTorrent) found += it }
+        imported?.let { found += FoundSource.FromImported(it).apply { this.requestScope = requestScope } }
+        val budget = SourceAttemptBudget()
+        val seen = found.mapTo(HashSet()) { it.key() }
+        var resolveJob: Job? = null
+        var terminal = false
         // Cleared once a source actually renders. Until then a started source is still on trial.
         var watchdog: Runnable? = null
         var validation: Runnable? = null
@@ -165,10 +184,6 @@ internal class StreamResolver(
         var trying = false
         var searchesDone = 0
         var pickerShown = false
-        var pickerAdapter: ArrayAdapter<String>? = null
-        val probingKeys = mutableSetOf<String>()
-        val probeFamilies = mutableSetOf<String>()
-        val probeSlots = Semaphore(3)
         var attempts = 0
         var playbackStarted = false
         var activePlayback: Channel? = null
@@ -176,9 +191,9 @@ internal class StreamResolver(
         // A manual pick has nothing to search, so nothing to wait for either - the single queued
         // source either opens or the dialog says so.
         val expectedSearches = if (onlySource != null) 0
-        else (if (plugin != null) 1 else 0) + (if (siteProviders.isNotEmpty()) 1 else 0) +
+        else plugins.size + (if (siteProviders.isNotEmpty()) 1 else 0) +
             (if (stremioAddons.isNotEmpty()) 1 else 0)
-        lateinit var searchJob: Job
+        var searchJob: Job? = null
 
         /** Stops watching the current attempt, whether it succeeded or is being abandoned. */
         fun clearWatch() {
@@ -188,6 +203,7 @@ internal class StreamResolver(
             validation = null
             watching?.let { activity.playerManager.getExoPlayer().removeListener(it) }
             watching = null
+            if (activity.findSearchEpoch == searchEpoch) activity.sourceTrialActive = false
         }
 
         val dialog = AlertDialog.Builder(activity)
@@ -196,14 +212,14 @@ internal class StreamResolver(
             .setNegativeButton(android.R.string.cancel, null)
             .setOnDismissListener {
                 if (!playbackStarted) {
-                    searchJob.cancel()
+                    searchJob?.cancel()
+                    resolveJob?.cancel()
                     // A native-torrent resolve (a plugin magnet or a Stremio infoHash) does not
                     // stop when its coroutine is cancelled - TorrentEngine.start() blocks until
                     // TorrentEngine.stop() is called. Only reachable before any playback started
                     // (a successful resolve dismisses this dialog first), so nothing live is
                     // being torn down; without this, cancelling mid-resolve left the engine
                     // downloading unattended.
-                    activity.stopActiveTorrentSession()
                     // A dismiss mid-trial leaves the watchdog armed and the player listener
                     // attached - the attempt would keep being watched (and could still advance
                     // the queue) after the dialog is gone.
@@ -211,7 +227,14 @@ internal class StreamResolver(
                 }
             }
             .create()
-        fun ownsSession(): Boolean = streamFindSessionActive(
+        activity.cancelSourceResolution = {
+            terminal = true
+            searchJob?.cancel()
+            resolveJob?.cancel()
+            clearWatch()
+            if (dialog.isShowing) dialog.dismiss()
+        }
+        fun ownsSession(): Boolean = !terminal && streamFindSessionActive(
             activity.findSearchEpoch, searchEpoch, activity.nowPlayingChannel,
             activePlayback, dialog.isShowing
         )
@@ -232,22 +255,29 @@ internal class StreamResolver(
             if (validation != null) return
             val player = activity.playerManager.getExoPlayer()
             val initialPosition = player.currentPosition
+            val media = player.currentMediaItem
+            val generation = activity.sourceAttemptGeneration
             // READY or a first frame alone can be followed immediately by an HTTP 403
             // or an empty buffer. Require genuine playback advancement before green.
             val check = Runnable {
                 validation = null
                 if (!ownsSession()) { clearWatch(); return@Runnable }
                 val current = activity.playerManager.getExoPlayer()
-                if (current.playbackState == androidx.media3.common.Player.STATE_READY &&
-                    current.isPlaying &&
-                    current.currentPosition - initialPosition >= 1_500L
+                if (current.currentMediaItem === media && activity.sourceAttemptGeneration == generation &&
+                    current.playbackState == androidx.media3.common.Player.STATE_READY &&
+                    SourceEvidencePolicy.playbackVerified(activity.sourceAttemptHasFrame,
+                        current.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected } &&
+                        current.currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO },
+                        current.currentPosition - initialPosition, current.isPlaying)
                 ) {
                     clearWatch()
                     currentAttemptSource?.let { source ->
                         health.confirmed(source)
+                        health.sample(source.key(),activity.sourceAttemptFirstFrameMs,activity.sourceAttemptStallMs)
                         prefs.edit().putString(KEY_LAST_GOOD, source.key()).apply()
                     }
-                }
+                } else if (current.currentMediaItem === media && activity.sourceAttemptGeneration == generation &&
+                    current.playWhenReady && watchdog != null) confirmPlayback()
             }
             validation = check
             activity.mainHandler.postDelayed(check, 2_500L)
@@ -271,6 +301,7 @@ internal class StreamResolver(
             // a natively-resolving plugin) is refused here too: a manual pick arrives as
             // onlySource and never passes through onFound's filter (issue #13).
             if (source.isTorrent || !isAllowedNonTorrentDirectUrl(url)) {
+                health.failed(source)
                 advance?.invoke()
                 return
             }
@@ -289,7 +320,7 @@ internal class StreamResolver(
             if (onResolved != null) {
                 // Resolve-only: nothing is playing, so there is no first frame to wait for and no
                 // watchdog to arm. The search is stopped here instead.
-                searchJob.cancel()
+                searchJob?.cancel()
                 onResolved?.invoke(resolved)
                 return
             }
@@ -307,6 +338,8 @@ internal class StreamResolver(
                 audio = audio,
                 mimeType = mimeType,
                 maintainTokenQuery = maintainTokenQuery,
+                resumeFromMs = resumePosition,
+                sourceResolverEpoch = searchEpoch,
             )
             activity.detailReturnItem = item
             // Publish the queue's provenance so the Versions picker can list every site that was
@@ -317,7 +350,11 @@ internal class StreamResolver(
             // back would replace the complete set the user is choosing from with the entry they
             // just picked - which is exactly what "switching loses the other versions" was.
             // Only a real search publishes, and only then is the list replaced wholesale.
-            if (onlySource == null) activity.lastFindSources = found.toList()
+            if (onlySource == null || activity.lastFindItem?.playbackSourceIdentity() != item.playbackSourceIdentity() ||
+                activity.lastFindSeason != season || activity.lastFindEpisode != episode)
+                activity.lastFindSources = found.toList()
+            else if (activity.lastFindSources.none { it.key() == source.key() })
+                activity.lastFindSources = activity.lastFindSources + source
             activity.lastFindSourcesFor = playbackChannel.playbackSourceIdentity()
             activity.lastFindItem = item
             activity.lastFindSeason = season
@@ -349,6 +386,10 @@ internal class StreamResolver(
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (!activity.isPlayerVisible || !ownsSession()) { clearWatch(); return }
                     health.failed(source)
+                    val http = generateSequence(error.cause) { it.cause }.take(10)
+                        .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+                        .firstOrNull()?.responseCode
+                    health.failureClass(source.key(),candidateFailure(http,error.errorCode))
                     clearWatch()
                     playbackStarted = false
                     trying = false
@@ -356,6 +397,7 @@ internal class StreamResolver(
                 }
             }
             watching = listener
+            activity.sourceTrialActive = true
             activity.playerManager.getExoPlayer().addListener(listener)
             val timeout = Runnable {
                 if (!ownsSession()) { clearWatch(); return@Runnable }
@@ -364,10 +406,9 @@ internal class StreamResolver(
                 // Pausing is not a network failure. Do not infer a green or red status
                 // from READY alone when the user has intentionally stopped playback.
                 val current = activity.playerManager.getExoPlayer()
-                if (current.playbackState == androidx.media3.common.Player.STATE_READY &&
-                    !current.isPlaying
-                ) { clearWatch(); return@Runnable }
+                if (!current.playWhenReady) { clearWatch(); return@Runnable }
                 health.failed(source)
+                health.failureClass(source.key(),CandidateFailure.TIMEOUT)
                 clearWatch()
                 playbackStarted = false
                 trying = false
@@ -381,9 +422,17 @@ internal class StreamResolver(
         fun tryNext() {
             if (!ownsSession()) { clearWatch(); return }
             if (trying || playbackStarted) return
-            val next = found.sortedWith(ranking(lastGood, preferDub) { health.priority(it) }).firstOrNull { it.key() !in tried }
+            val next = if (budget.exhausted) null else found.sortedWith(ranking(lastGood, preferDub) { health.priority(it) })
+                .firstOrNull { !budget.hasTried(it.key()) }
             if (next == null) {
-                if (searchesDone >= expectedSearches) status.text = activity.getString(R.string.scraper_no_sources)
+                if (budget.exhausted || searchesDone >= expectedSearches) {
+                    status.text = activity.getString(R.string.scraper_no_sources)
+                    if (activePlayback != null && !playbackStarted) {
+                        terminal = true
+                        clearWatch()
+                        activity.showPlaybackFailed(activity.getString(R.string.play_source_failed))
+                    }
+                }
                 // A manual pick's dialog is already gone by the time the source it named fails -
                 // startPlayback dismisses it on the way out, and a failed resolve never gets
                 // there. Without this the user is left on a stalled player with no explanation.
@@ -393,200 +442,73 @@ internal class StreamResolver(
                 return
             }
             trying = true
-            tried += next.key()
+            if (!budget.take(next.key())) { trying = false; return }
             attempts++
             status.text = activity.getString(R.string.scraper_opening_source, next.title)
             detail.visibility = View.VISIBLE
             detail.text = activity.getString(R.string.scraper_attempt_detail, next.detail, attempts)
 
-            activity.scope.launch {
-                when (next) {
-                    is FoundSource.FromImported -> {
-                        // Already a playable HLS URL: preserve the source-specific headers.
-                        trying = false
-                        startPlayback(next, next.channel.url, next.channel.streamHeaders.orEmpty(),
-                            emptyList(), null, hlsMimeIfLooksLikeHls(next.channel.url))
-                    }
-                    is FoundSource.FromPlugin -> {
-                        val resolved = if (next.plugin.resolvesNatively) {
-                            activity.resolveTorrentStream(next.result.token, season, episode) { line ->
-                                activity.runOnUiThread { if (!playbackStarted) detail.text = line }
-                            }
-                        } else {
-                            activity.jsPluginEngine.resolve(
-                                activity.pluginScriptManager.readSource(next.plugin),
-                                next.result.token, season, episode
-                            )
-                        }
-                        trying = false
-                        if (playbackStarted) return@launch
-                        when (resolved) {
-                            is ResolveResult.Ready -> startPlayback(
-                                next, resolved.url, resolved.headers, resolved.subtitles,
-                                resolved.audio ?: next.result.audio, null
-                            )
-                            is ResolveResult.Failed -> tryNext()
-                        }
-                    }
-
-                    is FoundSource.FromSite -> {
-                        val video = ScraperCatalog.resolve(next.source)
-                        trying = false
-                        if (playbackStarted) return@launch
-                        if (video == null || video.source.isBlank()) {
-                            tryNext()
-                        } else {
-                            startPlayback(
-                                next, video.source, video.headers.orEmpty(),
-                                video.subtitles.map {
-                                    PluginSubtitle(it.file, it.label, null, it.default)
-                                },
-                                null,
-                                video.type?.takeIf { it.isNotBlank() }
-                                    ?: hlsMimeIfLooksLikeHls(video.source),
-                                // Hosts that sign the playlist and expect the same token on every
-                                // segment. Without this the playlist loads, every segment 403s, and
-                                // ExoPlayer retries silently - which shows up as a spinner that never
-                                // resolves rather than as an error.
-                                maintainTokenQuery = video.source
-                                    .takeIf { video.maintainToken }
-                                    ?.substringAfter('?', "")
-                                    ?.takeIf { it.isNotBlank() },
-                            )
-                        }
-                    }
-
-                    is FoundSource.FromStremio -> {
-                        val stream = next.stream
-                        val directUrl = stream.url
-                        if (directUrl != null) {
-                            // A direct URL is a web source like a site link - nothing to resolve,
-                            // just open it. Its headers are what the addon says the CDN wants
-                            // (behaviorHints.proxyHeaders.request), and its subtitles are
-                            // sideloaded the same way a plugin's are.
-                            trying = false
-                            if (playbackStarted) return@launch
-                            startPlayback(
-                                next, directUrl, stream.headers, stream.subtitles, null,
-                                hlsMimeIfLooksLikeHls(directUrl)
-                            )
-                        } else {
-                            // An infoHash stream is a torrent like the plugin's own: the same
-                            // native engine and debrid-first path, picked by season/episode the
-                            // way a magnet from the torrent plugin is. `fileIdx` is deliberately
-                            // not consulted - the engine's own matcher ("S03E03", "3x03", else the
-                            // largest video) is more robust than an index into a file list the
-                            // addon may have numbered differently.
-                            val magnet = StremioProtocol.magnetFor(stream)
-                            val resolved = if (magnet == null) {
-                                null
-                            } else {
-                                activity.resolveTorrentStream(magnet, season, episode) { line ->
-                                    activity.runOnUiThread { if (!playbackStarted) detail.text = line }
-                                }
-                            }
-                            trying = false
-                            if (playbackStarted) return@launch
-                            when (resolved) {
-                                is ResolveResult.Ready -> startPlayback(
-                                    next, resolved.url, resolved.headers, resolved.subtitles, null, null
-                                )
-                                else -> tryNext()
-                            }
-                        }
-                    }
+            resolveJob = activity.scope.launch {
+                val result = try {
+                    withTimeoutOrNull(15_000L) { resolveDirectCandidate(next, activity, season, episode) }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+                if (!ownsSession()) return@launch
+                trying = false
+                if (result == null) {
+                    health.failed(next)
+                    tryNext()
+                } else {
+                    startPlayback(next, result.url, result.headers, result.subtitles,
+                        result.audio, result.mimeType, result.tokenQuery)
                 }
             }
         }
 
         advance = ::tryNext
 
-        /** Background checks update the dots in-place; source searching never waits on them. */
-        fun probeSource(source: FoundSource) {
-            if (!chooseSource || source.isTorrent || !health.needsProbe(source)) return
-            if (probingKeys.size >= 8 || !probeFamilies.add(source.familyKey())) return
-            if (!probingKeys.add(source.key())) return
-            activity.scope.launch {
-                probeSlots.withPermit {
-                    val result = StreamSourceProbe.check(source)
-                    if (activity.findSearchEpoch != searchEpoch) return@withPermit
-                    when (result) {
-                        StreamSourceProbe.Result.AVAILABLE -> health.preflightPassed(source)
-                        StreamSourceProbe.Result.UNAVAILABLE -> health.preflightFailed(source)
-                        StreamSourceProbe.Result.UNKNOWN -> Unit
-                    }
-                    pickerAdapter?.notifyDataSetChanged()
-                }
-            }
-        }
-
         fun maybeShowSourcePicker() {
             if (!ownsSession() || !chooseSource || pickerShown || searchesDone < expectedSearches) return
             pickerShown = true
             val choices = directSourceChoices(found, lastGood, preferDub) { health.priority(it) }
-            if (choices.isEmpty()) {
+            if (choices.isEmpty() && library.isEmpty()) {
                 status.text = activity.getString(R.string.scraper_no_sources)
                 return
             }
-            // Preserve all found sources for the in-player Versions menu after a manual pick.
             activity.lastFindSources = found.toList()
             activity.lastFindSourcesFor = item.playbackSourceIdentity()
             activity.lastFindItem = item
             activity.lastFindSeason = season
             activity.lastFindEpisode = episode
             dialog.dismiss()
-            // Native colored circles, not emoji: Fire OS and Android emulators may
-            // omit color-emoji glyphs even when accessibility reports the character.
-            val labels = choices.map { source ->
-                listOf(source.title, source.detail)
-                    .filter { it.isNotBlank() }.joinToString("  ·  ")
+            val entries = library.mapIndexed { index, channel ->
+                VersionHealthEntry(activity.versionChipLabel(channel,index), channel = channel)
+            } + choices.map { source ->
+                VersionHealthEntry(listOf(source.title,source.detail).filter { it.isNotBlank() }.joinToString("  |  "), source = source)
             }
-            val dotSize = (12 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(12)
-            val dotGap = (13 * activity.resources.displayMetrics.density).toInt().coerceAtLeast(12)
-            val adapter = object : ArrayAdapter<String>(
-                activity, android.R.layout.simple_list_item_1, labels,
-            ) {
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    val row = super.getView(position, convertView, parent) as TextView
-                    val indicator = when (health.status(choices[position])) {
-                        "\uD83D\uDD34" -> Color.rgb(225, 66, 75)
-                        "\uD83D\uDFE1" -> Color.rgb(244, 192, 55)
-                        else -> Color.rgb(53, 204, 108)
-                    }
-                    val circle = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(indicator)
-                        setSize(dotSize, dotSize)
-                        setBounds(0, 0, dotSize, dotSize)
-                    }
-                    row.setCompoundDrawables(circle, null, null, null)
-                    row.compoundDrawablePadding = dotGap
-                    row.contentDescription = health.status(choices[position]) + " " + labels[position]
-                    return row
+            val ordered = entries.sortedByDescending { entry ->
+                entry.source?.let { health.priority(it) } ?: entry.channel?.let { health.channelPriority(it) } ?: 0
+            }
+            activity.showHealthVersionDialog(activity.getString(R.string.scraper_dialog_title, item.name + epTag), ordered, -1) { which ->
+                val entry = ordered.getOrNull(which) ?: return@showHealthVersionDialog
+                entry.channel?.let { activity.playLibraryCandidate(it,item,season,episode,searchEpoch,resumePosition) }
+                entry.source?.let { selected ->
+                    StreamResolver(activity,item,season,episode,onResolved = onResolved,onlySource = selected).start()
                 }
             }
-            pickerAdapter = adapter
-            AlertDialog.Builder(activity)
-                .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
-                .setAdapter(adapter) { _, which ->
-                    activity.playFoundSource(item, choices[which], season, episode)
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .show()
-            choices.forEach(::probeSource)
         }
-
         fun onFound(source: FoundSource) {
             // Direct streaming only; a configured addon must never start a torrent implicitly.
             if (source.isTorrent) return
             activity.runOnUiThread {
                 if (!ownsSession()) return@runOnUiThread
+                source.requestScope = requestScope
+                if (found.size >= 256 || !seen.add(source.key())) return@runOnUiThread
                 found += source
-                if (chooseSource) probeSource(source)
                 // Publish even after playback started: the Versions picker lists what the search
                 // turned up, and the later results are often the interesting ones (the indexer's
                 // full release list lands seconds after the first site answers).
-                activity.lastFindSources = found.toList()
+                if (playbackStarted && activePlayback != null) activity.lastFindSources = found.toList()
                 if (playbackStarted) return@runOnUiThread
                 status.text = activity.resources.getQuantityString(
                     R.plurals.scraper_sources_found, found.size, found.size
@@ -596,10 +518,8 @@ internal class StreamResolver(
         }
 
         dialog.show()
-        // Cinejoy can be checked while plugins and providers are still being searched.
-        if (chooseSource) imported?.let { probeSource(FoundSource.FromImported(it)) }
 
-        searchJob = activity.scope.launch {
+        searchJob = activity.scope.launch(start = CoroutineStart.LAZY) {
             // A manual pick has nothing to search - the one queued source is opened and that is
             // the whole job. Its own failure path (above) says so and leaves Cancel.
             if (onlySource != null) {
@@ -612,17 +532,18 @@ internal class StreamResolver(
                 maybeShowSourcePicker()
                 return@launch
             }
-            if (imported != null && !chooseSource) tryNext()
+            if (imported != null && !chooseSource &&
+                (expectedSearches == 0 || health.priority(found.first()) >= 0)) tryNext()
             // Both searches run concurrently and report into the same queue. Neither waits for the
             // other: whichever finds something first is what gets tried first.
-            if (plugin != null) {
+            for (plugin in plugins) {
                 launch {
                     // A cancelled search (dialog dismissed) must stay cancelled - rethrowing
                     // CancellationException keeps the trailing searchesDone++/tryNext() from
-                    // running after searchJob.cancel(), which could otherwise start playback
+                    // running after searchJob?.cancel(), which could otherwise start playback
                     // for a dialog the user already closed.
                     try {
-                        activity.jsPluginEngine.runSearch(
+                        searchSlots.withPermit { withTimeoutOrNull(30_000L) { activity.jsPluginEngine.runSearch(
                             source = activity.pluginScriptManager.readSource(plugin),
                             // The plugin used to be handed the raw catalog name - "EN - Dune 4K" -
                             // while only the scrapers got a cleaned one. Both ask the same question,
@@ -631,9 +552,9 @@ internal class StreamResolver(
                             year = searchYear?.toIntOrNull(),
                             season = season,
                             episode = episode,
-                            onProgress = { line -> activity.runOnUiThread { if (found.isEmpty()) status.text = line } },
+                            onProgress = { _ -> activity.runOnUiThread { if (ownsSession() && found.isEmpty()) status.text = activity.getString(R.string.scraper_finding_sources) } },
                             onResult = { result -> onFound(FoundSource.FromPlugin(plugin, result)) },
-                        )
+                        ) } }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -648,7 +569,7 @@ internal class StreamResolver(
                     // Same cancellation handling as the plugin search above: a dismissed dialog
                     // must not advance the queue via the trailing tryNext().
                     try {
-                        ScraperCatalog.findSources(
+                        withTimeoutOrNull(45_000L) { ScraperCatalog.findSources(
                             providers = siteProviders,
                             title = searchTitle,
                             year = searchYear,
@@ -668,7 +589,7 @@ internal class StreamResolver(
                             // Once a stream is playing the list is all these results can still
                             // feed, so the Cloudflare wave stays parked - see confirmPlayback.
                             heavyWaveAllowed = { !playbackStarted },
-                        )
+                        ) }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -695,7 +616,7 @@ internal class StreamResolver(
                             // One coroutine per addon: they are independent servers, and
                             // whichever answers first is what gets tried first. coroutineScope
                             // holds this search open until every one of them has answered.
-                            coroutineScope {
+                            supervisorScope {
                                 // Labelled because the outer search is itself a `launch` - a
                                 // bare return@launch here would be ambiguous (and would return
                                 // from the wrong coroutine if Kotlin picked the outer one).
@@ -703,7 +624,12 @@ internal class StreamResolver(
                                     val base = baseIds.firstOrNull { StremioProtocol.acceptsId(addon, it) }
                                         ?: return@addonQuery
                                     val id = StremioProtocol.requestId(base, isSeries, season, episode)
-                                    val streams = activity.stremioAddonManager.fetchStreams(addon, requestType, id)
+                                    val streams = searchSlots.withPermit {
+                                        try { withTimeoutOrNull(15_000L) {
+                                            activity.stremioAddonManager.fetchStreams(addon, requestType, id)
+                                        }.orEmpty() } catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { emptyList() }
+                                    }
                                     streams.forEach { stream -> onFound(FoundSource.FromStremio(addon, stream)) }
                                 }
                             }
@@ -718,11 +644,24 @@ internal class StreamResolver(
                 }
             }
         }
+        activity.activeSourceSearch = searchJob
+        searchJob?.start()
+        activity.mainHandler.postDelayed({
+            if (ownsSession() && searchesDone < expectedSearches) {
+                searchesDone = expectedSearches
+                searchJob?.cancel()
+                if (chooseSource) maybeShowSourcePicker() else tryNext()
+            }
+        }, 55_000L)
     }
 }
 
 /** One playable candidate, from any kind of source. */
 internal sealed class FoundSource {
+    internal var requestScope: String = ""
+        set(value) { field = value; cachedCandidate = null }
+    internal var cachedCandidate: StreamCandidate? = null
+    internal val discoveredAtMs: Long = System.currentTimeMillis()
     abstract val title: String
     abstract val score: Int
     abstract val seeders: Int
@@ -749,6 +688,7 @@ internal sealed class FoundSource {
         val plugin: PluginScript,
         val result: TorrentResult,
     ) : FoundSource() {
+        override val webStart get() = !plugin.resolvesNatively
         override val title get() = result.title
         override val score get() = StreamQuality.score(result.quality, result.title)
         override val seeders get() = result.seeders ?: 0
@@ -798,14 +738,29 @@ internal sealed class FoundSource {
 }
 
 /** Stable key for the last-good-source memory. */
-internal fun FoundSource.key(): String = when (this) {
-    is FoundSource.FromImported -> "imported:${channel.id}"
-    // Source health must never propagate from film A to B because both happened to
-    // come from the same site, have the same release label or share one plugin.
-    is FoundSource.FromPlugin -> "plugin:${plugin.id}:${result.title}:${result.token}"
-    is FoundSource.FromSite -> "site:${source.providerName}:${source.server.name}:${source.server.src}"
-    is FoundSource.FromStremio -> "stremio:${addon.id}:${stream.identity()}:${stream.url.orEmpty()}"
+internal fun FoundSource.candidate(): StreamCandidate {
+    cachedCandidate?.let { return it }
+    val transport = when (this) {
+        is FoundSource.FromImported -> CandidateTransport(channel.url, channel.streamHeaders.orEmpty())
+        is FoundSource.FromPlugin -> CandidateTransport(null, emptyMap(), result.token)
+        is FoundSource.FromSite -> CandidateTransport(source.server.src, emptyMap())
+        is FoundSource.FromStremio -> CandidateTransport(stream.url, stream.headers)
+    }
+    val kind = when (this) {
+        is FoundSource.FromImported -> StreamCandidateKind.IMPORTED
+        is FoundSource.FromPlugin -> StreamCandidateKind.PLUGIN
+        is FoundSource.FromSite -> StreamCandidateKind.NATIVE_SITE
+        is FoundSource.FromStremio -> StreamCandidateKind.ADDON
+    }
+    val identity = "candidate:v3:" + sourceDigest(requestScope, familyKey(), kind.name,
+        transport.url, transport.token, sourceHeaderIdentity(transport.headers),
+        (this as? FoundSource.FromImported)?.channel?.id,
+        (this as? FoundSource.FromSite)?.source?.server?.name)
+    return StreamCandidate(identity, sourceDigest(familyKey()), kind, score,
+        (this as? FoundSource.FromPlugin)?.result?.audio, candidateCodec(title),
+        candidateProtocol(transport.url), discoveredAtMs, transport, candidateResolution(title)).also { cachedCandidate = it }
 }
+internal fun FoundSource.key(): String = candidate().id
 
 /**
  * Collapses direct-play sources to one entry each - the main list's unit is the site, not its
@@ -856,7 +811,7 @@ internal fun directSourceChoices(
     return sources.asSequence()
         .filterNot { it.isTorrent }
         .sortedWith(ranking(lastGood, preferDub, healthPriority))
-        .filter { seen.add(it.familyKey()) }
+        .filter { seen.add(it.key()) }
         .toList()
 }
 
@@ -967,7 +922,7 @@ internal fun MainActivity.canFindStream(item: Channel): Boolean =
     (item.mediaType == MediaType.MOVIE || item.mediaType == MediaType.SERIES) &&
         (ImportedMovieSources.get(this).sourceFor(item) != null ||
             ImportedSeriesSources.get(this).hasSeries(item) ||
-            enabledStreamSearchPlugin(item) != null || scrapersUsable() || enabledStremioStreamAddons(item).isNotEmpty())
+            enabledDirectSearchPlugins(item).isNotEmpty() || scrapersUsable() || enabledStremioStreamAddons(item).isNotEmpty())
 
 /**
  * Best-first ordering.
@@ -994,5 +949,6 @@ internal fun ranking(
         .thenByDescending {
             preferDub && (it as? FoundSource.FromPlugin)?.result?.audio == "dub"
         }
+        .thenByDescending { if (it.candidate().codecHint == "av1") -1 else 0 }
         .thenByDescending { it.score }
         .thenByDescending { it.seeders }

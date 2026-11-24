@@ -506,7 +506,17 @@ internal fun MainActivity.setupPlayerControls() {
                 updateLiveTelemetryOverlay()
             }
             binding.bufferingSpinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
-            if (state == Player.STATE_BUFFERING) onBufferingStarted() else onBufferingEnded()
+            if (state == Player.STATE_BUFFERING) {
+                if (sourceAttemptHasFrame && sourceAttemptBufferStarted == 0L) sourceAttemptBufferStarted = SystemClock.elapsedRealtime()
+                onBufferingStarted()
+            } else {
+                if (sourceAttemptBufferStarted != 0L) {
+                    sourceAttemptStallMs += (SystemClock.elapsedRealtime()-sourceAttemptBufferStarted).coerceAtLeast(0)
+                    sourceAttemptBufferStarted = 0L
+                    if (sourceAttemptHasFrame) saveSourcePerformance()
+                }
+                onBufferingEnded()
+            }
             if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
                 updateProgress(); updatePlayPauseIcon()
                 if (state == Player.STATE_READY) {
@@ -576,14 +586,9 @@ internal fun MainActivity.setupPlayerControls() {
             // Nothing recorded playback failures anywhere, so a report of "it errored" had no
             // trail at all afterwards - the code, the HTTP status behind it and which title it
             // was are the three things any diagnosis starts from.
-            android.util.Log.w(
-                "LumoraPlayer",
-                "Playback error ${error.errorCodeName} on ${nowPlayingChannel?.name}: ${error.cause?.message ?: error.message}"
-            )
-            com.lumora.diagnostics.SessionLog.event(
-                "error",
-                "${error.errorCodeName} on ${nowPlayingChannel?.name}: ${error.cause?.message ?: error.message}"
-            )
+            val failureKind = candidateFailure(playbackHttpStatus(error), error.errorCode)
+            android.util.Log.w("LumoraPlayer", "Playback error " + error.errorCodeName + " " + failureKind.name)
+            com.lumora.diagnostics.SessionLog.event("error", error.errorCodeName + " " + failureKind.name)
             // An HLS live playlist can move past its current segment while the TV buffers.
             // Media3 recommends seeking to the valid default live position and preparing
             // again, not treating the channel as dead or replaying its stale position.
@@ -605,7 +610,13 @@ internal fun MainActivity.setupPlayerControls() {
             }
             // Associate the failure with this exact URL/episode, not the provider's
             // entire catalog. A successful HTTP-only probe must not erase it.
-            nowPlayingChannel?.let { StreamSourceHealth(this@setupPlayerControls).channelFailed(it) }
+            (currentVersionGroup.getOrNull(currentVersionIndex) ?: nowPlayingChannel)?.let {
+                val health = StreamSourceHealth(this@setupPlayerControls)
+                health.channelFailed(it)
+                health.failureClass(health.channelKey(it),failureKind)
+            }
+            if (sourceTrialActive) return // resolver owns initial-source fallback
+            playingFoundSource()?.let { StreamSourceHealth(this@setupPlayerControls).failed(it) }
             binding.bufferingSpinner.visibility = View.GONE
             resetStallTracking()
             blackFrameStreak = 0
@@ -670,24 +681,7 @@ internal fun MainActivity.setupPlayerControls() {
             mainHandler.removeCallbacks(pausedBufferRunnable)
             if (isPlaying) {
                 mainHandler.post(progressRunnable)
-                val channel = nowPlayingChannel
-                if (isPlayerVisible && channel != null) {
-                    val player = playerManager.getExoPlayer()
-                    val startedAt = player.currentPosition
-                    val key = StreamSourceHealth(this@setupPlayerControls).channelKey(channel)
-                    mainHandler.postDelayed({
-                        val active = nowPlayingChannel
-                        val current = playerManager.getExoPlayer()
-                        if (isPlayerVisible && active != null &&
-                            StreamSourceHealth(this@setupPlayerControls).channelKey(active) == key &&
-                            current.isPlaying &&
-                            current.playbackState == Player.STATE_READY &&
-                            current.currentPosition - startedAt >= 1_500L
-                        ) {
-                            StreamSourceHealth(this@setupPlayerControls).channelConfirmed(channel)
-                        }
-                    }, 2_600L)
-                }
+                scheduleSourcePlaybackEvidence()
             } else {
                 mainHandler.removeCallbacks(progressRunnable)
     mainHandler.removeCallbacks(pausedBufferRunnable)
@@ -737,6 +731,11 @@ internal fun MainActivity.setupPlayerControls() {
             // source being replaced must not uncover a picture that is not this channel's.
             if (eventTime.mediaPeriodId != null && eventTime.mediaPeriodId == eventTime.currentMediaPeriodId) {
                 binding.playerShutter.visibility = View.GONE
+                if (isPlayerVisible && !sourceAttemptHasFrame && playerManager.getExoPlayer().currentMediaItem !== sourcePreviousMedia) {
+                    sourceAttemptHasFrame = true
+                    sourceAttemptFirstFrameMs = (SystemClock.elapsedRealtime()-sourceAttemptStartedElapsed).coerceAtLeast(0)
+                    scheduleSourcePlaybackEvidence()
+                }
             }
             if (!isPlayerVisible) return
             if (nowPlayingChannel?.mediaType != MediaType.LIVE) {
@@ -890,8 +889,17 @@ internal fun MainActivity.showPlayerFor(
     /** Set only by the scraper path - see PlayerManager.playUrl's parameter of the same name. */
     maintainTokenQuery: String? = null,
     /** Container MIME when the source knows it - see PlayerManager.playUrl. */
-    mimeType: String? = null
+    mimeType: String? = null,
+    sourceResolverEpoch: Long? = null
 ) {
+    if (sourceResolverEpoch == null || sourceResolverEpoch != findSearchEpoch) {
+        cancelSourceResolution?.invoke()
+        cancelSourceResolution = null
+        findSearchEpoch++
+        activeSourceSearch?.cancel()
+        sourceTrialActive = false
+        playingFoundSourceKey = null
+    }
     // Playing something from the browse screen supersedes a pending multiview add: the
     // panes that were waiting behind it are stopped and nothing is coming back for them.
     if (isMultiviewAddMode) abandonMultiviewAddMode()
@@ -1059,8 +1067,10 @@ internal fun MainActivity.showPlayerFor(
     // play, walk the whole group by failover before arriving back where they started.
     val preferredIndex = preferredVersionId?.let { id -> currentVersionGroup.indexOfFirst { it.id == id } }
         ?.takeIf { it >= 0 }
+    val sourceHealth = StreamSourceHealth(this)
     currentVersionIndex = preferredIndex
-        ?: currentVersionGroup.indexOfFirst { !isStreamDead(it) }.takeIf { it >= 0 }
+        ?: currentVersionGroup.indices.filter { !isStreamDead(currentVersionGroup[it]) }
+            .maxByOrNull { sourceHealth.channelPriority(currentVersionGroup[it]) }
         ?: 0
     // channel.name is the cleaned/generic representative name (guide/shelf display) -
     // the player card shows the exact raw version actually playing instead, same as
@@ -1239,19 +1249,11 @@ internal fun MainActivity.showPlayerFor(
                 // screen but a spinner, so the progress lines land on the player's subtitle
                 // row (free for VOD - only live TV puts EPG text there). TorrentEngine
                 // reports from its own IO thread, hence the hop.
-                plugin.resolvesNatively -> resolveTorrentStream(
-                    startVersion.pluginToken, null, startVersion.episodeNum
-                ) { line ->
-                    runOnUiThread {
-                        if (!nowPlayingChannel.matchesPlaybackRequest(channel)) return@runOnUiThread
-                        binding.playerSubtitle.text = line
-                        binding.playerSubtitle.visibility = View.VISIBLE
-                    }
-                }
+                plugin.resolvesNatively -> ResolveResult.Failed(getString(R.string.play_source_failed))
                 else -> jsPluginEngine.resolve(
                     pluginScriptManager.readSource(plugin),
                     startVersion.pluginToken,
-                    null,
+                    startVersion.season,
                     startVersion.episodeNum
                 )
             }
@@ -1476,7 +1478,8 @@ internal fun MainActivity.tryNextQualityVersion(message: String? = null): Boolea
     // returning false forever after that point instead of ever re-trying it.
     val nextIndex = currentVersionGroup.indices
         .filterNot { it == currentVersionIndex }
-        .firstOrNull { !isStreamDead(currentVersionGroup[it]) }
+        .filter { !isStreamDead(currentVersionGroup[it]) }
+        .maxByOrNull { StreamSourceHealth(this).channelPriority(currentVersionGroup[it]) }
         ?: return false
     liveVersionSwitchAttempt++
     switchToVersionIndex(nextIndex, message ?: getString(R.string.play_switching_alt_quality))
@@ -1597,7 +1600,7 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
     if (seriesContext != null) {
         val (series, group) = seriesContext
         markStreamDead(series)
-        val target = vodAlternativeCandidates(group, series).firstOrNull { !isStreamDead(it) } ?: return false
+        val target = vodAlternativeCandidates(group, series).filterNot { isStreamDead(it) }.maxByOrNull { StreamSourceHealth(this).channelPriority(it) } ?: return false
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_source), Toast.LENGTH_SHORT).show()
         binding.bufferingSpinner.visibility = View.VISIBLE
         scope.launch {
@@ -1610,7 +1613,7 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
     }
     val group = versionGroupContaining(filmVersions, playing) ?: return false
     markStreamDead(playing)
-    val next = vodAlternativeCandidates(group, playing).firstOrNull { !isStreamDead(it) } ?: return false
+    val next = vodAlternativeCandidates(group, playing).filterNot { isStreamDead(it) }.maxByOrNull { StreamSourceHealth(this).channelPriority(it) } ?: return false
     com.lumora.diagnostics.SessionLog.event("failover", "next source for ${playing.name}")
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_source), Toast.LENGTH_SHORT).show()
     showPlayerFor(next, resumeFromMs = resumeMs)
@@ -2393,6 +2396,13 @@ internal fun MainActivity.withinFailoverGrace(): Boolean =
 /** Marks the start of a playback attempt for failover purposes. */
 internal fun MainActivity.beginStreamAttempt() {
     currentStreamStartMs = System.currentTimeMillis()
+    sourceAttemptGeneration++
+    sourceAttemptHasFrame = false
+    sourceAttemptStartedElapsed = SystemClock.elapsedRealtime()
+    sourceAttemptFirstFrameMs = 0L
+    sourceAttemptStallMs = 0L
+    sourceAttemptBufferStarted = 0L
+    sourcePreviousMedia = playerManager.getExoPlayer().currentMediaItem
     mainHandler.removeCallbacks(liveTelemetryTick)
     if (nowPlayingChannel?.mediaType == MediaType.LIVE) {
         liveTelemetryPreviousMediaItem = playerManager.getExoPlayer().currentMediaItem
@@ -2713,6 +2723,13 @@ internal fun MainActivity.saveCurrentPlaybackPosition() {
 }
 
 internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
+    cancelSourceResolution?.invoke()
+    cancelSourceResolution = null
+    findSearchEpoch++
+    activeSourceSearch?.cancel()
+    sourceTrialActive = false
+    sourceAttemptGeneration++
+    sourceAttemptHasFrame = false
     // The player no longer owns the screen: scraper-owned UI (the Cloudflare challenge bypass)
     // may surface again for fetches that are still running.
     com.lumora.scraper.ScraperApp.setPlayerActive(false)
@@ -2917,4 +2934,32 @@ internal fun MainActivity.updateLiveTelemetryOverlay() {
         snapshot.bufferedMs / 1_000,
         getString(if (snapshot.firstFrameReceived) R.string.live_stats_yes else R.string.live_stats_no)
     )
+}
+
+/** Confirmation requires a current-period decoded frame (or genuinely audio-only tracks)
+ * plus position progression. Generation/media guards reject delayed callbacks. */
+internal fun MainActivity.scheduleSourcePlaybackEvidence() {
+    val player = playerManager.getExoPlayer()
+    val media = player.currentMediaItem ?: return
+    if (!isPlayerVisible || media === sourcePreviousMedia) return
+    val generation = sourceAttemptGeneration
+    val position = player.currentPosition
+    mainHandler.postDelayed({
+        if (!isPlayerVisible || sourceAttemptGeneration != generation ||
+            player.currentMediaItem !== media || player.playbackState != Player.STATE_READY) return@postDelayed
+        val audioOnly = player.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected } &&
+            player.currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO }
+        if (!SourceEvidencePolicy.playbackVerified(sourceAttemptHasFrame,audioOnly,
+                player.currentPosition-position,player.isPlaying)) return@postDelayed
+        val channel = currentVersionGroup.getOrNull(currentVersionIndex) ?: nowPlayingChannel ?: return@postDelayed
+        val health = StreamSourceHealth(this)
+        health.channelConfirmed(channel)
+        saveSourcePerformance()
+    },2600L)
+}
+internal fun MainActivity.saveSourcePerformance() {
+    val health = StreamSourceHealth(this)
+    val channel = currentVersionGroup.getOrNull(currentVersionIndex) ?: nowPlayingChannel ?: return
+    health.sample(health.channelKey(channel),sourceAttemptFirstFrameMs,sourceAttemptStallMs)
+    playingFoundSource()?.let { health.sample(it.key(),sourceAttemptFirstFrameMs,sourceAttemptStallMs) }
 }
