@@ -565,7 +565,7 @@ class PlayerManager(
         // skipped) when not wanted, since these parameters persist on the player across
         // items.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled || subtitleSessionPreference.hasManualTrack)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             // Language selection applies to embedded MKV/HLS/DASH subtitles too, even
             // when the provider supplies no external SubtitleConfiguration at all.
@@ -659,7 +659,7 @@ class PlayerManager(
         // keeps Media3's defaults (with no DEFAULT-flagged sidecar track above, no text track
         // auto-selects). When ON, force text tracks on and point the selector at the sidecar's
         // language (including the subtitles.first() fallback) so opt-in users get their subs.
-        if (subtitlesEnabled && effectiveSubtitles.isNotEmpty()) {
+        if (subtitlesEnabled && !subtitleSessionPreference.hasManualTrack && effectiveSubtitles.isNotEmpty()) {
             // The user's chosen language wins; the sidecar's own tag is the fallback for a
             // source that only ships one subtitle track and doesn't tag it usefully.
             val preferred = effectiveSubtitles.firstOrNull {
@@ -687,7 +687,8 @@ class PlayerManager(
         player.prepare()
         // Container labels often say "Português Brasil" but omit the ISO code.
         // Choose this after tracks arrive; never let a stale listener affect the next title.
-        if (subtitlesEnabled && (autoPortugueseSubtitles || preferredSubtitleLanguage().startsWith("pt", true))) {
+        if (subtitlesEnabled && (subtitleSessionPreference.hasManualTrack ||
+            autoPortugueseSubtitles || preferredSubtitleLanguage().startsWith("pt", true))) {
             attachPortugueseSubtitlePreference()
         }
         if (audio != null) {
@@ -817,7 +818,9 @@ class PlayerManager(
         val listener = object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 if (oneShotPortugueseSubtitleListener !== this) return
-                val selected = tracks.bestSupportedPortugueseText() ?: return
+                val selected = (if (subtitleSessionPreference.hasManualTrack)
+                    tracks.bestManualText(subtitleSessionPreference)
+                else tracks.bestSupportedPortugueseText()) ?: return
                 player.removeListener(this)
                 if (oneShotPortugueseSubtitleListener === this) oneShotPortugueseSubtitleListener = null
                 if (player.trackSelectionParameters.overrides.values.any {

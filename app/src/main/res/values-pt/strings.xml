@@ -573,4 +573,6 @@
     <string name="sx_first_half">%1$s (1º tempo)</string>
     <string name="sx_second_half">%1$s (2º tempo)</string>
     <string name="nav_sports">Sports</string>
+    <string name="sett_auto_next_episode">Reproduzir próximo episódio automaticamente</string>
+    <string name="sett_auto_next_episode_caption">Exibe uma contagem regressiva e inicia o próximo episódio. O botão Próximo continua disponível quando desativado.</string>
 </resources>

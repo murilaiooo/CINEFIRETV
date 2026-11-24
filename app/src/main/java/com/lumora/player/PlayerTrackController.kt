@@ -8,7 +8,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import java.util.Locale
 
-data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean)
+data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean, val language: String? = null, val label: String? = null)
 
 /** Bitrate label for the video picker. Locale.ROOT (see [PlayerTrackController]'s
  *  buildVideoTrackName) so the decimal separator is always "." - the display name doubles
@@ -86,7 +86,7 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
-                if (trackType == C.TRACK_TYPE_TEXT && !group.isTrackSupported(i)) continue
+                if (!group.isTrackSupported(i)) continue
                 if (trackKey(group.mediaTrackGroup.id, i) == trackId) {
                     return TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
                 }
@@ -100,12 +100,14 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
-                if (trackType == C.TRACK_TYPE_TEXT && !group.isTrackSupported(i)) continue
+                if (!group.isTrackSupported(i)) continue
                 result.add(
                     PlayerTrack(
                         id = trackKey(group.mediaTrackGroup.id, i),
                         name = buildTrackName(group.getTrackFormat(i), i),
-                        isSelected = group.isTrackSelected(i)
+                        isSelected = group.isTrackSelected(i),
+                        language = group.getTrackFormat(i).language,
+                        label = group.getTrackFormat(i).label
                     )
                 )
             }
@@ -121,12 +123,14 @@ class PlayerTrackController {
                 val format = group.getTrackFormat(i)
                 // Unsupported renditions (no decoder) can't play - listing them only
                 // offers a choice that immediately errors.
-                if (!group.isSupported) continue
+                if (!group.isTrackSupported(i)) continue
                 result.add(
                     PlayerTrack(
                         id = trackKey(group.mediaTrackGroup.id, i),
                         name = buildVideoTrackName(format, i),
-                        isSelected = group.isTrackSelected(i)
+                        isSelected = group.isTrackSelected(i),
+                        language = group.getTrackFormat(i).language,
+                        label = group.getTrackFormat(i).label
                     )
                 )
             }

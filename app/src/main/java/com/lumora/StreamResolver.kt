@@ -93,6 +93,7 @@ internal class StreamResolver(
      * minute of network work for a decision already made.
      */
     private val onlySource: FoundSource? = null,
+    private val sameContentRetry: Boolean = false,
 ) {
     /**
      * Searches every enabled source for [item] and starts playing the best one that resolves.
@@ -102,6 +103,9 @@ internal class StreamResolver(
      */
     fun start() {
         val searchEpoch = ++activity.findSearchEpoch
+        val switchOrigin = activity.nowPlayingChannel?.playbackSourceIdentity().takeIf {
+            sameContentRetry && activity.isPlayerVisible
+        }
         val plugin = if (onlySource == null) activity.enabledStreamSearchPlugin(item)?.takeUnless { it.resolvesNatively } else null
         val siteProviders = if (onlySource == null) ScraperSiteStore.activeProviders(activity) else emptyList()
         // Stremio addons are the third kind of source, and there can be several enabled at once
@@ -298,10 +302,16 @@ internal class StreamResolver(
                 pluginToken = (source as? FoundSource.FromPlugin)?.result?.token,
                 pluginId = (source as? FoundSource.FromPlugin)?.plugin?.id,
             )
+            val currentIdentity = activity.nowPlayingChannel?.playbackSourceIdentity()
+            val sameContent = activity.isPlayerVisible && currentIdentity != null &&
+                (currentIdentity == switchOrigin || currentIdentity == activePlayback?.playbackSourceIdentity())
+            val resume = if (sameContent) activity.playerManager.currentPosition.takeIf { it > 0L } else null
             activePlayback = playbackChannel
             activity.hideContentDetail()
             activity.showPlayerFor(
                 playbackChannel,
+                resumeFromMs = resume,
+                sameContentSubtitleRetry = sameContent,
                 externalSubtitles = subtitles.map { activity.externalSubtitleFor(it) },
                 pluginStreamAlreadyResolved = source is FoundSource.FromPlugin,
                 audio = audio,
@@ -909,8 +919,10 @@ internal fun MainActivity.playFoundSource(
     source: FoundSource,
     season: Int? = null,
     episode: Int? = null,
+    sameContentRetry: Boolean = false,
 ) {
-    StreamResolver(this, item, season, episode, onResolved = null, onlySource = source).start()
+    StreamResolver(this, item, season, episode, onResolved = null, onlySource = source,
+        sameContentRetry = sameContentRetry).start()
 }
 
 /**

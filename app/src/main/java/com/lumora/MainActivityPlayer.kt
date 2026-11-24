@@ -553,7 +553,7 @@ internal fun MainActivity.setupPlayerControls() {
                 // second-guessed either: Back means the episode ends here, with Next and
                 // Back left to the viewer - the next-episode entry saved above still keeps
                 // the series on the Continue Watching / Up Next shelves.
-                if (upNextActive || upNextDismissed) return@onPlaybackStateChanged
+                if (upNextActive || upNextDismissed || !prefs.getBoolean(PREF_AUTO_NEXT_EPISODE, true)) return@onPlaybackStateChanged
                 // The end of the episode is where the next episode is asked for: the pill
                 // goes up with its countdown (MainActivity.UP_NEXT_COUNTDOWN_SECONDS) and
                 // nothing starts until that reaches zero. This is also the landing after
@@ -664,6 +664,7 @@ internal fun MainActivity.setupPlayerControls() {
             // decode none of it (AC3/E-AC3 on hardware without a Dolby licence, typically).
             // Nothing in ExoPlayer treats that as an error, so it has to be noticed here.
             checkForUndecodableAudio(tracks)
+            refreshAutomaticCaptionsAfterAudioChange(tracks)
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updatePlayPauseIcon()
@@ -928,6 +929,7 @@ internal fun MainActivity.showPlayerFor(
     // A new title starts with no pinned subtitle and no sync/size context from the last one;
     // a retry of the same title (replayLast) deliberately keeps them.
     autoSubtitleSession++
+    autoSubtitleAudioKey = null
     autoSubtitleJob?.cancel()
     autoSubtitleJob = null
     playerManager.clearPinnedSubtitles()
@@ -1991,7 +1993,7 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
                         // A hand-picked site is the one they want - same principle as a
                         // hand-picked version, so the quality watchdog stays out of it.
                         suppressVodQualityWatchForCurrentTitle()
-                        playFoundSource(lastFindItem ?: playing, pick, lastFindSeason, lastFindEpisode)
+                        playFoundSource(lastFindItem ?: playing, pick, lastFindSeason, lastFindEpisode, sameContentRetry = true)
                     }
                 }
                 which == torrentMenuIndex && torrents.isNotEmpty() -> showTorrentPicker(playing, torrents)
@@ -2023,7 +2025,7 @@ internal fun MainActivity.showTorrentPicker(playing: Channel, torrents: List<Fou
             val pick = torrents[which]
             if (pick.key() == playingFoundSourceKey) return@showHealthVersionDialog
             suppressVodQualityWatchForCurrentTitle()
-            playFoundSource(lastFindItem ?: playing, pick, lastFindSeason, lastFindEpisode)
+            playFoundSource(lastFindItem ?: playing, pick, lastFindSeason, lastFindEpisode, sameContentRetry = true)
         }
 }
 
@@ -2109,7 +2111,7 @@ internal fun MainActivity.showSeriesVersionPicker(playing: Channel) {
                     suppressVodQualityWatchForCurrentTitle()
                     // The search was run for this very episode, so its own season/episode is
                     // what the picked site is asked for again.
-                    playFoundSource(lastFindItem ?: series, pick, lastFindSeason, lastFindEpisode)
+                    playFoundSource(lastFindItem ?: series, pick, lastFindSeason, lastFindEpisode, sameContentRetry = true)
                 }
                 return@showHealthVersionDialog
             }
@@ -2749,6 +2751,7 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     val closingChannel = nowPlayingChannel
     val wasPlaying = closingChannel?.takeIf { it.mediaType == MediaType.LIVE }
     autoSubtitleSession++
+    autoSubtitleAudioKey = null
     autoSubtitleJob?.cancel()
     autoSubtitleJob = null
     isPlayerVisible = false

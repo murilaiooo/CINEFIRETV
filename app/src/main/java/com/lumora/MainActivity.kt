@@ -88,6 +88,7 @@ internal const val PREF_ALPHABETICAL_LIVE_CATEGORIES = "alphabetical_live_catego
  *  way to say "not this one" is to remember the refusal - a removal that lived in memory would
  *  be undone by the next catalog load recomputing the same trail. */
 internal const val PREF_UP_NEXT_HIDDEN = "up_next_hidden_series"
+internal const val PREF_AUTO_NEXT_EPISODE = "auto_next_episode"
 // Dub handling: prefer dub-flagged search results, and keep sideloaded subtitles on when a
 // stream plays back with its dubbed audio track (both default off).
 internal const val PREF_PREFER_DUB_AUDIO = "prefer_dub_audio"
@@ -729,6 +730,7 @@ class MainActivity : AppCompatActivity() {
     /** Single bounded auto-search per VOD playback, cancelled when the title changes. */
     internal var autoSubtitleSession = 0L
     internal var autoSubtitleAttempted = -1L
+    internal var autoSubtitleAudioKey: List<Pair<String?, String?>>? = null
     internal var autoSubtitleJob: kotlinx.coroutines.Job? = null
     /** The LAN server behind the Diagnostics pane's QR, alive only while its dialog is up
      *  (see MainActivityDiagnostics). Stopped on dialog dismiss and in onDestroy. */
@@ -1188,13 +1190,19 @@ class MainActivity : AppCompatActivity() {
     internal val upNextTickRunnable = object : Runnable {
         override fun run() {
             if (upNextActive) {
+                if (!prefs.getBoolean(PREF_AUTO_NEXT_EPISODE, true)) {
+                    cancelUpNext()
+                    return
+                }
                 // The countdown is time-to-advance, not wall-clock: it must not keep running
                 // while the player is paused (the viewer paused to read the offer, not to
                 // skip it) or the app sits in the background (onPause removes the tick
                 // outright; this guard also covers a pause mid-window without leaving the
                 // app). Re-post without decrementing so unpausing picks the countdown up
                 // exactly where it stopped.
-                if (!playerManager.isPlaying) {
+                val player = playerManager.getExoPlayer()
+                val ended = player.playbackState == androidx.media3.common.Player.STATE_ENDED && player.playWhenReady
+                if (!playerManager.isPlaying && !ended) {
                     mainHandler.postDelayed(this, 1000)
                     return
                 }
@@ -1409,9 +1417,10 @@ class MainActivity : AppCompatActivity() {
         onClick = { record -> playDownload(record) },
         onDelete = { record -> deleteDownload(record) }
     ).apply { topRowFocusUpTargetId = R.id.tabDownloads }
-    /** A viewer navigating the track/transport controls keeps them open until Back. */
-    internal var playerControlsPinned = false
-    internal val hideControlsRunnable = Runnable { hideControls() }
+    /** The timer only hides controls during uninterrupted playback with no modal focus. */
+    internal val hideControlsRunnable = Runnable {
+        if (isPlayerVisible && playerManager.playWhenReady && hasWindowFocus()) hideControls()
+    }
     /** While paused, keeps the buffered-ahead track current (issue #32); stops on play/close. */
     internal val pausedBufferRunnable = object : Runnable {
         override fun run() {
@@ -2799,18 +2808,17 @@ class MainActivity : AppCompatActivity() {
             if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) showControls()
             return true
         }
-        // Once a viewer starts navigating the transport/track bar, keep it on screen
-        // until Back. A focused seek bar can consume arrows before onKeyDown sees them,
-        // so this must run before dispatch reaches the focused child.
+        // Refresh the idle timeout on each remote interaction, including arrows consumed
+        // by a focused seek bar or track button before onKeyDown can see them.
         if (isPlayerVisible && !isPlayerSideMenuOpen() &&
             binding.controlsOverlay.visibility == View.VISIBLE && binding.controlsOverlay.hasFocus() &&
             event.action == android.view.KeyEvent.ACTION_DOWN && event.keyCode in intArrayOf(
                 android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
                 android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
             )
         ) {
-            playerControlsPinned = true
-            mainHandler.removeCallbacks(hideControlsRunnable)
+            refreshPlayerControlsTimeout()
         }
         // Focus stranded on the window root (it is focusable so it can absorb focus while panes
         // swap - and the screensaver handing the window back can leave it there): its rect is
@@ -3095,7 +3103,7 @@ class MainActivity : AppCompatActivity() {
             // Controls are already up and this key is about to move focus between their
             // buttons (transport row -> seek bar -> Speed/Sleep/Cast/...) - refresh the
             // auto-hide timer so navigating around inside them doesn't get cut off by the
-            // idle countdown that started when they first appeared (D-pad activity pins the bar).
+            // idle countdown that started when they first appeared.
             refreshPlayerControlsTimeout()
         }
         return super.onKeyDown(keyCode, event)

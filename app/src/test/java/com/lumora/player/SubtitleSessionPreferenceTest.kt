@@ -31,4 +31,29 @@ class SubtitleSessionPreferenceTest {
         assertTrue(policy.captionsEnabled(true))
         assertFalse(policy.captionsEnabled(false))
     }
+    @Test fun manualLanguageRemapsAcrossProviderTagsAndResetsForNewContent() {
+        val policy = SubtitleSessionPreference()
+        policy.chooseTrack("eng", "English")
+        policy.startContent(true)
+        org.junit.Assert.assertEquals(0, policy.matchScore("en", null))
+        org.junit.Assert.assertEquals(Int.MAX_VALUE, policy.matchScore("es", null))
+        policy.chooseTrack("pob", null)
+        org.junit.Assert.assertEquals(0, policy.matchScore("pt-BR", null))
+        org.junit.Assert.assertEquals(1, policy.matchScore("por", null))
+        policy.startContent(false)
+        org.junit.Assert.assertNull(policy.manualLanguage)
+    }
+
+    @Test fun explicitLabelIsRetainedAndUnknownTrackDoesNotRemapToUnrelatedLanguage() {
+        val policy = SubtitleSessionPreference()
+        policy.chooseTrack("eng", "External VTT")
+        org.junit.Assert.assertTrue(policy.labelMatches("external vtt"))
+        org.junit.Assert.assertFalse(policy.labelMatches("Embedded"))
+        policy.chooseTrack(null, "Commentary")
+        org.junit.Assert.assertEquals(0, policy.matchScore(null, "Commentary"))
+        org.junit.Assert.assertEquals(Int.MAX_VALUE, policy.matchScore("en", "English"))
+        policy.startContent(false)
+        org.junit.Assert.assertFalse(policy.hasManualTrack)
+    }
+
 }

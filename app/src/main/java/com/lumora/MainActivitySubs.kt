@@ -16,6 +16,7 @@ import com.lumora.model.MediaType
 import com.lumora.model.playbackSourceIdentity
 import com.lumora.player.PlayerManager
 import com.lumora.player.bestSupportedPortugueseText
+import com.lumora.player.bestManualText
 import com.lumora.subtitles.SubtitleFiles
 import com.lumora.subtitles.SubtitleHit
 import com.lumora.util.cleanVodTitle
@@ -200,6 +201,29 @@ internal fun MainActivity.suppressAutomaticSubtitleSelection() {
     playerManager.cancelPendingPortugueseSubtitleSelection()
 }
 
+private fun selectedSubtitleAudio(tracks: androidx.media3.common.Tracks): List<Pair<String?, String?>> =
+    tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
+            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
+
+/** Re-evaluate automatic captions when the selected audio language actually changes. */
+internal fun MainActivity.refreshAutomaticCaptionsAfterAudioChange(tracks: androidx.media3.common.Tracks) {
+    if (!isPlayerVisible || nowPlayingChannel?.mediaType !in setOf(MediaType.MOVIE, MediaType.SERIES)) return
+    val player = playerManager.getExoPlayer()
+    if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
+    val preference = playerManager.subtitleSessionPreference
+    if (preference.hasManualTrack || preference.isExplicitlyOff) return
+    val previous = autoSubtitleAudioKey ?: return
+    val selected = selectedSubtitleAudio(tracks)
+    if (selected.isEmpty() || selected == previous) return
+    autoSubtitleAudioKey = selected
+    autoSubtitleSession++
+    autoSubtitleJob?.cancel()
+    autoSubtitleJob = null
+    playerManager.cancelPendingPortugueseSubtitleSelection()
+    maybeAutoLoadPortugueseSubtitles()
+}
+
 /** When the stream has no PT-BR/PT track, try one matching external subtitle without
  * opening a dialog or blocking playback. Failure remains silent; the manual picker works.
  * A per-session guard ensures network searches never repeat on buffering or track changes. */
@@ -213,9 +237,18 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         autoSubtitleAttempted == session || autoSubtitleJob != null) return
 
     val tracks = player.currentTracks
-    val audio = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
-        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
-            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
+    if (playerManager.subtitleSessionPreference.hasManualTrack) {
+        autoSubtitleAttempted = session
+        playerManager.cancelPendingPortugueseSubtitleSelection()
+        val chosen = tracks.bestManualText(playerManager.subtitleSessionPreference)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, chosen == null)
+            .apply { if (chosen != null) setOverrideForType(chosen) }.build()
+        return
+    }
+    val audio = selectedSubtitleAudio(tracks)
+    autoSubtitleAudioKey = audio
     val embeddedPortuguese = tracks.bestSupportedPortugueseText()
     val action = com.lumora.player.PortugueseSubtitleLanguage.playbackAction(audio, embeddedPortuguese != null)
     android.util.Log.i("LumoraSubtitle", "auto Portuguese action=$action selectedAudio=$audio")
@@ -491,6 +524,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
     progress.show()
 
     val playKey = nowPlayingChannel?.playbackSourceIdentity()
+    val generation = autoSubtitleSession
     val job = scope.launch {
         val directory = SubtitleFiles.directory(this@applySubtitleHit)
         val file = withContext(Dispatchers.IO) {
@@ -505,7 +539,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
         // was opened over (a failover, a version switch), and pinning a subtitle then would
         // put it on the wrong title.
         val playing = nowPlayingChannel ?: return@launch
-        if (playing.playbackSourceIdentity() != playKey) return@launch
+        if (!isPlayerVisible || autoSubtitleSession != generation || playing.playbackSourceIdentity() != playKey) return@launch
 
         val session = DownloadedSubtitle(
             original = file,
@@ -515,7 +549,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
             languageCode = hit.languageCode
         )
         downloadedSubtitle = session
-        playerManager.subtitleSessionPreference.chooseTrack()
+        playerManager.subtitleSessionPreference.chooseTrack(hit.languageCode, session.label.take(60))
         // The user just asked for this subtitle by name - turn text tracks on so the next
         // play of anything keeps honouring the setting they clearly want.
         prefs.edit().putBoolean(PREF_SUBTITLES_ENABLED, true).apply()
@@ -554,6 +588,7 @@ internal fun MainActivity.showSubtitleOffsetDialog() {
 private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
     val session = downloadedSubtitle ?: return
     if (offsetMs == session.offsetMs) return
+    val generation = autoSubtitleSession
     scope.launch {
         val shifted = if (offsetMs == 0) {
             session.original
@@ -564,6 +599,7 @@ private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
             com.lumora.ui.LumoraToast.makeText(this@applySubtitleOffset, getString(R.string.subs_sync_unsupported), Toast.LENGTH_SHORT).show()
             return@launch
         }
+        if (!isPlayerVisible || autoSubtitleSession != generation || downloadedSubtitle !== session) return@launch
         session.current = shifted
         session.offsetMs = offsetMs
         playerManager.setPinnedSubtitles(listOf(session.toExternalSubtitle()))

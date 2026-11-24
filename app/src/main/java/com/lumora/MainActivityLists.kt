@@ -2071,7 +2071,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
             else {
                 suppressAutomaticSubtitleSelection()
                 if (trackController.selectSubtitleTrack(player, track.id)) {
-                    playerManager.subtitleSessionPreference.chooseTrack()
+                    playerManager.subtitleSessionPreference.chooseTrack(track.language, track.label)
                 }
             }
         }
