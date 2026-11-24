@@ -1224,6 +1224,12 @@ class MainActivity : AppCompatActivity() {
      *  can't clobber a newer one - the EPG fetches make runs long enough that the race
      *  is real. */
     internal var searchRunId = 0
+    internal var searchCommittedRunId = -1
+    internal var searchResultsComplete = false
+    internal var searchNextMetadataPage: Int? = null
+    internal var searchMetadataUnavailable = false
+    internal var requestMoreSearchMetadata: (() -> Unit)? = null
+    internal var searchReturnState: com.lumora.adapter.SearchReturnState? = null
     /** Query to restore once the player/detail opened from a search result closes, so picking
      *  a result doesn't destroy the session (Back returns to the results, query intact). */
     internal var pendingSearchRestore: String? = null

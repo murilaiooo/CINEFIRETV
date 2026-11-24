@@ -573,4 +573,8 @@
     <string name="sx_first_half">%1$s (1º tempo)</string>
     <string name="sx_second_half">%1$s (2º tempo)</string>
     <string name="nav_sports">Sports</string>
+    <string name="search_status_provider_pending">Carregando catálogo. Os resultados serão atualizados.</string>
+    <string name="search_status_offline">Sem conexão. Nenhum título encontrado no cache.</string>
+    <string name="search_status_remote_unavailable">Resultados online indisponíveis.</string>
+    <string name="search_status_more_online">Mais resultados online abaixo</string>
 </resources>
