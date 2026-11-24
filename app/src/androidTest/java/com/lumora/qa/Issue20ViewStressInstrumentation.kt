@@ -77,6 +77,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
             val activity = startActivitySync(intent)
             if (mode in FOCUS_MODES) {
                 val summary = if (mode == "topheader") UnifiedTopHeaderAudit.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "issue48real") Issue48RealSportsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "issue48sports") Issue48SportsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "versiondots") PlayerVersionDotsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "realplaybackstress") RealEmulatorPlaybackStressAudit.run(this, activity as com.lumora.MainActivity)
@@ -255,7 +256,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
-            "issue48sports", "topheader", "privateimport", "privateverify", "privateprobe", "catalogonline", "catalogvertical", "liveshelfgrid", "livetabselector", "liveallcategories", "livepartialrow", "liveaudit", "versiondots", "focusprobe", "nativelifecycle", "realliveplayback", "liveworking", "knownmultiview", "searchreturn", "searchwatchreturn", "paramountprobe", "paramountadjacent", "uninterruptedqa", "resumeonback", "searchedges", "realplaybackstress", "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
+            "issue48real", "issue48sports", "topheader", "privateimport", "privateverify", "privateprobe", "catalogonline", "catalogvertical", "liveshelfgrid", "livetabselector", "liveallcategories", "livepartialrow", "liveaudit", "versiondots", "focusprobe", "nativelifecycle", "realliveplayback", "liveworking", "knownmultiview", "searchreturn", "searchwatchreturn", "paramountprobe", "paramountadjacent", "uninterruptedqa", "resumeonback", "searchedges", "realplaybackstress", "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",
             "playback", "playercontrols", "playertracks", "playerstress", "lifecycle", "settings", "secondary", "empty", "tls", "captionlayout", "largevod", "largelive",
         )
     }
