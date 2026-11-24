@@ -23,7 +23,7 @@ internal object SportsTime {
 
     private val UTC: TimeZone = TimeZone.getTimeZone("UTC")
     val ESPN: TimeZone = TimeZone.getTimeZone("America/New_York")
-    private val CENTRAL_EUROPEAN: TimeZone = TimeZone.getTimeZone("Europe/Paris")
+    val CENTRAL_EUROPEAN: TimeZone = TimeZone.getTimeZone("Europe/Paris")
 
     /** Shapes the two feeds stamp their kickoffs in, most specific first. */
     private val ISO_PATTERNS = listOf(
@@ -86,6 +86,15 @@ internal object SportsTime {
                 calendar.add(Calendar.DAY_OF_YEAR, 1)
             }
         }
+    }
+
+    /** Include the previous provider date during the overnight carryover window. */
+    fun boardFeedDates(dayMillis: Long, nowMillis: Long, providerZone: TimeZone): List<String> {
+        val dates = feedDates(dayMillis, providerZone)
+        if (!isSameLocalDay(dayMillis, nowMillis)) return dates
+        val start = localDayStart(dayMillis)
+        if (nowMillis - start >= 8 * 60 * 60_000L) return dates
+        return (feedDates(start - 1, providerZone) + dates).distinct()
     }
 
     /** Parses one of [ISO_PATTERNS]; a stamp with no zone marker is read as [defaultZone]. */

@@ -65,6 +65,8 @@ internal class SportsScreenView(
         fun details(item: SportsMatchItem)
         fun watchGuide(item: SportsGuideItem)
         fun selectCategory(sport: Sport?)
+        fun chooseDay()
+        fun chooseCompetition()
         fun retry()
         /** UP out of the top of the screen: the shared navigation. */
         fun focusNavigation()
@@ -73,7 +75,7 @@ internal class SportsScreenView(
     /** One line of the list. */
     sealed interface Row {
         val key: String
-        data class Title(val title: String, val subtitle: String) : Row { override val key = "title" }
+        data class Title(val title: String, val subtitle: String, val day: String, val competition: String) : Row { override val key = "title" }
         data class Hero(val items: List<SportsFeatured>, val loading: Boolean) : Row { override val key = "hero" }
         data class Categories(val sports: List<Sport>, val selected: Sport?) : Row { override val key = "categories" }
         data class Header(val title: String, val live: Boolean, val trailing: String? = null, val caption: Boolean = false) : Row { override val key = "header:$title" }
@@ -99,6 +101,7 @@ internal class SportsScreenView(
     var focusedKey: String? = null
         private set
     private var focusedCategory: Sport? = null
+    private var competitionControlFocused = false
 
     val list: RecyclerView = RecyclerView(context).apply {
         layoutManager = object : LinearLayoutManager(context) {
@@ -157,7 +160,10 @@ internal class SportsScreenView(
     private fun restoreFocusNow(): Boolean {
         val rows = adapter.currentList
         val index = focusedKey?.let { k -> rows.indexOfFirst { it.key == k } }?.takeIf { it >= 0 }
-        if (index != null) list.findViewHolderForAdapterPosition(index)?.let { if (focusHolder(it)) return true }
+        if (index != null) {
+            list.findViewHolderForAdapterPosition(index)?.let { if (focusHolder(it)) return true }
+            return restoreFocus(focusedKey)
+        }
         return focusFirst()
     }
 
@@ -180,11 +186,19 @@ internal class SportsScreenView(
         val holder = list.findViewHolderForAdapterPosition(index)
         if (holder != null && focusHolder(holder)) return true
         list.scrollToPosition(index)
-        list.post {
-            list.findViewHolderForAdapterPosition(index)?.let { focusHolder(it) }
-                ?: focusFirst()
+        list.doOnNextLayout {
+            if (isShown && adapter.currentList.getOrNull(index)?.key == rows[index].key) {
+                val attached = list.findViewHolderForAdapterPosition(index)
+                if (attached == null || !focusHolder(attached)) focusFirst()
+            }
         }
+        list.requestLayout()
         return true
+    }
+
+    fun restoreFilterFocus(competition: Boolean) {
+        competitionControlFocused = competition
+        restoreFocus("title")
     }
 
     fun focusFirst(): Boolean {
@@ -196,6 +210,7 @@ internal class SportsScreenView(
     }
 
     private fun focusHolder(holder: RecyclerView.ViewHolder): Boolean = when (holder) {
+        is TitleHolder -> holder.focusPrimary()
         is HeroHolder -> holder.focusPrimary()
         is CategoriesHolder -> holder.focusSelected()
         is NoticeHolder -> holder.focus()
@@ -295,6 +310,7 @@ internal class SportsScreenView(
         SportsStatus.FINISHED -> context.getString(R.string.sx_full_time)
         SportsStatus.POSTPONED -> context.getString(R.string.sports_status_postponed)
         SportsStatus.CANCELLED -> context.getString(R.string.sports_status_cancelled)
+        SportsStatus.UNCONFIRMED -> context.getString(R.string.sx_unconfirmed_status)
         SportsStatus.SCHEDULED -> kickoffLabel(fixture)
     }
 
@@ -319,6 +335,7 @@ internal class SportsScreenView(
             SportsStatus.FINISHED -> context.getString(R.string.sx_full_time) to R.color.text_secondary
             SportsStatus.POSTPONED -> context.getString(R.string.sports_status_postponed) to R.color.warning_amber
             SportsStatus.CANCELLED -> context.getString(R.string.sports_status_cancelled) to R.color.warning_amber
+            SportsStatus.UNCONFIRMED -> context.getString(R.string.sx_unconfirmed_status) to R.color.warning_amber
             else -> null to R.color.text_secondary
         }
         pill.text = text
@@ -326,7 +343,9 @@ internal class SportsScreenView(
         pill.visibility = if (text == null) View.INVISIBLE else View.VISIBLE
     }
 
-    private fun upFromTop(): Boolean { callbacks.focusNavigation(); return true }
+    private fun upFromTop(): Boolean {
+        return restoreFocus("title")
+    }
 
     // ── adapter ────────────────────────────────────────────────────────
 
@@ -384,6 +403,8 @@ internal class SportsScreenView(
     // ── page title ─────────────────────────────────────────────────────
 
     private inner class TitleHolder : RecyclerView.ViewHolder(LinearLayout(context)) {
+        private val day = context.control("") { callbacks.chooseDay() }
+        private val competition = context.control("") { callbacks.chooseCompetition() }
         private val title = context.label("", 25f, true)
         private val subtitle = oneLine(context.label("", 14f).apply { setTextColor(context.color(R.color.text_secondary)) })
 
@@ -393,12 +414,37 @@ internal class SportsScreenView(
                 layoutParams = rowParams(bottom = context.dp(12))
                 addView(title)
                 addView(subtitle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(6) })
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(day, LinearLayout.LayoutParams(-2, -2))
+                    addView(competition, LinearLayout.LayoutParams(-2, -2).apply { marginStart = context.dp(12) })
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(10) })
+            }
+            day.id = View.generateViewId()
+            competition.id = View.generateViewId()
+            day.nextFocusRightId = competition.id
+            competition.nextFocusLeftId = day.id
+            day.trackFocus { competitionControlFocused = false; "title" }
+            competition.trackFocus { competitionControlFocused = true; "title" }
+            listOf(day, competition).forEach { button ->
+                button.setOnKeyListener { _, code, event ->
+                    if (event.action != KeyEvent.ACTION_DOWN) false
+                    else when (code) {
+                        KeyEvent.KEYCODE_DPAD_UP -> { callbacks.focusNavigation(); true }
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> if (button === day) competition.requestFocus() else true
+                        KeyEvent.KEYCODE_DPAD_LEFT -> if (button === competition) day.requestFocus() else true
+                        else -> false
+                    }
+                }
             }
         }
 
+        fun focusPrimary(): Boolean = if (competitionControlFocused) competition.requestFocus() else day.requestFocus()
         fun bind(row: Row.Title) {
             title.text = row.title
             subtitle.text = row.subtitle
+            day.text = context.getString(R.string.sx_select_day) + ": " + row.day
+            competition.text = row.competition
         }
     }
 
@@ -616,7 +662,7 @@ internal class SportsScreenView(
             timer = scopeRef.launch {
                 while (true) {
                     kotlinx.coroutines.delay(10_000)
-                    if (items.size > 1 && root.isShown && !root.hasFocus()) {
+                    if (items.size > 1 && root.isShown && !root.hasFocus() && focusedKey != "hero") {
                         val index = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
                         select(items[(index + 1) % items.size].key)
                     }

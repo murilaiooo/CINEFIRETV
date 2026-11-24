@@ -192,6 +192,8 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
                 else -> selectTab(activeTab)
             }
         }
+    } else if (showingSports) {
+        refreshSportsBoard()
     } else {
         showEmptyState()
     }
@@ -235,6 +237,7 @@ internal fun MainActivity.classifyAndShowLiveFirst() {
                 // Content arriving on an already-open Home must not steal D-pad focus.
                 showingHome -> selectHome(takeFocus = false)
                 showingDiscover -> selectDiscover()
+                showingSports -> refreshSportsBoard()
                 canApplyStartScreen(start) -> when (start) {
                     START_SCREEN_HOME -> selectHome()
                     START_SCREEN_SERIES, START_SCREEN_FILMS -> selectTab(startScreenTab(start))
@@ -248,6 +251,8 @@ internal fun MainActivity.classifyAndShowLiveFirst() {
             // The per-pass lines above only account for their own work, and miss process
             // creation, Application.onCreate, layout inflation and the first frame.
             perf("FIRST CONTENT", BaseApplication.instance.processStartedAt)
+        } else if (showingSports) {
+            refreshSportsBoard()
         } else {
             showEmptyState()
         }

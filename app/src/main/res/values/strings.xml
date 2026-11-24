@@ -647,4 +647,9 @@
     <string name="sx_first_half">%1$s (1st half)</string>
     <string name="sx_second_half">%1$s (2nd half)</string>
     <string name="nav_sports">Sports</string>
+    <string name="sx_select_day">Date</string>
+    <string name="sx_select_competition">Competition</string>
+    <string name="sx_all_competitions">All competitions</string>
+    <string name="sx_unconfirmed">Unconfirmed matches</string>
+    <string name="sx_unconfirmed_status">Status unconfirmed</string>
 </resources>

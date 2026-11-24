@@ -875,6 +875,8 @@ class MainActivity : AppCompatActivity() {
     /** The Sports screen (built on first visit and kept, so Back and the player return to it). */
     internal var sportsScreen: com.lumora.sports.ui.SportsScreenView? = null
     internal var sportsCategory: com.lumora.sports.Sport? = null
+    internal var sportsDayOffset = 0
+    internal var sportsCompetition: String? = null
     /** The details or source dialog, held so a second press replaces rather than stacks it. */
     internal var sportsChannelDialog: android.app.Dialog? = null
     /** Catch Up is a pane of its own rather than a fourth catalogue tab: it browses the

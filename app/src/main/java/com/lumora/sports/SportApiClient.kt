@@ -46,8 +46,8 @@ class SportApiClient(private val client: OkHttpClient) {
                 parse(text)
             }
         } catch (e: Exception) {
-            Log.w(TAG, "$url failed: ${e.message}")
-            SportsFetchResult(ok = false, detail = e.message)
+            Log.w(TAG, "Sports feed request failed: " + e.javaClass.simpleName)
+            SportsFetchResult(ok = false, detail = "network request failed")
         }
     }
 
