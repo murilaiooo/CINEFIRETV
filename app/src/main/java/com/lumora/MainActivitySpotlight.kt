@@ -11,6 +11,7 @@ import com.lumora.model.Channel
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.model.playbackSourceIdentity
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.util.PosterLoader
 import com.lumora.util.cleanVodTitle
 import kotlinx.coroutines.delay
@@ -209,7 +210,7 @@ internal fun MainActivity.firstHeroAction(): View? =
 
 private fun MainActivity.bindHeroMyList(channel: Channel) {
     val saved = if (channel.mediaType == MediaType.LIVE) {
-        channel.id in com.lumora.cache.FavoritesStore.getFavoriteChannelIds(this)
+        channel.matchesLiveFavourite(com.lumora.cache.FavoritesStore.getFavoriteChannelIds(this))
     } else {
         com.lumora.cache.FavoritesStore.isFavoriteSeries(this, channel.id)
     }

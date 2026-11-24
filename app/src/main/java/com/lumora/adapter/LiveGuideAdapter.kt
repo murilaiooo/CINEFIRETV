@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.cache.EpgListCache
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import com.lumora.parser.XtreamClient
 import com.lumora.util.PosterLoader
 import kotlinx.coroutines.CancellationException
@@ -61,8 +62,8 @@ class LiveGuideAdapter(
     private val onChannelFavClick: ((Channel) -> Unit)? = null,
     private val onProgramLongPress: ((Channel, XtreamClient.EpgProgram) -> Unit)? = null,
     private val isReminderSet: (String) -> Boolean = { false },
-    private val isChannelFavourite: (String) -> Boolean = { false },
-    private val fetchPrograms: suspend (String) -> List<XtreamClient.EpgProgram>?
+    private val isChannelFavourite: (Channel) -> Boolean = { false },
+    private val fetchPrograms: suspend (Channel) -> List<XtreamClient.EpgProgram>?
 ) : ListAdapter<Channel, LiveGuideAdapter.RowViewHolder>(DiffCallback()) {
 
     /** D-pad UP from the first guide row returns to the Live TV tab. */
@@ -174,8 +175,8 @@ class LiveGuideAdapter(
             if (channel.id.isBlank()) continue
             // Fresh in the cache, or a failure whose backoff is still running: neither
             // wants a fetch, and the second one must not be asked again yet.
-            if (EpgListCache.has(channel.id)) continue
-            if (EpgListCache.isFailed(channel.id)) continue
+            if (EpgListCache.has(channel.liveSourceKey())) continue
+            if (EpgListCache.isFailed(channel.liveSourceKey())) continue
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) notifyItemChanged(position)
         }
@@ -293,7 +294,7 @@ class LiveGuideAdapter(
 
             // Star: white when favourited, grey when not. Reads the favourite store through
             // the callback so a notifyDataSetChanged after toggling repaints the whole list.
-            val fav = isChannelFavourite(channel.id)
+            val fav = isChannelFavourite(channel)
             favStar.text = if (fav) "★" else "☆"
             favStar.setTextColor(
                 favStar.context.getColor(if (fav) R.color.text_primary else R.color.text_secondary)
@@ -328,7 +329,7 @@ class LiveGuideAdapter(
 
             // Peek, not get: an aged-out entry is still painted while the fetch below
             // revalidates it, rather than blanking every row the moment its TTL expires.
-            val cached = channel.id.takeIf { it.isNotBlank() }?.let { EpgListCache.peek(it) }
+            val cached = channel.id.takeIf { it.isNotBlank() }?.let { EpgListCache.peek(channel.liveSourceKey()) }
             if (cached != null) {
                 renderPrograms(channel, cached)
             } else {
@@ -352,30 +353,30 @@ class LiveGuideAdapter(
                     }
                 }
             }
-            if (channel.id.isNotBlank() && !EpgListCache.has(channel.id)) {
-                if (EpgListCache.isFailed(channel.id)) {
+            if (channel.id.isNotBlank() && !EpgListCache.has(channel.liveSourceKey())) {
+                if (EpgListCache.isFailed(channel.liveSourceKey())) {
                     // The last fetch failed and its backoff is still running: show what there
                     // is (nothing) and do not ask again yet. A failure is not an answer - the
                     // provider said nothing, which is not the same as saying "there is no
                     // guide here" - so the row says plainly that there is none rather than
                     // sitting on a pending placeholder that never resolves.
-                    renderPrograms(channel, EpgListCache.peek(channel.id))
+                    renderPrograms(channel, EpgListCache.peek(channel.liveSourceKey()))
                 } else {
                     loadJob = scope.launch {
                         delay(LOAD_DEBOUNCE_MS)
                         while (current === channel) {
-                            val fresh = EpgListCache.get(channel.id)
+                            val fresh = EpgListCache.get(channel.liveSourceKey())
                             if (fresh != null) {
                                 renderPrograms(channel, fresh)
                                 return@launch
                             }
-                            if (EpgListCache.markInFlight(channel.id)) {
+                            if (EpgListCache.markInFlight(channel.liveSourceKey())) {
                                 // Captured before the fetch: a provider reload bumps the cache's
                                 // generation, and a fetch that resumes after it must not write the
                                 // old provider's schedule back into the fresh cache.
                                 val generation = EpgListCache.generation
                                 val programs = try {
-                                    fetchPrograms(channel.id)
+                                    fetchPrograms(channel)
                                 } catch (e: CancellationException) {
                                     // Cancelled mid-fetch (row recycled): release the claim
                                     // without caching. Swallowing this (the old runCatching did)
@@ -383,14 +384,14 @@ class LiveGuideAdapter(
                                     // "No programme info" for the rest of the session. A
                                     // cancelled fetch never really failed either, so the
                                     // failure backoff it may have left behind goes too.
-                                    EpgListCache.clearInFlight(channel.id)
-                                    EpgListCache.clearFailure(channel.id)
+                                    EpgListCache.clearInFlight(channel.liveSourceKey())
+                                    EpgListCache.clearFailure(channel.liveSourceKey())
                                     throw e
                                 } catch (_: Exception) {
                                     null
                                 }
                                 if (generation != EpgListCache.generation) {
-                                    EpgListCache.clearInFlight(channel.id)
+                                    EpgListCache.clearInFlight(channel.liveSourceKey())
                                     return@launch
                                 }
                                 // Three answers, kept apart. A guide is cached. A provider that
@@ -403,15 +404,15 @@ class LiveGuideAdapter(
                                 // remembering it at all had the provider asked again for every
                                 // visible guide-less channel once a minute.
                                 when {
-                                    !programs.isNullOrEmpty() -> EpgListCache.put(channel.id, programs)
-                                    programs != null -> EpgListCache.put(channel.id, emptyList())
-                                    else -> EpgListCache.markFailed(channel.id)
+                                    !programs.isNullOrEmpty() -> EpgListCache.put(channel.liveSourceKey(), programs)
+                                    programs != null -> EpgListCache.put(channel.liveSourceKey(), emptyList())
+                                    else -> EpgListCache.markFailed(channel.liveSourceKey())
                                 }
                                 // A failed fetch paints what is already known rather than
                                 // nothing: the stale copy is better than a blank row, and the
                                 // failure is not the guide's answer.
                                 if (current === channel) {
-                                    renderPrograms(channel, programs ?: EpgListCache.peek(channel.id))
+                                    renderPrograms(channel, programs ?: EpgListCache.peek(channel.liveSourceKey()))
                                 }
                                 return@launch
                             }

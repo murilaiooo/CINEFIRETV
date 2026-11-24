@@ -10,6 +10,7 @@ import com.lumora.catalog.ImportedMovieSources
 import com.lumora.cache.ChannelCache
 import com.lumora.data.IptvProviderStore
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import com.lumora.model.IptvProviderConfig
 import com.lumora.model.MediaType
 import com.lumora.parser.M3uParser
@@ -53,9 +54,9 @@ internal object PrivateMediaImportAudit {
         check(importedChannels.none { it.name.contains("[broken]", ignoreCase = true) })
         val (reps, versions) = groupLiveQualityVersions(importedChannels)
         val espn = reps.firstOrNull { it.name == "ESPN" } ?: error("ESPN card not found")
-        check(versions[espn.id]?.size == 2) { "ESPN Backup did not group with ESPN" }
+        check(versions[espn.liveSourceKey()]?.size == 2) { "ESPN Backup did not group with ESPN" }
         val sky = reps.firstOrNull { it.name == "Sky Sports F1" } ?: error("Sky F1 card not found")
-        check((versions[sky.id]?.size ?: 0) >= 3) { "Sky F1 alternative versions missing" }
+        check((versions[sky.liveSourceKey()]?.size ?: 0) >= 3) { "Sky F1 alternative versions missing" }
 
         val configured = IptvProviderStore.load(activity.prefs)
         val oldCount = configured.size
@@ -95,7 +96,7 @@ internal object PrivateMediaImportAudit {
             val deadline = SystemClock.elapsedRealtime() + 60_000
             fun importedVersionsVisible(): Boolean = activity.liveChannels.any { card ->
                 card.sourceProviderId == PROVIDER_ID ||
-                    activity.liveVersions[card.id].orEmpty().any { it.sourceProviderId == PROVIDER_ID }
+                    activity.liveVersions[card.liveSourceKey()].orEmpty().any { it.sourceProviderId == PROVIDER_ID }
             }
             while (SystemClock.elapsedRealtime() < deadline) {
                 if (activity.allChannels.count { it.sourceProviderId == PROVIDER_ID } == 256 &&

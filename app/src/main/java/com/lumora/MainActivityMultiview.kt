@@ -590,7 +590,7 @@ internal fun MainActivity.playMultiviewPane(pane: MultiviewPane, channel: Channe
     pane.nextRetryAtMs = 0L
     pane.retrying = false
     pane.streamStartMs = System.currentTimeMillis()
-    val group = liveVersions[channel.id] ?: listOf(channel)
+    val group = com.lumora.util.versionGroupContaining(liveVersions, channel) ?: listOf(channel)
     pane.versionGroup = group
     pane.versionIndex = group.indexOfFirst { !isStreamDead(it) }.takeIf { it >= 0 } ?: 0
     pane.spinner.visibility = View.VISIBLE
@@ -808,7 +808,7 @@ internal fun MainActivity.retryMultiviewPane(pane: MultiviewPane) {
     pane.lastLuma = null
     pane.bufferingSinceMs = 0L
     pane.streamStartMs = System.currentTimeMillis()
-    val group = liveVersions[pane.channel.id] ?: listOf(pane.channel)
+    val group = com.lumora.util.versionGroupContaining(liveVersions, pane.channel) ?: listOf(pane.channel)
     pane.versionGroup = group
     pane.versionIndex = group.indexOfFirst { !isStreamDead(it) }.takeIf { it >= 0 } ?: 0
     pane.spinner.visibility = View.VISIBLE

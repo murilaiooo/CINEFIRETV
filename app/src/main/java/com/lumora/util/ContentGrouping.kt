@@ -3,6 +3,9 @@ package com.lumora.util
 
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
+import com.lumora.model.isLiveEvent
+import com.lumora.model.liveGuideIdentity
 import com.lumora.model.MediaType
 import com.lumora.model.catalogIdentityKey
 import com.lumora.model.sameCatalogIdentity
@@ -821,6 +824,20 @@ fun vodQualityScore(rawName: String): Int = vodQualityScoreMemo.memoize(rawName)
  *
  * Explicit classic mode still bypasses this helper and remains fully flat.
  */
+private fun liveGroupingKey(channel: Channel): String {
+    val name = normalizeLiveChannelKey(channel.name)
+    // Do not merge temporary events or rows with no meaningful name. A conflicting
+    // explicit guide ID also keeps otherwise identical regional feeds separate.
+    if (channel.isLiveEvent() || name.isBlank()) return channel.liveSourceKey()
+    return "linear:$name"
+}
+
+private fun splitConflictingGuideIds(versions: List<Channel>): List<List<Channel>> {
+    val explicit = versions.mapNotNull { it.liveGuideIdentity() }.toSet()
+    if (explicit.size <= 1) return listOf(versions)
+    return versions.groupBy { it.liveGuideIdentity() ?: it.liveSourceKey() }.values.toList()
+}
+
 fun groupImportedLiveSources(
     channels: List<Channel>,
     importedProviderIds: Set<String>,
@@ -829,14 +846,14 @@ fun groupImportedLiveSources(
     if (importedProviderIds.isEmpty()) return channels to emptyMap()
     val byName = LinkedHashMap<String, MutableList<Channel>>()
     for (ch in channels) {
-        val key = normalizeLiveChannelKey(ch.name).ifBlank { ch.id }
+        val key = liveGroupingKey(ch)
         byName.getOrPut(key) { mutableListOf() }.add(ch)
     }
     val processed = HashSet<String>()
     val representatives = ArrayList<Channel>(channels.size)
     val versionsById = LinkedHashMap<String, List<Channel>>()
     for (ch in channels) {
-        val key = normalizeLiveChannelKey(ch.name).ifBlank { ch.id }
+        val key = liveGroupingKey(ch)
         val candidates = byName.getValue(key)
         if (candidates.size <= 1 || candidates.none { it.sourceProviderId in importedProviderIds }) {
             // No imported copy here: the owner's ungrouped original rows are untouched.
@@ -866,12 +883,12 @@ fun groupLiveQualityVersions(
 ): Pair<List<Channel>, Map<String, List<Channel>>> {
     val groups = LinkedHashMap<String, MutableList<Channel>>()
     for (channel in channels) {
-        val key = normalizeLiveChannelKey(channel.name).ifBlank { channel.id }
+        val key = liveGroupingKey(channel)
         groups.getOrPut(key) { mutableListOf() }.add(channel)
     }
     val representatives = mutableListOf<Channel>()
     val versionsById = mutableMapOf<String, List<Channel>>()
-    for (versions in groups.values) {
+    for (versions in groups.values.flatMap(::splitConflictingGuideIds)) {
         // Quality first, own-library only as the tie-break, backup sources behind
         // everything visible. Live TV is the one place where "prefer my own server" and
         // "prefer the best feed" genuinely conflict: a Jellyfin server fed by the same
@@ -893,7 +910,7 @@ fun groupLiveQualityVersions(
         // Blank ids would all land on the same key and hand every channel the same version
         // list - a provider that doesn't supply ids should get no version grouping at all,
         // not one shared group. (M3U was exactly this until it started keying off the url.)
-        if (ranked.size > 1 && best.id.isNotBlank()) versionsById[best.id] = ranked
+        if (ranked.size > 1) versionsById[best.liveSourceKey()] = ranked
     }
     return representatives to versionsById
 }
@@ -908,7 +925,8 @@ internal fun List<Channel>.withoutBackupOnlyGroups(
 ): List<Channel> {
     if (backupIds.isEmpty()) return this
     return filter { rep ->
-        val copies = versionGroupContaining(versions, rep) ?: return@filter rep.sourceProviderId !in backupIds
+        val copies = (if (rep.mediaType == MediaType.LIVE) versions[rep.liveSourceKey()]
+            else versionGroupContaining(versions, rep)) ?: return@filter rep.sourceProviderId !in backupIds
         copies.any { it.sourceProviderId !in backupIds }
     }
 }
@@ -970,7 +988,7 @@ fun deriveBrandCategories(channels: List<Channel>): List<Pair<String, List<Chann
     val labelVotes = LinkedHashMap<String, MutableMap<String, Int>>()
 
     for ((wordCount, minSize) in listOf(2 to MIN_BRAND_CLUSTER_SIZE_MULTI_WORD, 1 to MIN_BRAND_CLUSTER_SIZE_SINGLE_WORD)) {
-        val remaining = channels.filter { it.id.isNotBlank() && it.id !in claimed }
+        val remaining = channels.filter { it.id.isNotBlank() && it.liveSourceKey() !in claimed }
         val grouped = remaining.groupBy { ch -> prefixKey(ch.name, wordCount) }
         for ((key, group) in grouped) {
             if (key == null || group.size < minSize) continue
@@ -979,7 +997,7 @@ fun deriveBrandCategories(channels: List<Channel>): List<Pair<String, List<Chann
                 labelVotes.getOrPut(key) { mutableMapOf() }.merge(raw, 1, Int::plus)
             }
             members.getOrPut(key) { mutableListOf() }.addAll(group)
-            claimed.addAll(group.map { it.id })
+            claimed.addAll(group.map { it.liveSourceKey() })
         }
     }
 
@@ -1240,6 +1258,8 @@ fun versionGroupEntryContaining(
 ): Pair<String, List<Channel>>? {
     // Most representatives have an unambiguous id. Keep this path O(1) so category
     // construction does not scan every duplicate group for every card.
+    val scoped = if (channel.mediaType == MediaType.LIVE) groups[channel.liveSourceKey()] else null
+    if (scoped != null && scoped.any { it.sameCatalogIdentity(channel) }) return channel.liveSourceKey() to scoped
     val direct = groups[channel.id]
     if (direct != null && direct.any { it.sameCatalogIdentity(channel) }) {
         return channel.id to direct

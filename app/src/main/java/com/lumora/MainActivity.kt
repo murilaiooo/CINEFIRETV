@@ -52,6 +52,9 @@ import com.lumora.cache.FavoritesStore
 import com.lumora.model.CategoryFilter
 import com.lumora.databinding.ActivityMainBinding
 import com.lumora.model.Channel
+import com.lumora.model.sameCatalogIdentity
+import com.lumora.model.scopedLiveCategoryKey
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.player.playback.LiveStreamTelemetry
@@ -580,6 +583,9 @@ class MainActivity : AppCompatActivity() {
     // playing one directly.
     internal var seriesVersions: Map<String, List<Channel>> = emptyMap()
     internal var liveVersions: Map<String, List<Channel>> = emptyMap()
+    internal var liveTuneQueue: List<Any> = emptyList()
+    internal var lastLiveTune: Channel? = null
+    internal var lastLiveZapAtMs: Long = 0L
     internal var filmShelves: List<ContentShelf> = emptyList()
     internal var seriesShelves: List<ContentShelf> = emptyList()
     /** The Series sidebar's category rows, cached at derive time so refreshSeriesShelvesIfShowing()
@@ -1282,10 +1288,10 @@ class MainActivity : AppCompatActivity() {
         onChannelFocused = { channel -> lastFocusedLiveChannel = channel },
         onChannelLongPress = { channel -> toggleFavoriteChannel(channel) },
         onChannelFavClick = { channel -> toggleFavoriteChannel(channel) },
-        isChannelFavourite = { id -> FavoritesStore.getFavoriteChannelIds(this).contains(id) },
+        isChannelFavourite = { channel -> channel.matchesLiveFavourite(FavoritesStore.getFavoriteChannelIds(this)) },
         onProgramLongPress = { channel, program -> toggleProgramReminder(channel, program) },
         isReminderSet = { key -> ReminderStore.get(this, key) != null },
-        fetchPrograms = { channelId -> resolveEpgPrograms(channelId) }
+        fetchPrograms = { channel -> resolveEpgPrograms(channel) }
     )
     /** Live TV as category shelves of channel cards (issue #16) - the TV replacement for the
      *  category rail + EPG guide. OK plays (no preview step), hold opens the channel's actions. */
@@ -1295,7 +1301,7 @@ class MainActivity : AppCompatActivity() {
         onSeeAllClick = { shelf -> showLiveSeeAll(shelf) },
         showPinButton = false,
         cardStyle = ShelfAdapter.CardStyle.CHANNEL,
-        isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) }
+        isFavourite = { channel -> channel.matchesLiveFavourite(FavoritesStore.getFavoriteChannelIds(this)) }
     ).apply {
         topRowFocusUpTargetId = R.id.tabLive
         topShelfExternalFocusProvider = { liveCatalogTopBar?.navButtons?.getOrNull(1) }
@@ -1307,7 +1313,7 @@ class MainActivity : AppCompatActivity() {
     internal val liveGridAdapter = com.lumora.adapter.LiveChannelGridAdapter(
         onPlay = { channel -> rememberBrowseFocus(); onChannelOkPress(channel) },
         onActions = { channel -> showLiveChannelActions(channel) },
-        isFavourite = { channel -> FavoritesStore.getFavoriteChannelIds(this).contains(channel.id) },
+        isFavourite = { channel -> channel.matchesLiveFavourite(FavoritesStore.getFavoriteChannelIds(this)) },
         onFocused = { channel -> lastFocusedLiveChannel = channel },
         onTop = { if (liveCatalogTopBar?.isShown == true) liveCatalogTopBar?.focus(1)
                   else binding.tabLive.requestFocus() },
@@ -3034,8 +3040,15 @@ class MainActivity : AppCompatActivity() {
         // and while the Up Next card is up, whose own two buttons own the D-pad.
         if (isPlayerVisible && !isPlayerSideMenuOpen() && !upNextActive && nowPlayingChannel?.mediaType == MediaType.LIVE && binding.controlsOverlay.visibility != View.VISIBLE) {
             when (keyCode) {
-                android.view.KeyEvent.KEYCODE_DPAD_UP -> { navigateChannel(-1); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { navigateChannel(1); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_CHANNEL_UP -> {
+                    if (allowLiveZap(event?.repeatCount ?: 0)) navigateChannel(-1)
+                    return true
+                }
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                    if (allowLiveZap(event?.repeatCount ?: 0)) navigateChannel(1)
+                    return true
+                }
+                android.view.KeyEvent.KEYCODE_LAST_CHANNEL -> { tuneLastLiveChannel(); return true }
             }
         }
         // Any other D-pad press reveals the controls when they're hidden - was
@@ -3133,7 +3146,7 @@ class MainActivity : AppCompatActivity() {
      *  to group under, even when the provider doesn't assign a numeric category id. */
 
     internal fun Channel.filterKey(): String? =
-        categoryId?.takeIf { it.isNotBlank() }
+        scopedLiveCategoryKey()
             ?: group?.takeIf { it.isNotBlank() }
             ?: categoryName?.takeIf { it.isNotBlank() }
 
@@ -3381,7 +3394,7 @@ internal fun carRotaryDirection(scroll: Float, vscroll: Float, hscroll: Float): 
 internal fun List<Channel>.indexOfChannel(channel: Channel): Int {
     val id = channel.id
     if (id.isBlank()) return indexOfFirst { it === channel }
-    return indexOfFirst { it === channel || it.id == id }
+    return indexOfFirst { it === channel || it.sameCatalogIdentity(channel) }
 }
 
 /** The four D-pad arrows - the keys that move focus. */

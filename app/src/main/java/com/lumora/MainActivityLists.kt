@@ -575,7 +575,7 @@ internal fun MainActivity.playItem(channel: Channel, gameOtherChannels: List<Cha
     // Before the early returns below: opening a film or a series must clear the list a live game
     // left behind rather than keep it for whatever live channel plays next.
     liveGameOtherChannels = if (channel.mediaType == MediaType.LIVE) {
-        gameOtherChannels.filter { it.id != channel.id && it.mediaType == MediaType.LIVE }
+        gameOtherChannels.filter { !it.sameCatalogIdentity(channel) && it.mediaType == MediaType.LIVE }
     } else {
         emptyList()
     }
@@ -585,7 +585,11 @@ internal fun MainActivity.playItem(channel: Channel, gameOtherChannels: List<Cha
         else -> {}
     }
     val idx = liveChannels.indexOfChannel(channel)
-    if (idx >= 0) { currentIndex = idx; showPlayerFor(channel) }
+    if (idx >= 0) {
+        currentIndex = idx
+        liveTuneQueue = liveTuneItems(channel).map { it.playbackSourceIdentity() }
+        showPlayerFor(liveChannels[idx])
+    }
 }
 
 /** Cross-season play order for auto-advance: seasons in the order they loaded, episodes

@@ -103,8 +103,10 @@ internal class StreamSourceHealth(context: Context) {
     /** Exact library version identity, including its episode and stream URL. */
     fun channelKey(channel: Channel): String {
         val raw = "${channel.mediaType}|${channel.id}|${channel.season}|${channel.episodeNum}|${channel.url}"
+        val scoped = if (channel.mediaType == com.lumora.model.MediaType.LIVE)
+            raw + "|" + channel.sourceProviderId + "|" + channel.pluginId + "|" + channel.stalkerCmd else raw
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest(raw.toByteArray(Charsets.UTF_8))
+            .digest(scoped.toByteArray(Charsets.UTF_8))
             .take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
         return "library:v1:$digest"
     }

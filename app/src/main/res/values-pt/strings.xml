@@ -573,4 +573,12 @@
     <string name="sx_first_half">%1$s (1º tempo)</string>
     <string name="sx_second_half">%1$s (2º tempo)</string>
     <string name="nav_sports">Sports</string>
+    <string name="live_events_shelf">Eventos ao vivo</string>
+    <string name="live_hide_exact">Ocultar esta fonte</string>
+    <string name="live_hide_exact_confirm">Ocultar apenas esta fonte do provedor? Outras versões e favoritos serão mantidos.</string>
+    <string name="live_program_guide">Guia de programação</string>
+    <string name="live_guide_loading">Carregando programação…</string>
+    <string name="live_guide_unavailable">Não foi possível carregar o guia.</string>
+    <string name="live_guide_empty">Nenhum programa futuro informado.</string>
+    <string name="live_last_channel">Último canal: %1$s</string>
 </resources>

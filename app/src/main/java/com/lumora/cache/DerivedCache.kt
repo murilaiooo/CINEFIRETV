@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import java.io.File
 
 /**
@@ -48,7 +49,7 @@ object DerivedCache {
     /** Bump when the line format changes or the derivation's output does (a grouping rule, a
      *  tag vocabulary, a sort) - old files then miss instead of mis-parsing or, worse, serving
      *  output the new code would not produce. */
-    private const val FORMAT_VERSION = "4"
+    private const val FORMAT_VERSION = "5"
 
     class LiveSnapshot(val channels: List<Channel>, val versions: Map<String, List<Channel>>)
 
@@ -79,6 +80,11 @@ object DerivedCache {
         var hash = 1125899906842597L // FNV-ish seed
         for (ch in channels) {
             hash = hash * 31 + ch.id.hashCode()
+            hash = hash * 31 + (ch.sourceProviderId?.hashCode() ?: 0)
+            hash = hash * 31 + (ch.pluginId?.hashCode() ?: 0)
+            hash = hash * 31 + (ch.tvgId?.hashCode() ?: 0)
+            hash = hash * 31 + (ch.group?.hashCode() ?: 0)
+            hash = hash * 31 + (ch.categoryName?.hashCode() ?: 0)
             hash = hash * 31 + ch.name.hashCode()
             hash = hash * 31 + (ch.categoryId?.hashCode() ?: 0)
             hash = hash * 31 + ch.mediaType.ordinal
@@ -95,11 +101,11 @@ object DerivedCache {
         if (snapshot.channels.any { it.id.isBlank() }) return
         write(context, LIVE_FILE, fingerprint) { out ->
             for (ch in snapshot.channels) {
-                out.append("C").append(SEP).append(ch.id).append(SEP).append(clean(ch.name)).append('\n')
+                out.append("C").append(SEP).append(ch.liveSourceKey()).append(SEP).append(clean(ch.name)).append('\n')
             }
             for ((repId, versions) in snapshot.versions) {
                 out.append("V").append(SEP).append(repId)
-                for (v in versions) out.append(SEP).append(v.id)
+                for (v in versions) out.append(SEP).append(v.liveSourceKey())
                 out.append('\n')
             }
         }
@@ -107,7 +113,7 @@ object DerivedCache {
 
     fun loadLive(context: Context, fingerprint: String, raw: List<Channel>): LiveSnapshot? {
         val lines = read(context, LIVE_FILE, fingerprint) ?: return null
-        val byId = indexById(raw)
+        val byId = raw.filter { it.mediaType == com.lumora.model.MediaType.LIVE }.associateBy { it.liveSourceKey() }
         val channels = ArrayList<Channel>(lines.size)
         val versions = HashMap<String, List<Channel>>()
         for (line in lines) {
@@ -120,7 +126,7 @@ object DerivedCache {
                 }
                 "V" -> {
                     val repId = f.getOrNull(1) ?: return null
-                    val members = f.drop(2).mapNotNull { byId[it] }
+                    val members = f.drop(2).map { byId[it] ?: return null }
                     if (members.size > 1) versions[repId] = members
                 }
                 else -> return null

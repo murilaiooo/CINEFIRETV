@@ -1,6 +1,7 @@
 package com.lumora.util
 
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import com.lumora.model.MediaType
 import org.junit.Assert.*
 import org.junit.Test
@@ -20,10 +21,10 @@ class LiveAlternativeVersionTest {
         )
         val (cards, versions) = groupLiveQualityVersions(inputs)
         assertEquals(4, cards.size)
-        assertEquals(2, versions[cards.first { it.name == "ESPN" }.id]!!.size)
+        assertEquals(2, versions[cards.first { it.name == "ESPN" }.liveSourceKey()]!!.size)
         assertTrue(cards.any { it.name == "ESPN2" })
-        assertEquals(3, versions[cards.first { it.name == "Sky Sports F1" }.id]!!.size)
-        assertEquals(2, versions[cards.first { it.name == "DAZN F1" }.id]!!.size)
+        assertEquals(3, versions[cards.first { it.name == "Sky Sports F1" }.liveSourceKey()]!!.size)
+        assertEquals(2, versions[cards.first { it.name == "DAZN F1" }.liveSourceKey()]!!.size)
         assertTrue(versions.values.flatten().any { it.name.endsWith("Backup 3") })
     }
 

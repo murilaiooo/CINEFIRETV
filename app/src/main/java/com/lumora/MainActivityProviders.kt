@@ -343,7 +343,7 @@ internal fun MainActivity.filterCachedCatalog(
     val vodDisabled = isVodDisabled()
     return dropDisabledPluginContent(
         channels.filter { ch ->
-            (ch.sourceProviderId == null || ch.sourceProviderId in enabledIds) &&
+            (ch.isOwnLibrary || ch.sourceProviderId == null || ch.sourceProviderId in enabledIds) &&
                 (!vodDisabled || ch.mediaType == MediaType.LIVE) &&
                 isTypeAllowed(ch, typeGates, serverGates)
         }
@@ -746,6 +746,8 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
             }
         }
 
+        // Snapshot before partial publications; keep failed owners only, never disabled owners.
+        val priorCatalog = cached ?: withContext(Dispatchers.IO) { ChannelCache.load(this@loadAllConfiguredProviders) } ?: allChannels
         val combined = mutableListOf<Channel>()
         val errors = mutableListOf<String>()
         var expiryText: String? = null
@@ -835,8 +837,12 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
                     // delivered its live channels through the partial merge - keep them
                     // rather than letting the final replace wipe them off screen. Skipped
                     // when the provider was toggled off mid-load (same gate as Success).
-                    if (config.id in partialMergedIds && config.id in enabledProviderIds) {
-                        combined += allChannels.filter { it.sourceProviderId == config.id }
+                    if (config.id in enabledProviderIds) {
+                        val fresh = if (config.id in partialMergedIds) allChannels.filter { it.sourceProviderId == config.id } else emptyList()
+                        val fetchedTypes = fresh.map { it.mediaType }.toSet()
+                        combined += fresh + filterCachedCatalog(priorCatalog.filter {
+                            it.sourceProviderId == config.id && it.mediaType !in fetchedTypes
+                        })
                     }
                     errors += "${config.name}: ${result.message}"
                 }
@@ -857,7 +863,10 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
             }
             when (val result = deferred.await()) {
                 is FetchResult.Success -> combined += result.channels
-                is FetchResult.Failure -> errors += result.message
+                is FetchResult.Failure -> {
+                    combined += filterCachedCatalog(priorCatalog.filter { it.isOwnLibrary && mediaServerOwner(it, enabledServers)?.id == server.id })
+                    errors += result.message
+                }
             }
         }
         val animeChannels = animeDeferred?.await()
@@ -900,7 +909,7 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
         persistCatalog(allChannels)
         // Only a load that actually produced a catalog resets the TTL - stamping it on a
         // total failure would leave the app sitting on an empty catalog for 12 hours.
-        if (combined.isNotEmpty()) {
+        if (combined.isNotEmpty() && errors.isEmpty()) {
             prefs.edit().putLong(PREF_CATALOG_REFRESHED_AT, System.currentTimeMillis())
                 .putInt(PREF_CATALOG_CLASSIFIER, CATALOG_CLASSIFIER_VERSION).apply()
         }
@@ -967,7 +976,7 @@ internal suspend fun MainActivity.fetchStalkerChannels(config: IptvProviderConfi
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        FetchResult.Failure(e.message?.take(60) ?: "error")
+        FetchResult.Failure(e.javaClass.simpleName)
     }
 }
 
@@ -1031,7 +1040,7 @@ internal suspend fun MainActivity.fetchM3uChannels(config: IptvProviderConfig): 
         // permission revoked) - the user can fix it by picking the file again.
         FetchResult.Failure("no access - pick the file again")
     } catch (e: Exception) {
-        FetchResult.Failure(e.message?.take(60) ?: "error")
+        FetchResult.Failure(e.javaClass.simpleName)
     }
 }
 
@@ -1124,7 +1133,7 @@ internal suspend fun MainActivity.fetchXtreamChannels(config: IptvProviderConfig
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        FetchResult.Failure(e.message?.take(60) ?: "error")
+        FetchResult.Failure(e.javaClass.simpleName)
     }
 }
 
