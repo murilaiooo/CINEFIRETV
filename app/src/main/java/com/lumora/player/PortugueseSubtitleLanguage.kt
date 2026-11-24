@@ -26,6 +26,14 @@ internal object PortugueseSubtitleLanguage {
         }
     }
 
+    /** Reject unsupported tracks before language ranking; never overflow the sentinel. */
+    fun trackScore(language: String?, label: String?, supported: Boolean, forced: Boolean, sdh: Boolean): Int {
+        if (!supported) return Int.MAX_VALUE
+        val score = rank(language, label)
+        if (score == Int.MAX_VALUE) return score
+        return score + (if (forced) 10 else 0) + (if (sdh) 5 else 0)
+    }
+
     fun rank(language: String?, label: String?): Int {
         val code = language.orEmpty().trim().lowercase(Locale.ROOT).replace('_', '-')
         val parts = code.split('-')

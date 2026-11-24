@@ -64,4 +64,18 @@ class PortugueseSubtitleLanguageTest {
         assertEquals(1, PortugueseSubtitleLanguage.rank("pt-PT", "Brazilian Portuguese"))
     }
 
+    @Test fun unsupportedPortugueseTrackNeverWins() {
+        assertEquals(Int.MAX_VALUE, PortugueseSubtitleLanguage.trackScore("pt-BR", null, false, false, false))
+        assertEquals(1, PortugueseSubtitleLanguage.trackScore("pt-PT", null, true, false, false))
+        assertEquals(Int.MAX_VALUE, PortugueseSubtitleLanguage.trackScore("en", null, true, false, false))
+    }
+
+    @Test fun preferFullNonSdhCaptionsAmongSupportedTracks() {
+        assertEquals(0, PortugueseSubtitleLanguage.trackScore("pt-BR", null, true, false, false))
+        assertTrue(PortugueseSubtitleLanguage.trackScore("pt-PT", null, true, false, false) <
+            PortugueseSubtitleLanguage.trackScore("pt-BR", null, true, true, false))
+        assertTrue(PortugueseSubtitleLanguage.trackScore("pt-PT", null, true, false, false) <
+            PortugueseSubtitleLanguage.trackScore("pt-BR", null, true, false, true))
+    }
+
 }

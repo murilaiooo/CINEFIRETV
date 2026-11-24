@@ -2059,10 +2059,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
         actions.add {
             // A delayed automatic search/selector must not turn captions back on after
             // the viewer explicitly chose Off.
-            autoSubtitleAttempted = autoSubtitleSession
-            autoSubtitleJob?.cancel()
-            autoSubtitleJob = null
-            playerManager.cancelPendingPortugueseSubtitleSelection()
+            suppressAutomaticSubtitleSelection()
             trackController.selectSubtitleTrack(player, null)
         }
     }
@@ -2071,10 +2068,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
         actions.add {
             if (isAudio) trackController.selectAudioTrack(player, track.id)
             else {
-                autoSubtitleAttempted = autoSubtitleSession
-                autoSubtitleJob?.cancel()
-                autoSubtitleJob = null
-                playerManager.cancelPendingPortugueseSubtitleSelection()
+                suppressAutomaticSubtitleSelection()
                 trackController.selectSubtitleTrack(player, track.id)
             }
         }

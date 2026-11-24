@@ -67,10 +67,11 @@ class PlayerTrackController {
                 .build()
             return
         }
+        val override = findOverride(player.currentTracks, C.TRACK_TYPE_TEXT, trackId) ?: return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(override)
             .build()
-        selectTrack(player, C.TRACK_TYPE_TEXT, trackId)
     }
 
     private fun selectTrack(player: ExoPlayer, trackType: Int, trackId: String) {
@@ -84,6 +85,7 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
+                if (trackType == C.TRACK_TYPE_TEXT && !group.isTrackSupported(i)) continue
                 if (trackKey(group.mediaTrackGroup.id, i) == trackId) {
                     return TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
                 }
@@ -97,6 +99,7 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
+                if (trackType == C.TRACK_TYPE_TEXT && !group.isTrackSupported(i)) continue
                 result.add(
                     PlayerTrack(
                         id = trackKey(group.mediaTrackGroup.id, i),

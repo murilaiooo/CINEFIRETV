@@ -20,3 +20,9 @@ The existing shared classifier in PortugueseSubtitleLanguage.kt is used by embed
 - Emulator API 28 synthetic embedded/external playback, manual track changes, formats, D-pad controls and episode return: NOT RUN in this slice. The emulator was not running. Physical TV untouched; no APK installed.
 - Full issue remains open, including runtime caption/audio tests, unsupported tracks, manual choice persistence, control focus and series continuity.
 - GREEN (isolated JVM): compiled the exact two modified Kotlin files with the cached Gradle Kotlin compiler and ran JUnit 4.13.2. All 9 tests passed, including both red cases; private/qa/issue49-20261123/isolated-green.log. Full Gradle suite is a separate gate.
+
+## Second slice: supported tracks and manual-choice precedence
+
+- Shared Media3 selector checks support per individual subtitle track, not just group support. Initial and late discovery use the same selector and set the actual override. Unsupported subtitle choices are omitted from the picker; stale or invalid IDs cannot re-enable captions.
+- Manual Off/track selection/search invalidates the automatic lookup generation and cancels both Portuguese and forced one-shot listeners. Old callbacks cannot act after replacement; Portuguese audio suppression cancels pending subtitle selection.
+- PASS: 11/11 isolated language-policy tests, including unsupported Portuguese and forced/SDH preference. PASS: full offline Gradle :app:testDebugUnitTest, 569 tests, 0 failures/errors/skipped. Evidence: private/qa/issue49-tracks-20261123/gradle.log and isolated.log. API28 playback and manual selection race tests remain NOT RUN. Same-source retry and episode persistence are a separate slice. No TV access.

@@ -155,6 +155,8 @@ class PlayerManager(
     fun cancelPendingPortugueseSubtitleSelection() {
         oneShotPortugueseSubtitleListener?.let { player.removeListener(it) }
         oneShotPortugueseSubtitleListener = null
+        oneShotForcedSubtitleListener?.let { player.removeListener(it) }
+        oneShotForcedSubtitleListener = null
     }
 
     /**
@@ -673,6 +675,7 @@ class PlayerManager(
 
         mediaGeneration++
         clearPendingRelativeSeek()
+        cancelPendingPortugueseSubtitleSelection()
         player.setMediaSource(mediaSource)
         // Seek before prepare, not after: the position is applied as the start position when
         // preparation runs, so a resumed title buffers once at the right place instead of
@@ -681,8 +684,6 @@ class PlayerManager(
         player.prepare()
         // Container labels often say "Português Brasil" but omit the ISO code.
         // Choose this after tracks arrive; never let a stale listener affect the next title.
-        oneShotPortugueseSubtitleListener?.let { player.removeListener(it) }
-        oneShotPortugueseSubtitleListener = null
         if (autoPortugueseSubtitles || (subtitlesEnabled && preferredSubtitleLanguage().startsWith("pt", true))) {
             attachPortugueseSubtitlePreference()
         }
@@ -732,7 +733,7 @@ class PlayerManager(
         val listener = object : Player.Listener {
             private var decided = false
             override fun onTracksChanged(tracks: Tracks) {
-                if (decided) return
+                if (decided || oneShotForcedSubtitleListener !== this) return
                 val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
                 // Still preparing - no track list to judge yet.
                 if (tracks.groups.isEmpty()) return
@@ -742,6 +743,7 @@ class PlayerManager(
                 if (textGroups.isEmpty()) return
                 for (group in textGroups) {
                     for (i in 0 until group.length) {
+                        if (!group.isTrackSupported(i)) continue
                         val format = group.getTrackFormat(i)
                         val tag = format.language?.lowercase()
                         val matchesLanguage = tag != null &&
@@ -811,24 +813,8 @@ class PlayerManager(
     private fun attachPortugueseSubtitlePreference() {
         val listener = object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                var best: TrackSelectionOverride? = null
-                var bestScore = Int.MAX_VALUE
-                for (group in tracks.groups) {
-                    if (group.type != C.TRACK_TYPE_TEXT || !group.isSupported) continue
-                    for (i in 0 until group.length) {
-                        val format = group.getTrackFormat(i)
-                        val score = PortugueseSubtitleLanguage.rank(format.language, format.label)
-                        if (score >= Int.MAX_VALUE) continue
-                        val forcedPenalty = if ((format.selectionFlags and C.SELECTION_FLAG_FORCED) != 0) 10 else 0
-                        val sdhPenalty = if ((format.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0) 5 else 0
-                        val total = score + forcedPenalty + sdhPenalty
-                        if (total < bestScore) {
-                            bestScore = total
-                            best = TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
-                        }
-                    }
-                }
-                val selected = best ?: return
+                if (oneShotPortugueseSubtitleListener !== this) return
+                val selected = tracks.bestSupportedPortugueseText() ?: return
                 player.removeListener(this)
                 if (oneShotPortugueseSubtitleListener === this) oneShotPortugueseSubtitleListener = null
                 if (player.trackSelectionParameters.overrides.values.any {
