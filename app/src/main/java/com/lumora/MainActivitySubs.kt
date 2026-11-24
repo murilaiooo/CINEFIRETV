@@ -209,7 +209,8 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
     val player = playerManager.getExoPlayer()
     if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
     val session = autoSubtitleSession
-    if (autoSubtitleAttempted == session || autoSubtitleJob != null) return
+    if (playerManager.subtitleSessionPreference.isExplicitlyOff ||
+        autoSubtitleAttempted == session || autoSubtitleJob != null) return
 
     val tracks = player.currentTracks
     val audio = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
@@ -514,6 +515,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
             languageCode = hit.languageCode
         )
         downloadedSubtitle = session
+        playerManager.subtitleSessionPreference.chooseTrack()
         // The user just asked for this subtitle by name - turn text tracks on so the next
         // play of anything keeps honouring the setting they clearly want.
         prefs.edit().putBoolean(PREF_SUBTITLES_ENABLED, true).apply()

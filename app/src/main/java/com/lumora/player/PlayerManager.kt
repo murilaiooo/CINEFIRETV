@@ -369,6 +369,7 @@ class PlayerManager(
      * title starts. [playUrl] merges the two; [setPinnedSubtitles] is followed by a
      * [replayLast] to hand the player the new list.
      */
+    internal val subtitleSessionPreference = SubtitleSessionPreference()
     private val pinnedExtraSubtitles = mutableListOf<ExternalSubtitle>()
 
     fun setPinnedSubtitles(subtitles: List<ExternalSubtitle>) {
@@ -513,8 +514,10 @@ class PlayerManager(
 
         // VOD automatically prefers Portuguese captions; Live TV keeps its explicit toggle.
         // Only Portuguese default tracks are preselected for VOD.
-        val subtitlesEnabled = autoPortugueseSubtitles || context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
-            .getBoolean("subtitles_enabled", false)
+        val subtitlesEnabled = subtitleSessionPreference.captionsEnabled(
+            autoPortugueseSubtitles || context.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+                .getBoolean("subtitles_enabled", false)
+        )
         if (effectiveSubtitles.isNotEmpty()) {
             mediaItemBuilder.setSubtitleConfigurations(
                 effectiveSubtitles.map { subtitle ->
@@ -684,7 +687,7 @@ class PlayerManager(
         player.prepare()
         // Container labels often say "Português Brasil" but omit the ISO code.
         // Choose this after tracks arrive; never let a stale listener affect the next title.
-        if (autoPortugueseSubtitles || (subtitlesEnabled && preferredSubtitleLanguage().startsWith("pt", true))) {
+        if (subtitlesEnabled && (autoPortugueseSubtitles || preferredSubtitleLanguage().startsWith("pt", true))) {
             attachPortugueseSubtitlePreference()
         }
         if (audio != null) {
@@ -693,7 +696,7 @@ class PlayerManager(
         // Subtitles off still means "no wall of subtitles on an English film" - not "lose the
         // translation of the one Russian scene". Forced English tracks are exactly that
         // narrow case, so they're allowed back in.
-        if (!subtitlesEnabled) {
+        if (!subtitlesEnabled && !subtitleSessionPreference.isExplicitlyOff) {
             attachOneShotForcedSubtitlePreference(preferredSubtitleLanguage())
         }
         player.play()

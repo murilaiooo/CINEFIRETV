@@ -59,19 +59,20 @@ class PlayerTrackController {
     }
 
     /** Pass null to turn subtitles off. */
-    fun selectSubtitleTrack(player: ExoPlayer, trackId: String?) {
+    fun selectSubtitleTrack(player: ExoPlayer, trackId: String?): Boolean {
         if (trackId == null) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .build()
-            return
+            return true
         }
-        val override = findOverride(player.currentTracks, C.TRACK_TYPE_TEXT, trackId) ?: return
+        val override = findOverride(player.currentTracks, C.TRACK_TYPE_TEXT, trackId) ?: return false
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .setOverrideForType(override)
             .build()
+        return true
     }
 
     private fun selectTrack(player: ExoPlayer, trackType: Int, trackId: String) {

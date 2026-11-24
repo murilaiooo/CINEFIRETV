@@ -2060,6 +2060,7 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
             // A delayed automatic search/selector must not turn captions back on after
             // the viewer explicitly chose Off.
             suppressAutomaticSubtitleSelection()
+            playerManager.subtitleSessionPreference.chooseOff()
             trackController.selectSubtitleTrack(player, null)
         }
     }
@@ -2069,7 +2070,9 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
             if (isAudio) trackController.selectAudioTrack(player, track.id)
             else {
                 suppressAutomaticSubtitleSelection()
-                trackController.selectSubtitleTrack(player, track.id)
+                if (trackController.selectSubtitleTrack(player, track.id)) {
+                    playerManager.subtitleSessionPreference.chooseTrack()
+                }
             }
         }
     }

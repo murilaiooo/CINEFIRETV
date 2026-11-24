@@ -890,7 +890,9 @@ internal fun MainActivity.showPlayerFor(
     /** Set only by the scraper path - see PlayerManager.playUrl's parameter of the same name. */
     maintainTokenQuery: String? = null,
     /** Container MIME when the source knows it - see PlayerManager.playUrl. */
-    mimeType: String? = null
+    mimeType: String? = null,
+    /** Only callers that verified the same movie/episode may retain an explicit caption Off. */
+    sameContentSubtitleRetry: Boolean = false
 ) {
     // Playing something from the browse screen supersedes a pending multiview add: the
     // panes that were waiting behind it are stopped and nothing is coming back for them.
@@ -899,6 +901,10 @@ internal fun MainActivity.showPlayerFor(
     // below. The only callers that pass resumeFromMs are the version switches (manual
     // picker, failover, quality watchdog), which replace the playing copy of one title.
     val replacedChannel = nowPlayingChannel
+    playerManager.subtitleSessionPreference.startContent(
+        sameContentSubtitleRetry && isPlayerVisible && replacedChannel != null &&
+            replacedChannel.mediaType == channel.mediaType && channel.mediaType != MediaType.LIVE
+    )
     // From here until hidePlayer() the player owns the screen: no scraper-owned UI may come up
     // over it. This is what stops a site resolve or search still in flight - the queue keeps
     // trying sources until the stream that did start proves itself, and a torrent's trial
@@ -1613,7 +1619,7 @@ internal fun MainActivity.tryNextVodVersion(): Boolean {
     val next = vodAlternativeCandidates(group, playing).firstOrNull { !isStreamDead(it) } ?: return false
     com.lumora.diagnostics.SessionLog.event("failover", "next source for ${playing.name}")
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_source), Toast.LENGTH_SHORT).show()
-    showPlayerFor(next, resumeFromMs = resumeMs)
+    showPlayerFor(next, resumeFromMs = resumeMs, sameContentSubtitleRetry = true)
     return true
 }
 
@@ -1662,7 +1668,7 @@ internal fun MainActivity.showPlaybackFailureChoices(reason: String) {
         .setMessage(reason)
         .setPositiveButton(getString(R.string.play_retry_failed_stream)) { _, _ ->
             val channel = nowPlayingChannel
-            if (isPlayerVisible && channel != null) showPlayerFor(channel)
+            if (isPlayerVisible && channel != null) showPlayerFor(channel, sameContentSubtitleRetry = true)
         }
         .setNegativeButton(getString(R.string.play_return_to_browse)) { _, _ ->
             if (isPlayerVisible) hidePlayer()
@@ -1975,7 +1981,7 @@ internal fun MainActivity.showFilmVersionPicker(playing: Channel) {
             when {
                 which < versions.size -> if (which != currentVersionIndex) {
                     suppressVodQualityWatchForCurrentTitle()
-                    showPlayerFor(versions[which], resumeFromMs = resumeMs)
+                    showPlayerFor(versions[which], resumeFromMs = resumeMs, sameContentSubtitleRetry = true)
                 }
                 which < torrentMenuIndex -> {
                     val pick = sources[which - versions.size]
@@ -2170,7 +2176,7 @@ internal suspend fun MainActivity.switchToSeriesVersion(
         }
     } ?: return false
     val newQueue = seasons.firstOrNull { (_, eps) -> eps.any { it.sameCatalogIdentity(match) } }?.second ?: listOf(match)
-    showPlayerFor(match, resumeFromMs = resumeMs)
+    showPlayerFor(match, resumeFromMs = resumeMs, sameContentSubtitleRetry = true)
     currentEpisodeQueue = newQueue
     currentEpisodeQueueIndex = newQueue.indexOfFirst { it.sameCatalogIdentity(match) }
     currentSeriesVersionContext = target to group
@@ -2322,7 +2328,7 @@ internal fun MainActivity.attemptVodQualitySwitch(preferHigherQuality: Boolean, 
             }
         }
     } else {
-        showPlayerFor(target, resumeFromMs = resumeMs)
+        showPlayerFor(target, resumeFromMs = resumeMs, sameContentSubtitleRetry = true)
     }
     return true
 }
@@ -2790,6 +2796,7 @@ internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {
     externalPlayerDialog?.dismiss()
     externalPlayerDialog = null
     playerManager.stop()
+    playerManager.subtitleSessionPreference.startContent(sameContent = false)
     sleepTimer.stop()
     // A plugin-served stream (Find Stream) keeps a torrent + local server alive for as long
     // as we're playing its URL - release it now.
