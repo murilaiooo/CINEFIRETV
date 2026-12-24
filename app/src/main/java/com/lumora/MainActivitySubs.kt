@@ -15,6 +15,8 @@ import com.lumora.model.Channel
 import com.lumora.model.MediaType
 import com.lumora.model.playbackSourceIdentity
 import com.lumora.player.PlayerManager
+import com.lumora.player.bestSupportedPortugueseText
+import com.lumora.player.bestManualText
 import com.lumora.subtitles.SubtitleFiles
 import com.lumora.subtitles.SubtitleHit
 import com.lumora.util.cleanVodTitle
@@ -190,6 +192,38 @@ private fun MainActivity.showSubtitleAppearanceOption(row: SubtitleAppearanceRow
         .let(::showControlsDialog)
 }
 
+/** Invalidate queued automatic work before an explicit subtitle choice or search. */
+internal fun MainActivity.suppressAutomaticSubtitleSelection() {
+    autoSubtitleSession++
+    autoSubtitleAttempted = autoSubtitleSession
+    autoSubtitleJob?.cancel()
+    autoSubtitleJob = null
+    playerManager.cancelPendingPortugueseSubtitleSelection()
+}
+
+private fun selectedSubtitleAudio(tracks: androidx.media3.common.Tracks): List<Pair<String?, String?>> =
+    tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
+            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
+
+/** Re-evaluate automatic captions when the selected audio language actually changes. */
+internal fun MainActivity.refreshAutomaticCaptionsAfterAudioChange(tracks: androidx.media3.common.Tracks) {
+    if (!isPlayerVisible || nowPlayingChannel?.mediaType !in setOf(MediaType.MOVIE, MediaType.SERIES)) return
+    val player = playerManager.getExoPlayer()
+    if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
+    val preference = playerManager.subtitleSessionPreference
+    if (preference.hasManualTrack || preference.isExplicitlyOff) return
+    val previous = autoSubtitleAudioKey ?: return
+    val selected = selectedSubtitleAudio(tracks)
+    if (selected.isEmpty() || selected == previous) return
+    autoSubtitleAudioKey = selected
+    autoSubtitleSession++
+    autoSubtitleJob?.cancel()
+    autoSubtitleJob = null
+    playerManager.cancelPendingPortugueseSubtitleSelection()
+    maybeAutoLoadPortugueseSubtitles()
+}
+
 /** When the stream has no PT-BR/PT track, try one matching external subtitle without
  * opening a dialog or blocking playback. Failure remains silent; the manual picker works.
  * A per-session guard ensures network searches never repeat on buffering or track changes. */
@@ -199,24 +233,29 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
     val player = playerManager.getExoPlayer()
     if (player.playbackState != androidx.media3.common.Player.STATE_READY) return
     val session = autoSubtitleSession
-    if (autoSubtitleAttempted == session || autoSubtitleJob != null) return
+    if (playerManager.subtitleSessionPreference.isExplicitlyOff ||
+        autoSubtitleAttempted == session || autoSubtitleJob != null) return
 
     val tracks = player.currentTracks
-    val audio = tracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
-        .flatMap { group -> (0 until group.length).filter { group.isTrackSelected(it) }
-            .map { i -> group.getTrackFormat(i).let { it.language to it.label } } }
-    val embeddedPortuguese = tracks.groups.any { group ->
-        group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
-            (0 until group.length).any { i ->
-                val f = group.getTrackFormat(i)
-                com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
-            }
+    if (playerManager.subtitleSessionPreference.hasManualTrack) {
+        autoSubtitleAttempted = session
+        playerManager.cancelPendingPortugueseSubtitleSelection()
+        val chosen = tracks.bestManualText(playerManager.subtitleSessionPreference)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, chosen == null)
+            .apply { if (chosen != null) setOverrideForType(chosen) }.build()
+        return
     }
-    val action = com.lumora.player.PortugueseSubtitleLanguage.playbackAction(audio, embeddedPortuguese)
+    val audio = selectedSubtitleAudio(tracks)
+    autoSubtitleAudioKey = audio
+    val embeddedPortuguese = tracks.bestSupportedPortugueseText()
+    val action = com.lumora.player.PortugueseSubtitleLanguage.playbackAction(audio, embeddedPortuguese != null)
     android.util.Log.i("LumoraSubtitle", "auto Portuguese action=$action selectedAudio=$audio")
     when (action) {
         com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.NO_SUBTITLES -> {
             autoSubtitleAttempted = session
+            playerManager.cancelPendingPortugueseSubtitleSelection()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
@@ -225,8 +264,11 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         }
         com.lumora.player.PortugueseSubtitleLanguage.PlaybackAction.USE_EMBEDDED -> {
             autoSubtitleAttempted = session
+            val selected = embeddedPortuguese ?: return
+            playerManager.cancelPendingPortugueseSubtitleSelection()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(selected)
                 .build()
             return
         }
@@ -247,16 +289,12 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         repeat(3) {
             kotlinx.coroutines.delay(450L)
             if (autoSubtitleSession != session) return@launch
-            val latePortugueseSubtitle = player.currentTracks.groups.any { group ->
-                group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
-                    (0 until group.length).any { i ->
-                        val f = group.getTrackFormat(i)
-                        com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
-                    }
-            }
-            if (latePortugueseSubtitle) {
+            val latePortugueseSubtitle = player.currentTracks.bestSupportedPortugueseText()
+            if (latePortugueseSubtitle != null) {
+                playerManager.cancelPendingPortugueseSubtitleSelection()
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                    .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(latePortugueseSubtitle).build()
                 return@launch
             }
         }
@@ -267,16 +305,12 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
                 downloadedSubtitle == null
         }
         if (!stillPlaying()) return@launch
-        val anyPortuguese = player.currentTracks.groups.any { group ->
-            group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
-                (0 until group.length).any { i ->
-                    val format = group.getTrackFormat(i)
-                    com.lumora.player.PortugueseSubtitleLanguage.rank(format.language, format.label) < Int.MAX_VALUE
-                }
-        }
-        if (anyPortuguese) {
+        val anyPortuguese = player.currentTracks.bestSupportedPortugueseText()
+        if (anyPortuguese != null) {
+            playerManager.cancelPendingPortugueseSubtitleSelection()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(anyPortuguese).build()
             return@launch
         }
         val identity = runCatching { resolveSubtitleIdentity(channel) }.getOrNull() ?: return@launch
@@ -307,15 +341,12 @@ internal fun MainActivity.maybeAutoLoadPortugueseSubtitles() {
         if (!stillPlaying()) return@launch
         // Provider subtitle tracks can arrive while the online download is in progress.
         // Prefer a native Portuguese track rather than adding an unnecessary sidecar.
-        if (player.currentTracks.groups.any { group ->
-                group.type == androidx.media3.common.C.TRACK_TYPE_TEXT && group.isSupported &&
-                    (0 until group.length).any { i ->
-                        val f = group.getTrackFormat(i)
-                        com.lumora.player.PortugueseSubtitleLanguage.rank(f.language, f.label) < Int.MAX_VALUE
-                    }
-            }) {
+        val newlyAvailablePortuguese = player.currentTracks.bestSupportedPortugueseText()
+        if (newlyAvailablePortuguese != null) {
+            playerManager.cancelPendingPortugueseSubtitleSelection()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false).build()
+                .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(newlyAvailablePortuguese).build()
             return@launch
         }
         val sessionSubtitle = DownloadedSubtitle(
@@ -375,9 +406,7 @@ internal fun MainActivity.showSubtitleSearchDialog() {
         return
     }
     // Manual selection takes precedence over any automatic background subtitle lookup.
-    autoSubtitleAttempted = autoSubtitleSession
-    autoSubtitleJob?.cancel()
-    autoSubtitleJob = null
+    suppressAutomaticSubtitleSelection()
 
     val container = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -495,6 +524,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
     progress.show()
 
     val playKey = nowPlayingChannel?.playbackSourceIdentity()
+    val generation = autoSubtitleSession
     val job = scope.launch {
         val directory = SubtitleFiles.directory(this@applySubtitleHit)
         val file = withContext(Dispatchers.IO) {
@@ -509,7 +539,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
         // was opened over (a failover, a version switch), and pinning a subtitle then would
         // put it on the wrong title.
         val playing = nowPlayingChannel ?: return@launch
-        if (playing.playbackSourceIdentity() != playKey) return@launch
+        if (!isPlayerVisible || autoSubtitleSession != generation || playing.playbackSourceIdentity() != playKey) return@launch
 
         val session = DownloadedSubtitle(
             original = file,
@@ -519,6 +549,7 @@ private fun MainActivity.applySubtitleHit(hit: SubtitleHit) {
             languageCode = hit.languageCode
         )
         downloadedSubtitle = session
+        playerManager.subtitleSessionPreference.chooseTrack(hit.languageCode, session.label.take(60))
         // The user just asked for this subtitle by name - turn text tracks on so the next
         // play of anything keeps honouring the setting they clearly want.
         prefs.edit().putBoolean(PREF_SUBTITLES_ENABLED, true).apply()
@@ -557,6 +588,7 @@ internal fun MainActivity.showSubtitleOffsetDialog() {
 private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
     val session = downloadedSubtitle ?: return
     if (offsetMs == session.offsetMs) return
+    val generation = autoSubtitleSession
     scope.launch {
         val shifted = if (offsetMs == 0) {
             session.original
@@ -567,6 +599,7 @@ private fun MainActivity.applySubtitleOffset(offsetMs: Int) {
             com.lumora.ui.LumoraToast.makeText(this@applySubtitleOffset, getString(R.string.subs_sync_unsupported), Toast.LENGTH_SHORT).show()
             return@launch
         }
+        if (!isPlayerVisible || autoSubtitleSession != generation || downloadedSubtitle !== session) return@launch
         session.current = shifted
         session.offsetMs = offsetMs
         playerManager.setPinnedSubtitles(listOf(session.toExternalSubtitle()))

@@ -2168,6 +2168,13 @@ internal fun MainActivity.showProviderSettings() {
         getString(R.string.sett_subtitles_caption),
         PREF_SUBTITLES_ENABLED
     ))
+    filtersPane.addView(dubCheckBoxRow(
+        getString(R.string.sett_auto_next_episode),
+        getString(R.string.sett_auto_next_episode_caption),
+        PREF_AUTO_NEXT_EPISODE,
+        default = true,
+        onToggle = { enabled -> if (!enabled) cancelUpNext() }
+    ))
     // Live TV rail order: the provider's own vs A-Z. Rebuild the rows immediately, so the
     // rail behind the Settings dialog carries the new order the moment the tick changes -
     // but only while Live TV is the active tab, since rebuildCategoriesForActiveTab()

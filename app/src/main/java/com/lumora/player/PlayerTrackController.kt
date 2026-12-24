@@ -8,7 +8,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import java.util.Locale
 
-data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean)
+data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean, val language: String? = null, val label: String? = null)
 
 /** Bitrate label for the video picker. Locale.ROOT (see [PlayerTrackController]'s
  *  buildVideoTrackName) so the decimal separator is always "." - the display name doubles
@@ -59,18 +59,20 @@ class PlayerTrackController {
     }
 
     /** Pass null to turn subtitles off. */
-    fun selectSubtitleTrack(player: ExoPlayer, trackId: String?) {
+    fun selectSubtitleTrack(player: ExoPlayer, trackId: String?): Boolean {
         if (trackId == null) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .build()
-            return
+            return true
         }
+        val override = findOverride(player.currentTracks, C.TRACK_TYPE_TEXT, trackId) ?: return false
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(override)
             .build()
-        selectTrack(player, C.TRACK_TYPE_TEXT, trackId)
+        return true
     }
 
     private fun selectTrack(player: ExoPlayer, trackType: Int, trackId: String) {
@@ -84,6 +86,7 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
                 if (trackKey(group.mediaTrackGroup.id, i) == trackId) {
                     return TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
                 }
@@ -97,11 +100,14 @@ class PlayerTrackController {
         for (group in tracks.groups) {
             if (group.type != trackType) continue
             for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
                 result.add(
                     PlayerTrack(
                         id = trackKey(group.mediaTrackGroup.id, i),
                         name = buildTrackName(group.getTrackFormat(i), i),
-                        isSelected = group.isTrackSelected(i)
+                        isSelected = group.isTrackSelected(i),
+                        language = group.getTrackFormat(i).language,
+                        label = group.getTrackFormat(i).label
                     )
                 )
             }
@@ -117,12 +123,14 @@ class PlayerTrackController {
                 val format = group.getTrackFormat(i)
                 // Unsupported renditions (no decoder) can't play - listing them only
                 // offers a choice that immediately errors.
-                if (!group.isSupported) continue
+                if (!group.isTrackSupported(i)) continue
                 result.add(
                     PlayerTrack(
                         id = trackKey(group.mediaTrackGroup.id, i),
                         name = buildVideoTrackName(format, i),
-                        isSelected = group.isTrackSelected(i)
+                        isSelected = group.isTrackSelected(i),
+                        language = group.getTrackFormat(i).language,
+                        label = group.getTrackFormat(i).label
                     )
                 )
             }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
@@ -30,7 +31,7 @@ object SubtitleFiles {
     /** Subtitle files are text; this bounds a wrong URL, not a legitimate file. */
     private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 
-    private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa", "sub")
+    private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass", "ssa")
 
     /** Matches both `HH:MM:SS,mmm` (SRT) and `HH:MM:SS.mmm` / `MM:SS.mmm` (WebVTT). */
     private val TIMESTAMP_REGEX = Regex("""(?:(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[,.](\d{3}))""")
@@ -68,17 +69,21 @@ object SubtitleFiles {
      */
     suspend fun shift(source: File, offsetMs: Int): File? = withContext(Dispatchers.IO) {
         runCatching {
+            if (source.extension.lowercase(Locale.ROOT) !in setOf("srt", "vtt")) return@runCatching null
             val text = source.readText(Charsets.UTF_8).removePrefix("\uFEFF")
             var replaced = false
-            val shifted = TIMESTAMP_REGEX.replace(text) { match ->
-                val hours = match.groupValues[1].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
-                val minutes = match.groupValues[2].toIntOrNull() ?: 0
-                val seconds = match.groupValues[3].toIntOrNull() ?: 0
-                val millis = match.groupValues[4].toIntOrNull() ?: 0
-                val originalMs = ((hours * 60L + minutes) * 60L + seconds) * 1000L + millis
-                val targetMs = (originalMs + offsetMs).coerceAtLeast(0L)
-                replaced = true
-                formatTimestamp(targetMs, separator = if (match.value.contains(',')) ',' else '.')
+            val cueLine = Regex("""(?m)^[ \t]*\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}[ \t]+-->[ \t]+\d{1,2}:\d{2}(?::\d{2})?[,.]\d{3}[^\r\n]*""")
+            val shifted = cueLine.replace(text) { cue ->
+                TIMESTAMP_REGEX.replace(cue.value) { match ->
+                    val hours = match.groupValues[1].takeIf { it.isNotBlank() }?.toIntOrNull() ?: 0
+                    val minutes = match.groupValues[2].toIntOrNull() ?: 0
+                    val seconds = match.groupValues[3].toIntOrNull() ?: 0
+                    val millis = match.groupValues[4].toIntOrNull() ?: 0
+                    val originalMs = ((hours * 60L + minutes) * 60L + seconds) * 1000L + millis
+                    val targetMs = (originalMs + offsetMs).coerceAtLeast(0L)
+                    replaced = true
+                    formatTimestamp(targetMs, separator = if (match.value.contains(',')) ',' else '.')
+                }
             }
             // No timestamps at all means the regex never matched - not a subtitle format this
             // can move, so don't produce a file identical to the original and call it synced.
@@ -92,6 +97,7 @@ object SubtitleFiles {
     /** Container MIME Media3's subtitle parser keys off. */
     fun mimeTypeFor(file: File): String = when (file.extension.lowercase()) {
         "vtt" -> MimeTypes.TEXT_VTT
+        "ass", "ssa" -> MimeTypes.TEXT_SSA
         else -> MimeTypes.APPLICATION_SUBRIP
     }
 
@@ -100,7 +106,7 @@ object SubtitleFiles {
         val minutes = (totalMs / 60_000) % 60
         val seconds = (totalMs / 1000) % 60
         val millis = totalMs % 1000
-        return "%02d:%02d:%02d%c%03d".format(hours, minutes, seconds, separator, millis)
+        return "%02d:%02d:%02d%c%03d".format(Locale.ROOT, hours, minutes, seconds, separator, millis)
     }
 
     private fun isZip(bytes: ByteArray): Boolean =
@@ -155,7 +161,9 @@ object SubtitleFiles {
     private fun writeFile(bytes: ByteArray, hit: SubtitleHit, directory: File): File {
         val extension = when {
             hit.format.equals("vtt", ignoreCase = true) -> "vtt"
-            hit.url.endsWith(".vtt", ignoreCase = true) -> "vtt"
+            hit.url.substringBefore('?').endsWith(".vtt", ignoreCase = true) -> "vtt"
+            hit.format.equals("ass", ignoreCase = true) || hit.url.substringBefore('?').endsWith(".ass", ignoreCase = true) -> "ass"
+            hit.format.equals("ssa", ignoreCase = true) || hit.url.substringBefore('?').endsWith(".ssa", ignoreCase = true) -> "ssa"
             else -> "srt"
         }
         val target = File(directory, "sub_${System.currentTimeMillis()}.$extension")

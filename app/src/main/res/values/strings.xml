@@ -647,4 +647,6 @@
     <string name="sx_first_half">%1$s (1st half)</string>
     <string name="sx_second_half">%1$s (2nd half)</string>
     <string name="nav_sports">Sports</string>
+    <string name="sett_auto_next_episode">Automatically play next episode</string>
+    <string name="sett_auto_next_episode_caption">Show a countdown and start the next episode automatically. Manual Next remains available when off.</string>
 </resources>

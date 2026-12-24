@@ -558,6 +558,8 @@ internal fun MainActivity.clearDigitBuffer() {
 
 // ── Up Next / Auto-Advance ────────────────────
 internal fun MainActivity.checkUpNextTrigger() {
+    if (!prefs.getBoolean(PREF_AUTO_NEXT_EPISODE, true)) return
+    if (binding.controlsOverlay.isShown && binding.controlsOverlay.hasFocus()) return
     if (upNextActive) return // already showing
     if (upNextDismissed) return // refused for this episode - see the field's kdoc
     if (!playerManager.isPlaying) return
@@ -588,6 +590,8 @@ internal fun MainActivity.checkUpNextTrigger() {
 }
 
 internal fun MainActivity.showUpNextOverlay() {
+    if (!prefs.getBoolean(PREF_AUTO_NEXT_EPISODE, true)) return
+    if (binding.controlsOverlay.isShown && binding.controlsOverlay.hasFocus()) return
     upNextActive = true
     upNextCountdown = MainActivity.UP_NEXT_COUNTDOWN_SECONDS
     binding.upNextOverlay.text = upNextPillText()
@@ -650,6 +654,10 @@ internal fun MainActivity.advanceToNextEpisode(): Boolean {
 }
 
 internal fun MainActivity.executeUpNextAdvance() {
+    if (!prefs.getBoolean(PREF_AUTO_NEXT_EPISODE, true)) {
+        cancelUpNext()
+        return
+    }
     if (!advanceToNextEpisode()) cancelUpNext()
 }
 
@@ -774,7 +782,6 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     // upNextActive - leaving it set with the card gone kept every upNextActive guard in
     // onKeyDown active (the bar's keys dead) and parked the countdown.
     if (upNextActive) dismissUpNext()
-    if (binding.controlsOverlay.visibility != View.VISIBLE) playerControlsPinned = false
     binding.controlsOverlay.visibility = View.VISIBLE
     syncLiveTelemetryVisibility()
     // Cheap re-link (~10 children) each reveal, so the row is never navigated with a chain
@@ -806,18 +813,16 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     refreshPlayerControlsTimeout()
 }
 
-/** Idle fullscreen reveals disappear, but paused playback and deliberate D-pad navigation
- *  stay visible. Explicit Back closes the bar so controls never obstruct video indefinitely. */
+/** Every D-pad action restarts the idle timer; paused playback remains visible. */
 internal fun MainActivity.refreshPlayerControlsTimeout() {
     mainHandler.removeCallbacks(hideControlsRunnable)
     if (isPlayerVisible && binding.controlsOverlay.visibility == View.VISIBLE &&
-        !playerControlsPinned && playerManager.playWhenReady
+        playerManager.playWhenReady
     ) mainHandler.postDelayed(hideControlsRunnable, 12_000L)
 }
 
 internal fun MainActivity.hideControls() {
     mainHandler.removeCallbacks(hideControlsRunnable)
-    playerControlsPinned = false
     binding.controlsOverlay.visibility = View.GONE
     syncLiveTelemetryVisibility()
     // Bar gone - Up Next can come back, and its countdown resumes where it paused
