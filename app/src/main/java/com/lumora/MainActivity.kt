@@ -482,6 +482,15 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setApplicationLocales(locales)
     }
 
+    /** The chosen language has to be known before the first view exists. Applied in onCreate it
+     *  made Android throw the finished screen away and build all of it again on every launch. */
+    override fun attachBaseContext(newBase: Context) {
+        val code = newBase.getSharedPreferences("iptv_prefs", Context.MODE_PRIVATE)
+            .getString(PREF_UI_LANGUAGE, "system") ?: "system"
+        applyUiLanguageOverride(code)
+        super.attachBaseContext(newBase)
+    }
+
     internal lateinit var playerDiagnostics: PlayerDiagnostics
     internal lateinit var database: LumoraDatabase
     internal lateinit var speedController: com.lumora.player.playback.PlaybackSpeedController
