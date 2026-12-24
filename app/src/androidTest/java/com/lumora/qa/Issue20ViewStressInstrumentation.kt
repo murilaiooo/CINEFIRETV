@@ -53,6 +53,16 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                 resultCode = Activity.RESULT_OK
                 return
             }
+            if (mode == "jsplugins") {
+                val run = org.junit.runner.JUnitCore.runClasses(
+                    com.lumora.plugin.js.JsPluginEngineTest::class.java,
+                    com.lumora.plugin.js.HostExceptionPropagationTest::class.java
+                )
+                val failures = run.failures.joinToString("; ") { "${it.testHeader}: ${it.message}" }
+                result.putString("summary", "ran=${run.runCount} skipped=${run.ignoreCount} failed=${run.failureCount} $failures")
+                if (run.wasSuccessful()) resultCode = Activity.RESULT_OK
+                return
+            }
             check(mode == "navigation" || mode == "backup" || mode in FOCUS_MODES) { "Unsupported testMode: $mode" }
             val expectedPackage = if (mode == "catalogsourcefree") "com.lumora.catalogqa" else if (mode == "backup" || mode == "empty") "com.lumora.qa" else "com.lumora.debug"
             check(targetContext.packageName == expectedPackage) {

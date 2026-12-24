@@ -45,6 +45,11 @@ android {
     namespace = "com.lumora"
     compileSdk = 36
 
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
     defaultConfig {
         applicationId = "com.lumora"
         minSdk = 25
@@ -304,6 +309,9 @@ dependencies {
     // Tests
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // The plugin engine tests (src/sharedTest) also run on the emulator, with the real library.
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // Real org.json on the unit-test classpath. The mockable android.jar's org.json is a stub
     // that throws "not mocked" the moment a test touches it, which would make every provider
     // parser untestable - and those parsers read three different response shapes from two

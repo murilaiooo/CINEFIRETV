@@ -299,7 +299,7 @@ class JsPluginEngine(
         if (!scriptSlots.tryAcquire()) { finished.set(true); return ScriptOutcome.TimedOut }
         val executor = Executors.newSingleThreadExecutor()
         return try {
-            withTimeoutOrNull(timeoutMs) {
+            val outcome: ScriptOutcome = withTimeoutOrNull(timeoutMs) {
                 suspendCancellableCoroutine { cont ->
                     executor.execute {
                         val outcome: ScriptOutcome = try {
@@ -333,11 +333,26 @@ class JsPluginEngine(
                     }
                 }
             } ?: ScriptOutcome.TimedOut
+            // Reports are posted to the main thread. A script that reports and returns at once used
+            // to lose them: the run was marked finished before the queue got to them.
+            if (outcome !is ScriptOutcome.TimedOut) deliverPendingReports()
+            outcome
         } finally {
             // Whether the script finished or timed out, the run is over from the caller's
             // perspective: flag it so onMain drops any callback the (still-running, in the
             // timeout case) executor thread reports afterwards.
             finished.set(true)
+        }
+    }
+
+    /** Returns once every report posted so far has reached its callback. */
+    private suspend fun deliverPendingReports() {
+        // No Looper in plain JVM tests, where callbacks run directly.
+        if (runCatching { Looper.getMainLooper() }.getOrNull() == null) return
+        withTimeoutOrNull(REPORT_DELIVERY_MS) {
+            suspendCancellableCoroutine<Unit> { cont ->
+                mainHandler.post { runCatching { cont.resume(Unit) } }
+            }
         }
     }
 
@@ -435,6 +450,7 @@ class JsPluginEngine(
     }
 
     companion object {
+        private const val REPORT_DELIVERY_MS = 2_000L
         private const val TAG = "PluginEngine"
         private val scriptSlots = java.util.concurrent.Semaphore(4,true)
         private const val MANIFEST_PROBE_TIMEOUT_MS = 5_000L

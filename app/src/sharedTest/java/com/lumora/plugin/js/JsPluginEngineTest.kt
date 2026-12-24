@@ -12,32 +12,17 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 class JsPluginEngineTest {
 
-    companion object {
-        // wrapper-java ships no prebuilt desktop-JVM native lib (only wrapper-android bundles a
-        // prebuilt .so, for Android ABIs), so these tests need a locally-built one to actually
-        // execute:
-        //   git clone --recursive https://github.com/HarlonWang/quickjs-wrapper.git
-        //   cd quickjs-wrapper/wrapper-java
-        //   cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_MAKE_PROGRAM=ninja -G Ninja -S ./src/main -B ./build/cmake
-        //   cmake --build ./build/cmake --target quickjs-java-wrapper -j 4
-        // then run with:
-        //   ./gradlew :app:testDebugUnitTest --tests "com.lumora.plugin.js.*" \
-        //     -Dtest.quickjs.so=/path/to/quickjs-wrapper/wrapper-java/build/cmake/libquickjs-java-wrapper.so
-        // Without the property, these tests fail with QuickJSException ("so library must be
-        // initialized"). Real device/emulator runs (Android instrumented tests) need no setup
-        // since wrapper-android bundles the .so.
-        init {
-            System.getProperty("test.quickjs.so")?.let { System.load(it) }
-        }
-    }
+    @Before
+    fun library() = QuickJsForTests.require()
 
     @Test
-    fun `discover reports progress and a valid candidate`() = runBlocking {
+    fun discover_reports_progress_and_a_valid_candidate() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             PLUGIN = { id: "test.discover", label: "Test", capabilities: ["provider_discovery"] };
@@ -63,7 +48,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `candidates with unsupported type or non-http url are dropped`() = runBlocking {
+    fun candidates_with_unsupported_type_or_non_http_url_are_dropped() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function discover(host) {
@@ -77,7 +62,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `discover throwing maps to a Failed result`() = runBlocking {
+    fun discover_throwing_maps_to_a_Failed_result() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = "function discover(host) { throw new Error(\"boom\"); }"
         val result = engine.runDiscovery(script)
@@ -86,7 +71,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `discover propagates the script's own return value as the finished message`() = runBlocking {
+    fun discover_propagates_the_script_s_own_return_value_as_the_finished_message() = runBlocking {
         // Regression: runDiscovery used to hardcode DiscoveryResult.Finished(null), discarding
         // whatever specific reason discover() returned (e.g. "No credentials found in pastes")
         // and leaving the UI to always show a generic "Nothing found" instead.
@@ -98,7 +83,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `a throwing onResult callback does not abort the rest of the search`() = runBlocking {
+    fun a_throwing_onResult_callback_does_not_abort_the_rest_of_the_search() = runBlocking {
         // Regression: onResult/onCandidate/onProgress used to be called synchronously from the
         // JS engine's background executor thread straight into caller UI code that assumes the
         // main thread. A caller callback throwing (as real Android view code does off the main
@@ -126,7 +111,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `httpGet on a malformed url reports status 0 instead of throwing`() = runBlocking {
+    fun httpGet_on_a_malformed_url_reports_status_0_instead_of_throwing() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function search(host, query, year, season, episode) {
@@ -140,7 +125,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `httpGet on an unreachable host reports status 0 instead of throwing`() = runBlocking {
+    fun httpGet_on_an_unreachable_host_reports_status_0_instead_of_throwing() = runBlocking {
         // Port 1 on loopback: nothing listens there, so this fails fast with a real IOException
         // (connection refused) rather than a timeout - exercises the network-failure path of
         // JsHostImpl.httpGet distinctly from the malformed-URL path above.
@@ -157,7 +142,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `search calls host httpGet and reports a result`() = runBlocking {
+    fun search_calls_host_httpGet_and_reports_a_result() = runBlocking {
         val server = MockWebServer()
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         server.start()
@@ -186,7 +171,25 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `httpGet honours a per-request timeoutMs`() = runBlocking {
+    fun results_reported_just_before_returning_are_never_lost() = runBlocking {
+        val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
+        val script = """
+            function search(host) {
+                for (let i = 0; i < 5; i++) host.reportResult({ title: "T" + i, token: "t" + i });
+                return "done";
+            }
+        """.trimIndent()
+        repeat(20) {
+            // A busy screen, as when the results dialog is being drawn. No main thread in JVM runs.
+            runCatching { android.os.Handler(android.os.Looper.getMainLooper()).post { Thread.sleep(100) } }
+            val results = java.util.Collections.synchronizedList(mutableListOf<TorrentResult>())
+            engine.runSearch(script, "q", null, null, null, onResult = { results.add(it) })
+            assertEquals(5, results.size)
+        }
+    }
+
+    @Test
+    fun httpGet_honours_a_per_request_timeoutMs() = runBlocking {
         // A discovery script probing many dead providers can pass a deadline instead of waiting
         // out the shared client's 30s connect / 60s read timeouts for each one. The untimed call
         // against the same delayed endpoint is the control: it must still succeed.
@@ -212,7 +215,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `httpGetAll honours per-request timeoutMs and keeps input order`() = runBlocking {
+    fun httpGetAll_honours_per_request_timeoutMs_and_keeps_input_order() = runBlocking {
         val server = MockWebServer()
         // Dispatcher, not enqueue order: the two requests are submitted concurrently, and
         // MockWebServer serves queued responses in arrival order - whichever request won the
@@ -247,7 +250,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `resolve returns a validated stream url`() = runBlocking {
+    fun resolve_returns_a_validated_stream_url() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """
             function resolve(host, token, season, episode) {
@@ -260,7 +263,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `resolve rejects a non-http url`() = runBlocking {
+    fun resolve_rejects_a_non_http_url() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """function resolve(host, token, season, episode) { return "file:///etc/passwd"; }"""
         val outcome = engine.resolve(script, "abc123", null, null)
@@ -268,7 +271,7 @@ class JsPluginEngineTest {
     }
 
     @Test
-    fun `probeManifest reads the PLUGIN object`() = runBlocking {
+    fun probeManifest_reads_the_PLUGIN_object() = runBlocking {
         val engine = JsPluginEngine(OkHttpClient(), loadQuickJsLibrary = {})
         val script = """PLUGIN = { id: "anime.senshi", label: "Anime", capabilities: ["stream_search"] };"""
         val manifest = engine.probeManifest(script)

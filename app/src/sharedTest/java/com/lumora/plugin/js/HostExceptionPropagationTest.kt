@@ -5,6 +5,7 @@ import com.whl.quickjs.wrapper.JSCallFunction
 import com.whl.quickjs.wrapper.QuickJSContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -15,14 +16,11 @@ import org.junit.Test
  */
 class HostExceptionPropagationTest {
 
-    companion object {
-        init {
-            System.getProperty("test.quickjs.so")?.let { System.load(it) }
-        }
-    }
+    @Before
+    fun library() = QuickJsForTests.require()
 
     @Test
-    fun `a Kotlin exception thrown inside a host function is not catchable by JS try-catch`() {
+    fun a_Kotlin_exception_thrown_inside_a_host_function_is_not_catchable_by_JS_try_catch() {
         val context = QuickJSContext.create()
         try {
             context.getGlobalObject().setProperty(
