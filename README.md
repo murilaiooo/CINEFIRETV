@@ -59,7 +59,7 @@ Requires JDK 17 or later and the Android SDK.
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-Some plugin-engine tests need the native QuickJS library for the host system. `tools/test-quickjs-windows.ps1` prepares it on Windows.
+The plugin-engine tests need the QuickJS native library. They are skipped on a computer without it and run on an Android emulator instead (`-e testMode jsplugins`).
 
 `tools/build-verified-release-win.cmd` runs the unit tests and builds the signed release. Signing material is read from local files that Git ignores. Service keys enter an APK only with `-PembedServiceKeys=true`, and an APK built that way must never be published.
 

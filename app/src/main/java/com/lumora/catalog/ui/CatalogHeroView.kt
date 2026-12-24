@@ -123,6 +123,11 @@ internal class CatalogHeroView(
             title.text = context.getString(R.string.catalog_loading)
             title.textSize = 20f
             title.visibility = View.VISIBLE
+            // This view may still hold the title of the section just left.
+            for (picture in listOf(shown, incoming, logo)) images.clear(picture)
+            logo.visibility = View.GONE
+            meta.visibility = View.GONE
+            plot.visibility = View.GONE
         }
         if (marks.childCount != value.items.size) {
             marks.removeAllViews()

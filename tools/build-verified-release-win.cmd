@@ -11,5 +11,5 @@ set "PATH=%JAVA_HOME%\bin;%PATH%"
 rem Stable Windows build profile verified with Android 9 / Fire OS 7 release 5821.
 rem Retain a 3 GB heap for R8/Kotlin. Lower values failed release compilation.
 set "JAVA_TOOL_OPTIONS=-XX:+UseParallelGC -XX:ActiveProcessorCount=2 -XX:UseAVX=0"
-call gradlew.bat --no-daemon --max-workers=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleRelease
+call "%CD%\gradlew.bat" --no-daemon --max-workers=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleRelease
 exit /b %errorlevel%

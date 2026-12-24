@@ -1,3 +1,27 @@
+## CINEFIRETV 10.1.0 (10100) — 2026-12-24
+
+### New
+- The app looks for new versions on this repository's releases and offers the update, on its own or from Settings. An update is accepted only when it carries the same package and signature, so playlists, providers and settings stay in place.
+- Live TV opens on recent channels, with cleaner channel names and categories in Portuguese.
+- Continue Watching resumes directly at the saved position. A failed source offers another one first.
+
+### Faster
+- The first content appears sooner because channel shelves and catalogue pages are kept on disk between sessions. On the test emulator (debug build) it went from 2.5–5.4 s to 1.5–1.6 s.
+- The player leaves a silent source after 6 to 9 seconds, except the one that last worked for that title.
+
+### Remote control
+- One press per row, exact focus after Back in Home, Films, Series, Search, Live TV and filters.
+- Right at the end of a line of search results continues on the next line.
+- A quick move to Live TV right after opening is no longer undone when the catalogue finishes loading.
+
+### Fixes
+- Sources found by a plugin just before its script ended could be lost. They now always reach the screen.
+- Search keeps the viewer's own titles and the better-known ones ahead of obscure titles with a similar name, and ignores accents, spaces and hyphens.
+- Portuguese texts reviewed; readable names for audio and subtitle tracks.
+
+### Public builds
+- Published APKs contain no service keys and no bundled link lists. Keys can be typed in Settings.
+
 ## CINEFIRETV 10.0.3 (10003) — 2026-11-09
 
 - Recover gracefully when an IPTV playlist advances beyond the position currently held in the live player (Media3 `ERROR_CODE_BEHIND_LIVE_WINDOW`). Seek to the live window's valid default position and prepare without restarting the app.
