@@ -778,7 +778,10 @@ internal fun MainActivity.navigateChannel(dir: Int) {
         return
     }
     val playing = nowPlayingChannel
-    val list = if (playing?.mediaType == com.lumora.model.MediaType.LIVE) {
+    // A film has no neighbour. Falling through to the active tab's list once turned "next" on a
+    // film opened from Home into a random live channel.
+    if (playing != null && playing.mediaType != com.lumora.model.MediaType.LIVE) return
+    val list = if (playing != null) {
         // Search/Home can open a live channel while a VOD tab is active. Use the
         // original live category and exact current identity, never that tab index.
         val visible = liveChannels
@@ -809,6 +812,10 @@ internal fun MainActivity.showControls(takeFocus: Boolean = true) {
     // upNextActive - leaving it set with the card gone kept every upNextActive guard in
     // onKeyDown active (the bar's keys dead) and parked the countdown.
     if (upNextActive) dismissUpNext()
+    val hasNeighbours = nowPlayingChannel?.mediaType == com.lumora.model.MediaType.LIVE ||
+        (currentEpisodeQueueIndex >= 0 && currentEpisodeQueue.size > 1)
+    binding.btnPrevChannel.visibility = if (hasNeighbours) View.VISIBLE else View.GONE
+    binding.btnNextChannel.visibility = if (hasNeighbours) View.VISIBLE else View.GONE
     binding.controlsOverlay.visibility = View.VISIBLE
     syncLiveTelemetryVisibility()
     // Cheap re-link (~10 children) each reveal, so the row is never navigated with a chain

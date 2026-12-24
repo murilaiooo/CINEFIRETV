@@ -2076,8 +2076,9 @@ internal fun MainActivity.showTrackPicker(isAudio: Boolean) {
             trackController.selectSubtitleTrack(player, null)
         }
     }
-    tracks.forEach { track ->
-        labels.add(track.name)
+    val trackNames = com.lumora.player.TrackNames.forPicker(tracks, getString(R.string.list_track))
+    tracks.forEachIndexed { index, track ->
+        labels.add(trackNames[index])
         actions.add {
             if (isAudio) trackController.selectAudioTrack(player, track.id)
             else {

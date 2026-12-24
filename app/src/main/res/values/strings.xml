@@ -681,4 +681,5 @@
     <string name="player_trying_source">%1$s\nTrying source %2$d</string>
     <string name="play_other_source">Other source</string>
     <string name="play_back_short">Back</string>
+    <string name="list_track">Track</string>
 </resources>

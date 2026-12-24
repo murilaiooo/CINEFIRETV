@@ -90,7 +90,10 @@ internal fun MainActivity.updateSkipSegmentUi() {
         activeSkipSegment = null
         return
     }
-    if (channel.mediaType == MediaType.LIVE || currentSkipSegments.isEmpty()) {
+    // Before the picture is up the position reads 0, which sits inside most intros.
+    val showing = playerManager.duration > 0 &&
+        playerManager.getExoPlayer().playbackState == androidx.media3.common.Player.STATE_READY
+    if (channel.mediaType == MediaType.LIVE || currentSkipSegments.isEmpty() || !showing) {
         if (binding.btnSkipSegment.visibility != View.GONE) binding.btnSkipSegment.visibility = View.GONE
         activeSkipSegment = null
         return
@@ -135,6 +138,11 @@ internal fun MainActivity.updateSkipSegmentUi() {
     // is a taste call, not a convenience - both stay manual button presses.
     if (prefs.getBoolean(PREF_SKIP_AUTO, false) && (segment.type == "intro" || segment.type == "recap")) {
         performSkipSegment(segment)
+        // Announced only here: after a press the viewer already knows, and the notice would
+        // cover the controls that just appeared.
+        com.lumora.ui.LumoraToast.makeText(
+            this, getString(R.string.skip_skipped, skipSegmentNoun(segment.type)), Toast.LENGTH_SHORT
+        ).show()
     }
 }
 
@@ -176,11 +184,6 @@ private fun MainActivity.performSkipSegment(segment: SkipSegment) {
     val target = if (duration > 0) end.coerceAtMost(duration - 1000L) else end
     playerManager.seekTo(target.coerceAtLeast(0L))
     showControls()
-    com.lumora.ui.LumoraToast.makeText(
-        this,
-        getString(R.string.skip_skipped, skipSegmentNoun(segment.type)),
-        Toast.LENGTH_SHORT
-    ).show()
 }
 
 /** Button label for a segment type. Unknown types (IntroDB adds one, or a type this build

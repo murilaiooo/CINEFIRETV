@@ -8,7 +8,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import java.util.Locale
 
-data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean, val language: String? = null, val label: String? = null)
+data class PlayerTrack(val id: String, val name: String, val isSelected: Boolean, val language: String? = null, val label: String? = null, val channels: Int = 0)
 
 /** Bitrate label for the video picker. Locale.ROOT (see [PlayerTrackController]'s
  *  buildVideoTrackName) so the decimal separator is always "." - the display name doubles
@@ -107,7 +107,8 @@ class PlayerTrackController {
                         name = buildTrackName(group.getTrackFormat(i), i),
                         isSelected = group.isTrackSelected(i),
                         language = group.getTrackFormat(i).language,
-                        label = group.getTrackFormat(i).label
+                        label = group.getTrackFormat(i).label,
+                        channels = group.getTrackFormat(i).channelCount
                     )
                 )
             }

@@ -409,6 +409,14 @@ internal class StreamResolver(
             clearWatch()
             val listener = object : androidx.media3.common.Player.Listener {
                 override fun onRenderedFirstFrame() = confirmPlayback()
+                override fun onPositionDiscontinuity(oldPosition: androidx.media3.common.Player.PositionInfo,
+                                                     newPosition: androidx.media3.common.Player.PositionInfo, reason: Int) {
+                    // The viewer jumping around a film that already plays is not a stalled source.
+                    val armed = watchdog ?: return
+                    if (reason != androidx.media3.common.Player.DISCONTINUITY_REASON_SEEK || !activity.sourceAttemptHasFrame) return
+                    activity.mainHandler.removeCallbacks(armed)
+                    activity.mainHandler.postDelayed(armed, STALL_TIMEOUT_MS)
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     // STATE_READY as well as a rendered frame: an audio-only or still-image stream
                     // never renders one, and is not a stall.
