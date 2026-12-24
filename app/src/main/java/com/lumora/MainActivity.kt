@@ -965,6 +965,16 @@ class MainActivity : AppCompatActivity() {
     internal var lastFindSourcesFor: Any? = null
     /** A new source search supersedes all callbacks and retry watchdogs from older searches. */
     internal var findSearchEpoch: Long = 0L
+    internal var activeSourceSearch: kotlinx.coroutines.Job? = null
+    internal var cancelSourceResolution: (() -> Unit)? = null
+    internal var sourceAttemptGeneration: Long = 0
+    internal var sourceAttemptHasFrame = false
+    internal var sourceAttemptStartedElapsed = 0L
+    internal var sourceAttemptFirstFrameMs = 0L
+    internal var sourceAttemptStallMs = 0L
+    internal var sourceAttemptBufferStarted = 0L
+    internal var sourceTrialActive = false
+    internal var sourcePreviousMedia: androidx.media3.common.MediaItem? = null
     /** The item/season/episode the search was run for: what a manual source pick re-resolves
      *  from, so it starts the same episode the search found sources for. */
     internal var lastFindItem: Channel? = null

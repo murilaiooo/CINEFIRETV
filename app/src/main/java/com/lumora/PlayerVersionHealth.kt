@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withPermit
 
 /**
  * The in-player Versions menus use exactly the same evidence as Find Sources:
- * green = recent media bytes or real playback, red = confirmed failure, yellow =
+ * green = recent real playback, red = confirmed failure, yellow =
  * unverified. Never infer green from the mere presence of a URL or source title.
  */
 internal data class VersionHealthEntry(
@@ -79,7 +79,8 @@ internal fun MainActivity.showHealthVersionDialog(
         .setNegativeButton(getString(R.string.cancel), null)
         .create()
     mainHandler.removeCallbacks(hideControlsRunnable)
-    dialog.setOnDismissListener { if (isPlayerVisible) showControls() }
+    val probeJobs = mutableListOf<kotlinx.coroutines.Job>()
+    dialog.setOnDismissListener { probeJobs.forEach { it.cancel() }; if (isPlayerVisible) showControls() }
     dialog.show()
 
     // Small bounded asynchronous checks: the menu is always immediately usable.
@@ -102,8 +103,9 @@ internal fun MainActivity.showHealthVersionDialog(
             channel != null && health.channelNeedsProbe(channel)
         }
         if (!needs) return@forEach
-        scope.launch {
+        probeJobs += scope.launch {
             slots.withPermit {
+                if (!dialog.isShowing) return@withPermit
                 val result = if (source != null) StreamSourceProbe.check(source)
                     else StreamSourceProbe.checkChannel(channel!!)
                 if (!dialog.isShowing || nowPlayingChannel?.playbackSourceIdentity() != session) {

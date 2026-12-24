@@ -91,7 +91,7 @@ class JsPluginEngine(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PluginLog.w(TAG, "UI callback threw: ${e.message}")
+                    PluginLog.d(TAG, "Plugin operation event")
                 }
             }
             // Looper itself is an unmocked Android stub under this project's plain JVM unit tests
@@ -120,12 +120,12 @@ class JsPluginEngine(
         // logcat ring buffer - so at .d they never survive to be read back.
         val host = JsHostImpl(
             client = httpClient,
-            onProgress = { PluginLog.i(TAG, "discover progress: $it"); mainProgress(it) },
+            onProgress = { mainProgress(it) },
             onCandidate = {
-                PluginLog.i(TAG, "discover candidate: type=${it[JsPluginContract.KEY_TYPE]} url=${it[JsPluginContract.KEY_URL]}")
+                PluginLog.d(TAG, "Plugin operation event")
                 mainCandidate(it.toDiscoveredProvider())
             },
-            onLog = { PluginLog.i(TAG, "script: $it") },
+            onLog = { Unit },
         )
         val result = when (val outcome = runScript(JsPluginContract.DISCOVERY_TIMEOUT_MS, host, finished) { context ->
             context.evaluate("$source\ndiscover(host);")
@@ -137,7 +137,7 @@ class JsPluginEngine(
             is ScriptOutcome.Failure -> DiscoveryResult.Failed(outcome.message)
             ScriptOutcome.TimedOut -> DiscoveryResult.Failed("Plugin timed out")
         }
-        PluginLog.i(TAG, "discover() finished: $result")
+        PluginLog.d(TAG, "Plugin operation event")
         return result
     }
 
@@ -150,7 +150,7 @@ class JsPluginEngine(
         onProgress: (String) -> Unit = {},
         onResult: (TorrentResult) -> Unit = {},
     ): SearchResult {
-        PluginLog.i(TAG, "search() start: query=\"$query\" year=$year season=$season episode=$episode")
+        PluginLog.d(TAG, "Plugin operation event")
         val finished = AtomicBoolean(false)
         val mainProgress = onMain(onProgress, finished)
         val mainResult = onMain(onResult, finished)
@@ -160,12 +160,12 @@ class JsPluginEngine(
             year = year,
             season = season,
             episode = episode,
-            onProgress = { PluginLog.d(TAG, "search progress: $it"); mainProgress(it) },
+            onProgress = { mainProgress(it) },
             onResult = {
-                PluginLog.d(TAG, "search result: title=${it[JsPluginContract.KEY_TITLE]} source=${it[JsPluginContract.KEY_SOURCE]}")
+                PluginLog.d(TAG, "Plugin operation event")
                 mainResult(it.toTorrentResult())
             },
-            onLog = { PluginLog.d(TAG, "script: $it") },
+            onLog = { Unit },
         )
         val result = when (val outcome = runScript(JsPluginContract.SEARCH_TIMEOUT_MS, host, finished) { context ->
             context.evaluate("$source\nsearch(host, host.query, host.year, host.season, host.episode);")
@@ -174,7 +174,7 @@ class JsPluginEngine(
             is ScriptOutcome.Failure -> SearchResult.Failed(outcome.message)
             ScriptOutcome.TimedOut -> SearchResult.Failed("Plugin timed out")
         }
-        PluginLog.i(TAG, "search() finished: $result")
+        PluginLog.d(TAG, "Plugin operation event")
         return result
     }
 
@@ -185,7 +185,7 @@ class JsPluginEngine(
             token = token,
             season = season,
             episode = episode,
-            onLog = { PluginLog.d(TAG, "script: $it") },
+            onLog = { Unit },
         )
         // resolve() may return either a bare URL string, or an object
         // { url, headers: {...}, subtitles: [...] } when the stream needs extra request headers
@@ -228,7 +228,7 @@ class JsPluginEngine(
             is ScriptOutcome.Failure -> ResolveResult.Failed(outcome.message)
             ScriptOutcome.TimedOut -> ResolveResult.Failed("Plugin timed out")
         }
-        PluginLog.i(TAG, "resolve() finished: $result")
+        PluginLog.d(TAG, "Plugin operation event")
         return result
     }
 
@@ -243,14 +243,14 @@ class JsPluginEngine(
      * bridge does not round-trip reliably.
      */
     suspend fun scraperSites(source: String): String? {
-        val host = JsHostImpl(client = httpClient, onLog = { PluginLog.d(TAG, "script: $it") })
+        val host = JsHostImpl(client = httpClient, onLog = { Unit })
         val outcome = runScript(JsPluginContract.SITES_TIMEOUT_MS, host) { context ->
             context.evaluate("$source\nsites(host);") as? String
         }
         return when (outcome) {
             is ScriptOutcome.Success -> (outcome.result as? String)?.takeIf { it.isNotBlank() }
             is ScriptOutcome.Failure -> {
-                PluginLog.w(TAG, "sites() failed: ${outcome.message}")
+                PluginLog.d(TAG, "Plugin operation event")
                 null
             }
             ScriptOutcome.TimedOut -> {
@@ -293,6 +293,10 @@ class JsPluginEngine(
         finished: AtomicBoolean = AtomicBoolean(false),
         body: (QuickJSContext) -> Any?,
     ): ScriptOutcome {
+        // A native busy loop is not interruptible by this binding. Never let timed-out
+        // scripts create unlimited native contexts or threads. Hold the permit until
+        // the actual native task exits, not until the caller stops waiting.
+        if (!scriptSlots.tryAcquire()) { finished.set(true); return ScriptOutcome.TimedOut }
         val executor = Executors.newSingleThreadExecutor()
         return try {
             withTimeoutOrNull(timeoutMs) {
@@ -325,6 +329,7 @@ class JsPluginEngine(
                         }
                         runCatching { cont.resume(outcome) }
                         executor.shutdown()
+                        scriptSlots.release()
                     }
                 }
             } ?: ScriptOutcome.TimedOut
@@ -431,6 +436,7 @@ class JsPluginEngine(
 
     companion object {
         private const val TAG = "PluginEngine"
+        private val scriptSlots = java.util.concurrent.Semaphore(4,true)
         private const val MANIFEST_PROBE_TIMEOUT_MS = 5_000L
         /** Cap on sideloaded tracks, same idea as the report caps in [JsPluginContract]. */
         private const val MAX_SUBTITLES = 20

@@ -185,7 +185,7 @@ class JsHostImpl(
                         call.execute().use { resp ->
                             val body = readBoundedBody(resp.body)
                             if (body == null) {
-                                PluginLog.w(TAG, "GET $url aborted: response body exceeded $MAX_RESPONSE_BYTES bytes")
+                                PluginLog.w(TAG, "Response body limit exceeded")
                                 0 to ""
                             } else {
                                 resp.code to body
@@ -240,7 +240,7 @@ class JsHostImpl(
             client.newCall(request)
         }
         call.execute().use { response ->
-            PluginLog.d(TAG, "${request.method} ${request.url} -> ${response.code} (${response.body?.contentLength() ?: -1} bytes)")
+            PluginLog.d(TAG, "Plugin HTTP response: " + response.code)
             val body = readBoundedBody(response.body)
             if (body == null) {
                 return failedResponse(
@@ -263,7 +263,7 @@ class JsHostImpl(
     private fun timeoutOf(raw: Any?): Long? = (raw as? Number)?.toLong()?.takeIf { it > 0 }
 
     private fun failedResponse(context: QuickJSContext, method: String, url: String?, error: Throwable): JSObject {
-        PluginLog.w(TAG, "$method $url failed: ${error.message}")
+        PluginLog.w(TAG, "Plugin HTTP failed: " + error.javaClass.simpleName)
         val obj = context.createNewJSObject()
         obj.setProperty("status", 0)
         obj.setProperty("body", "")

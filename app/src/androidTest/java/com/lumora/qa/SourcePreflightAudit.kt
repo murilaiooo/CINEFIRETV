@@ -42,7 +42,7 @@ internal object SourcePreflightAudit {
             if (result == StreamSourceProbe.Result.AVAILABLE) {
                 health.preflightPassed(source)
                 validated++
-                check(health.status(source) == GREEN) { "Preflight did not turn green: ${titles[i].second}" }
+                check(health.status(source) != GREEN || initial == GREEN) { "Preflight incorrectly turned green: ${titles[i].second}" }
             }
             // A passed remote probe for film A must not turn another film B green.
             val untestedOther = sources.last()

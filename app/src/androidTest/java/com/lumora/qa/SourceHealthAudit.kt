@@ -6,6 +6,7 @@ import com.lumora.FoundSource
 import com.lumora.StreamSourceHealth
 import com.lumora.key
 import com.lumora.familyKey
+import com.lumora.sourceDigest
 import com.lumora.catalog.ImportedMovieSources
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
@@ -32,14 +33,14 @@ internal object SourceHealthAudit {
         val healthForKeys = StreamSourceHealth(activity)
         val localKeys = keysForLibrary.flatMap { channel ->
             val key = healthForKeys.channelKey(channel)
-            listOf("verified:v2:$key", "fail:$key", "probe:v1:$key", "probe_fail:v1:$key")
+            listOf("played3:$key", "failed3:$key", "checked3:$key", "probeFailed3:$key")
         }
         val keys = localKeys + listOf(
-            "verified:v2:${matrix.key()}", "fail:${matrix.key()}",
-            "probe:v1:${matrix.key()}", "probe_fail:v1:${matrix.key()}",
-            "verified:v2:${parasite.key()}", "fail:${parasite.key()}",
-            "probe:v1:${parasite.key()}", "probe_fail:v1:${parasite.key()}",
-            "ok_count:${matrix.familyKey()}", "fail_count:${matrix.familyKey()}",
+            "played3:${matrix.key()}", "failed3:${matrix.key()}",
+            "checked3:${matrix.key()}", "probeFailed3:${matrix.key()}",
+            "played3:${parasite.key()}", "failed3:${parasite.key()}",
+            "checked3:${parasite.key()}", "probeFailed3:${parasite.key()}",
+            "familyAt3:${sourceDigest(matrix.familyKey())}", "familyScore3:${sourceDigest(matrix.familyKey())}",
         )
         val backup = keys.associateWith { prefs.all[it] }
         val now = System.currentTimeMillis()
@@ -54,7 +55,7 @@ internal object SourceHealthAudit {
             check(health.channelKey(localVersion) != health.channelKey(otherEpisode))
             check(health.channelStatus(localVersion, now) == "\uD83D\uDFE1")
             health.channelPreflightPassed(localVersion, now)
-            check(health.channelStatus(localVersion, now) == "\uD83D\uDFE2")
+            check(health.channelStatus(localVersion, now) == "\uD83D\uDFE1")
             check(health.channelStatus(differentVersion, now) == "\uD83D\uDFE1")
             check(health.channelStatus(otherEpisode, now) == "\uD83D\uDFE1")
             health.channelFailed(localVersion, now + 1000)

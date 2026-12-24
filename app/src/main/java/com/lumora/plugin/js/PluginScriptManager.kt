@@ -112,7 +112,7 @@ class PluginScriptManager(
         // source is a harmless no-op: the engine evaluates it and reports a script error
         // ("discover is not defined"), never a crash.
         return runCatching { File(userScriptsDir(), script.fileName).readText() }.getOrElse {
-            PluginLog.w(TAG, "readSource failed for ${script.fileName}: ${it.message}")
+            PluginLog.w(TAG, "Plugin source read failed")
             ""
         }
     }

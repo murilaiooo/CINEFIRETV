@@ -87,7 +87,7 @@ internal object StreamSourceProbe {
             if (!current.contains("#EXT-X-STREAM-INF")) return@repeat
             val variant = firstVariant(current) ?: return Result.UNKNOWN
             currentUrl = resolveUrl(currentUrl, variant) ?: return Result.UNKNOWN
-            when (val response = fetch(currentUrl, headers, maxBytes = 16_384)) {
+            when (val response = fetch(currentUrl, probeHeaders(url,currentUrl,headers), maxBytes = 16_384)) {
                 Response.NotFound -> return Result.UNAVAILABLE
                 Response.Unknown -> return Result.UNKNOWN
                 is Response.Success -> current = response.data.toString(Charsets.UTF_8)
@@ -101,7 +101,7 @@ internal object StreamSourceProbe {
         val init = Regex("""#EXT-X-MAP:.*?URI="([^"]+)"""").find(current)?.groupValues?.get(1)
         if (init != null) {
             val initUrl = resolveUrl(currentUrl, init) ?: return Result.UNKNOWN
-            when (val result = fetch(initUrl, headers, maxBytes = 64)) {
+            when (val result = fetch(initUrl, probeHeaders(url,initUrl,headers), maxBytes = 64)) {
                 Response.NotFound -> return Result.UNAVAILABLE
                 Response.Unknown -> return Result.UNKNOWN
                 is Response.Success -> if (!looksLikeMediaBytes(result.data)) return Result.UNKNOWN
@@ -109,7 +109,7 @@ internal object StreamSourceProbe {
         }
         val segment = firstMediaSegment(current) ?: return Result.UNKNOWN
         val segmentUrl = resolveUrl(currentUrl, segment) ?: return Result.UNKNOWN
-        val videoEvidence = when (val result = fetch(segmentUrl, headers, maxBytes = 64)) {
+        val videoEvidence = when (val result = fetch(segmentUrl, probeHeaders(url,segmentUrl,headers), maxBytes = 64)) {
             Response.NotFound -> Result.UNAVAILABLE
             Response.Unknown -> Result.UNKNOWN
             is Response.Success -> if (looksLikeMediaBytes(result.data)) Result.AVAILABLE else Result.UNKNOWN
@@ -120,7 +120,7 @@ internal object StreamSourceProbe {
         val audioPath = Regex("""#EXT-X-MEDIA:TYPE=AUDIO,[^\r\n]*URI="([^"]+)"""")
             .find(masterText)?.groupValues?.get(1) ?: return Result.AVAILABLE
         val audioUrl = resolveUrl(url, audioPath) ?: return Result.UNKNOWN
-        val audioPlaylist = fetch(audioUrl, headers, maxBytes = 8_192)
+        val audioPlaylist = fetch(audioUrl, probeHeaders(url,audioUrl,headers), maxBytes = 8_192)
         if (audioPlaylist is Response.NotFound) return Result.UNAVAILABLE
         if (audioPlaylist !is Response.Success) return Result.UNKNOWN
         val audioText = audioPlaylist.data.toString(Charsets.UTF_8)
@@ -128,7 +128,7 @@ internal object StreamSourceProbe {
         val audioInit = Regex("""#EXT-X-MAP:.*?URI="([^"]+)"""").find(audioText)?.groupValues?.get(1)
         if (audioInit != null) {
             val audioInitUrl = resolveUrl(audioUrl, audioInit) ?: return Result.UNKNOWN
-            when (val result = fetch(audioInitUrl, headers, maxBytes = 64)) {
+            when (val result = fetch(audioInitUrl, probeHeaders(url,audioInitUrl,headers), maxBytes = 64)) {
                 Response.NotFound -> return Result.UNAVAILABLE
                 Response.Unknown -> return Result.UNKNOWN
                 is Response.Success -> if (!looksLikeMediaBytes(result.data)) return Result.UNKNOWN
@@ -136,7 +136,7 @@ internal object StreamSourceProbe {
         }
         val firstAudio = firstMediaSegment(audioText) ?: return Result.UNKNOWN
         val audioSegmentUrl = resolveUrl(audioUrl, firstAudio) ?: return Result.UNKNOWN
-        return when (val result = fetch(audioSegmentUrl, headers, maxBytes = 64)) {
+        return when (val result = fetch(audioSegmentUrl, probeHeaders(url,audioSegmentUrl,headers), maxBytes = 64)) {
             Response.NotFound -> Result.UNAVAILABLE
             Response.Unknown -> Result.UNKNOWN
             is Response.Success -> if (looksLikeMediaBytes(result.data)) Result.AVAILABLE else Result.UNKNOWN
@@ -167,10 +167,20 @@ internal object StreamSourceProbe {
         URI(base).resolve(relative).toString().takeIf(::safeHttpUrl)
     } catch (_: Exception) { null }
 
+    internal fun probeHeaders(origin: String, target: String, headers: Map<String,String>): Map<String,String> {
+        fun authority(url: String): Triple<String?,String?,Int>? = runCatching {
+            val u = URI(url)
+            val scheme = u.scheme?.lowercase()
+            Triple(scheme,u.host?.lowercase(),if (u.port != -1) u.port else if (scheme == "https") 443 else 80)
+        }.getOrNull()
+        val a = authority(origin)
+        return if (a != null && a == authority(target)) headers else emptyMap()
+    }
+
     private fun safeHttpUrl(url: String): Boolean = try {
         val uri = URI(url)
         (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
-            !uri.host.isNullOrBlank()
+            !uri.host.isNullOrBlank() && uri.userInfo == null
     } catch (_: Exception) { false }
 
     internal fun looksLikeMediaBytes(bytes: ByteArray): Boolean {
@@ -202,7 +212,7 @@ internal object StreamSourceProbe {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 1_700
                 readTimeout = 1_700
-                instanceFollowRedirects = true
+                instanceFollowRedirects = false
                 setRequestProperty("Range", "bytes=0-${maxBytes - 1}")
                 setRequestProperty("Accept-Encoding", "identity")
                 headers.forEach { (key, value) -> setRequestProperty(key, value) }

@@ -361,6 +361,19 @@ internal fun MainActivity.enabledAnimePlugin(): PluginScript? =
     pluginScriptManager.getDiscoveredScripts()
         .firstOrNull { it.enabled && it.supportsStreamSearch && it.contentTypes.contains("anime") }
 
+internal fun MainActivity.enabledDirectSearchPlugins(item: Channel? = null): List<PluginScript> {
+    val candidates = pluginScriptManager.getDiscoveredScripts().filter {
+        it.enabled && it.supportsStreamSearch && !it.resolvesNatively
+    }
+    if (item == null) return candidates
+    val isAnime = item.id.startsWith("anime:")
+    val type = if (item.mediaType == MediaType.SERIES) "series" else "movie"
+    return candidates.filter { p ->
+        p.contentTypes.isEmpty() || type in p.contentTypes ||
+            (isAnime && "anime" in p.contentTypes)
+    }
+}
+
 internal fun MainActivity.enabledStreamSearchPlugin(item: Channel? = null): PluginScript? {
     val candidates = pluginScriptManager.getDiscoveredScripts().filter { it.enabled && it.supportsStreamSearch }
     if (item == null) return candidates.firstOrNull()
