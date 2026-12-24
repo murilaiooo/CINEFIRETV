@@ -17,6 +17,7 @@ import com.lumora.cache.EpgListCache
 import com.lumora.model.CategoryFilter
 import com.lumora.parser.XtreamClient
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +88,11 @@ class SideMenuCategoryAdapter(
         if (oldIdx >= 0) notifyItemChanged(oldIdx)
         val newIdx = currentList.indexOfFirst { it.id == id }
         if (newIdx >= 0 && newIdx != oldIdx) notifyItemChanged(newIdx)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {

@@ -15,6 +15,7 @@ import com.lumora.download.DownloadRecord
 import com.lumora.download.DownloadStatus
 import com.lumora.util.PosterLoader
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +43,11 @@ class DownloadAdapter(
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         super.onDetachedFromRecyclerView(recyclerView)
         cancelPendingWork()
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {

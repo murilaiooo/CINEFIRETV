@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 
 /**
  * One row of the Catch Up list. The screen walks channel -> day -> programme and every
@@ -74,6 +75,11 @@ class CatchupAdapter(
     fun replaceAll(rows: List<CatchupRow>) {
         submitList(null)
         submitList(rows)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =

@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.R
 import com.lumora.model.CategoryFilter
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 
 /** Id prefix MainActivity gives the Live TV dynamic buckets (Sports/News/Music/Cinema). */
 const val DYNAMIC_BUCKET_ID_PREFIX = "dynbucket:"
@@ -56,6 +57,11 @@ class CategoryAdapter(
         if (oldIdx in list.indices) notifyItemChanged(oldIdx)
         val newIdx = list.indexOfFirst { it.id == id }
         if (newIdx in list.indices && newIdx != oldIdx) notifyItemChanged(newIdx)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {

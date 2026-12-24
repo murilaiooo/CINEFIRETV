@@ -29,6 +29,7 @@ import com.lumora.util.fitArtwork
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 
 /** Vertical stack of horizontally-scrolling category shelves. Explicit key handling bridges
  *  the nested shelf/poster RecyclerViews to their header controls and the tab/search row. */
@@ -87,6 +88,11 @@ class ShelfAdapter(
     // Shared across every shelf row so scrolling vertically past a shelf and
     // back doesn't re-inflate its poster views from scratch every time.
     private val sharedPosterPool = RecycledViewPool()
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ShelfViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_shelf, parent, false)
@@ -354,6 +360,11 @@ private class ShelfPosterAdapter(
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         super.onDetachedFromRecyclerView(recyclerView)
         cancelPendingWork()
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {

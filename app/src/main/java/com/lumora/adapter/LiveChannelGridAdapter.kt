@@ -12,6 +12,7 @@ import com.lumora.model.Channel
 import com.lumora.model.playbackSourceIdentity
 import com.lumora.util.PosterLoader
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +60,11 @@ class LiveChannelGridAdapter(
 
     override fun getItemCount(): Int = channels.size + 1
     override fun getItemViewType(position: Int): Int = if (position == 0) HEADER else CHANNEL
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val context = parent.context

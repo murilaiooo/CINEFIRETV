@@ -224,12 +224,24 @@ fun searchCatalog(
         }
     }
     hits.sortWith(compareBy<Hit>({ it.rank }, { it.key }))
-    return hits.map { it.channel }
+    return dropUndatedTwins(hits.map { it.channel })
 }
 
 /** Ranks an already-merged result list (local + TMDB) without re-folding per comparison. */
 fun rankSearchResults(items: List<Channel>, query: String): List<Channel> {
     val q = searchKey(query.trim())
     val keyed = items.map { channel -> searchKey(channel.name).let { key -> Triple(channel, key, searchRankKey(key, q)) } }
-    return keyed.sortedWith(compareBy({ it.third }, { it.second })).map { it.first }
+    return dropUndatedTwins(keyed.sortedWith(compareBy({ it.third }, { it.second })).map { it.first })
+}
+
+/**
+ * Two add-ons can list the same show, one with its year and one without. The undated card adds
+ * nothing (neither carries a stream of its own), so only the dated one stays. Provider entries
+ * are never touched: each is a real, separately playable copy.
+ */
+internal fun dropUndatedTwins(items: List<Channel>): List<Channel> {
+    fun Channel.isCard() = id.startsWith("stremio-catalog:") && url.isBlank()
+    val dated = items.filter { it.isCard() && !it.year.isNullOrBlank() }.mapTo(HashSet()) { it.mediaType to searchKey(it.name) }
+    if (dated.isEmpty()) return items
+    return items.filterNot { it.isCard() && it.year.isNullOrBlank() && (it.mediaType to searchKey(it.name)) in dated }
 }

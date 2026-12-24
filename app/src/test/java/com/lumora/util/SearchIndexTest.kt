@@ -125,4 +125,12 @@ class SearchIndexTest {
         val merged = mergeTmdbSearchTitles(listOf(show("addon", null)), listOf(show("a", "1989"), show("b", "2020")), null)
         org.junit.Assert.assertEquals(listOf("addon" to "1989", "b" to "2020"), merged.map { it.id to it.year })
     }
+
+    @Test fun undatedTwinCardsAreDroppedButProviderCopiesStay() {
+        fun entry(id: String, year: String?, url: String = "") = com.lumora.model.Channel(id = id, name = "Breaking Bad",
+            url = url, mediaType = com.lumora.model.MediaType.SERIES, year = year)
+        val kept = dropUndatedTwins(listOf(entry("stremio-catalog:a", "2008"), entry("stremio-catalog:b", null),
+            entry("77", null, "https://example.invalid/x")))
+        org.junit.Assert.assertEquals(listOf("stremio-catalog:a", "77"), kept.map { it.id })
+    }
 }

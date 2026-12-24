@@ -19,6 +19,7 @@ import com.lumora.util.PosterLoader
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,6 +84,11 @@ class SearchResultsAdapter(
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is SearchResultItem.Media -> TYPE_MEDIA
         is SearchResultItem.Epg -> TYPE_EPG
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {

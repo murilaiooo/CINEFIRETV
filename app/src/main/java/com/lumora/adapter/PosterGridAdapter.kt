@@ -21,6 +21,7 @@ import com.lumora.util.fitArtwork
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
 import com.lumora.util.resetFocusTransform
+import com.lumora.util.stopRowAnimations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -106,6 +107,11 @@ class PosterGridAdapter(
     fun replaceAll(items: List<Channel>, commitCallback: Runnable? = null) {
         submitList(null)
         submitList(items, commitCallback)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        recyclerView.stopRowAnimations()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
