@@ -13,6 +13,7 @@ import android.widget.*
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.DYNAMIC_BUCKET_ID_PREFIX
+import com.lumora.util.showOnList
 import com.lumora.adapter.EpisodeAdapter
 import com.lumora.adapter.LiveGuideAdapter
 import com.lumora.download.DownloadRecord
@@ -1970,7 +1971,7 @@ internal fun MainActivity.showEpgSourceListDialog() {
                 com.lumora.ui.LumoraToast.makeText(this@showEpgSourceListDialog, getString(R.string.list_downloading_epg), Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(getString(R.string.close), null)
-            .show()
+            .showOnList()
     }
 }
 

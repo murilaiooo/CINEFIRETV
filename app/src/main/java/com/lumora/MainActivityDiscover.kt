@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import com.lumora.cache.FavoritesStore
+import com.lumora.util.showOnList
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.data.IptvProviderStore
@@ -502,10 +503,10 @@ internal fun MainActivity.showSeriesEpisodePicker(
                     .setTitle(season.name)
                     .setItems(epLabels) { _, ei -> onPick(season.number, ei + 1) }
                     .setNegativeButton(getString(R.string.plug_back)) { _, _ -> showSeriesEpisodePicker(item, onPick) }
-                    .show()
+                    .showOnList()
             }
             .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+            .showOnList()
     }
 }
 
@@ -882,7 +883,7 @@ internal fun MainActivity.onGridItemLongClick(item: Channel) {
                 removeFromUpNext(item)
                 com.lumora.ui.LumoraToast.makeText(this, R.string.list_upnext_removed, Toast.LENGTH_SHORT).show()
             }
-            .show()
+            .showOnList()
         return
     }
     if (selectedRowId != CONTINUE_WATCHING_CATEGORY_ID) {
@@ -902,7 +903,7 @@ internal fun MainActivity.onGridItemLongClick(item: Channel) {
                 1 -> confirmClearContinueWatching()
             }
         }
-        .show()
+        .showOnList()
 }
 
 /** Clear-all asks first: it empties the row for every provider at once and reaches the media
@@ -946,7 +947,7 @@ internal fun MainActivity.onRecentlyPlayedLongClick(item: Channel) {
                 1 -> confirmClearRecentlyPlayed()
             }
         }
-        .show()
+        .showOnList()
 }
 
 /** One channel off the Recently Played row. The store is local and nothing else keeps a

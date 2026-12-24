@@ -323,8 +323,8 @@ internal fun MainActivity.showPersonPage() {
         val died = details.deathday?.takeIf { it.isNotBlank() }
         val place = details.placeOfBirth?.takeIf { it.isNotBlank() }
         val birthLine = when {
-            died != null -> getString(R.string.list_person_died, listOfNotNull(died, place).joinToString("  ·  "))
-            born != null -> getString(R.string.list_person_born, listOfNotNull(born, place).joinToString("  ·  "))
+            died != null -> getString(R.string.list_person_died, listOfNotNull(com.lumora.adapter.formatAirDate(died) ?: died, place).joinToString("  ·  "))
+            born != null -> getString(R.string.list_person_born, listOfNotNull(com.lumora.adapter.formatAirDate(born) ?: born, place).joinToString("  ·  "))
             else -> null
         }
         meta.text = listOfNotNull(roleLine.takeIf { it.isNotBlank() }, birthLine).joinToString("  ·  ")

@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.*
 import com.lumora.adapter.EpisodeAdapter
+import com.lumora.util.showOnList
 import com.lumora.cache.FavoritesStore
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.WatchedStore
@@ -487,7 +488,7 @@ internal fun MainActivity.showChapterPicker() {
             playerManager.seekTo(chapters[which].positionMs)
             showControls()
         }
-        .show()
+        .showOnList()
 }
 
 /** Seek-preview thumbnail from the trickplay sprite sheets, shown while scrubbing a

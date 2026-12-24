@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.media3.common.C
 import androidx.media3.common.Tracks
 import com.lumora.player.ExternalPlayer
+import com.lumora.util.showOnList
 
 // ── External playback hand-off ──────────────────
 //
@@ -99,7 +100,7 @@ internal fun MainActivity.openInExternalPlayer(preselectedPackage: String? = nul
             }
         }
         .setNegativeButton(getString(R.string.cancel), null)
-        .show()
+        .showOnList()
 }
 
 /** Picks the app that external playback always uses, so the picker stops appearing. */

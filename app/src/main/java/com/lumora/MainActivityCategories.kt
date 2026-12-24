@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.DYNAMIC_BUCKET_ID_PREFIX
+import com.lumora.util.showOnList
 import com.lumora.adapter.LiveGuideAdapter
 import com.lumora.adapter.PosterGridAdapter
 import com.lumora.adapter.SideMenuCategoryAdapter
@@ -190,7 +191,7 @@ internal fun MainActivity.showCategoryContextMenu(category: CategoryFilter) {
                     1 -> toggleHiddenSidebarCategory(category)
                 }
             }
-            .show()
+            .showOnList()
         return
     }
     // Up Next carries the way back from a removal (see removeFromUpNext) - a refused show is
@@ -210,7 +211,7 @@ internal fun MainActivity.showCategoryContextMenu(category: CategoryFilter) {
                     1 -> toggleHiddenSidebarCategory(category)
                 }
             }
-            .show()
+            .showOnList()
         return
     }
     if (id == JELLYFIN_CATEGORY_ID || id == SILO_CATEGORY_ID || id == PLEX_CATEGORY_ID || id == NEWEST_CATEGORY_ID ||
@@ -219,7 +220,7 @@ internal fun MainActivity.showCategoryContextMenu(category: CategoryFilter) {
         AlertDialog.Builder(this)
             .setTitle(category.name)
             .setItems(arrayOf(getString(R.string.plug_hide))) { _, _ -> toggleHiddenSidebarCategory(category) }
-            .show()
+            .showOnList()
         return
     }
     val isPinned = id in getPinnedCategories()
@@ -237,7 +238,7 @@ internal fun MainActivity.showCategoryContextMenu(category: CategoryFilter) {
                 1 -> toggleHiddenSidebarCategory(category)
             }
         }
-        .show()
+        .showOnList()
 }
 
 internal fun MainActivity.toggleFavoriteChannel(channel: Channel) {

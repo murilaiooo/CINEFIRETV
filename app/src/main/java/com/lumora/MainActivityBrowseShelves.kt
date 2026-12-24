@@ -6,6 +6,7 @@ import android.view.View
 import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.ShelfAdapter
+import com.lumora.util.showOnList
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.Channel
 import com.lumora.model.liveSourceKey
@@ -374,7 +375,7 @@ internal fun MainActivity.showLiveChannelActions(channel: Channel) {
         .setTitle(channel.name)
         .setItems(labels.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
         .setOnDismissListener { restoreBrowseFocus(channel.playbackSourceIdentity()) }
-        .show()
+        .showOnList()
 }
 
 /** Plays one specific source of a merged channel - the browse-side counterpart of the
@@ -404,7 +405,7 @@ private fun MainActivity.showLiveSourceChooser(channel: Channel, versions: List<
             liveTuneQueue = liveTuneItems(current).map { it.playbackSourceIdentity() }
             showPlayerFor(current, preferredLiveSourceKey = version.liveSourceKey())
         }
-        .show()
+        .showOnList()
 }
 
 /** Remembers which shelf a See All grid came from (see seeAllReturnTitle). */

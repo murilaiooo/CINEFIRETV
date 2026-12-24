@@ -18,6 +18,7 @@ import android.widget.*
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.download.DownloadStore
+import com.lumora.util.showOnList
 import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.model.Provider
@@ -549,7 +550,7 @@ private suspend fun MainActivity.choosePlexServer(
         .setTitle(getString(R.string.sett_plex_choose_server))
         .setItems(labels) { _, which -> if (cont.isActive) cont.resume(servers[which]) }
         .setOnCancelListener { if (cont.isActive) cont.resume(null) }
-        .show()
+        .showOnList()
     cont.invokeOnCancellation { runCatching { dialog.dismiss() } }
 }
 
@@ -2069,7 +2070,7 @@ internal fun MainActivity.showProviderSettings() {
                 }
             }
             .setPositiveButton(getString(R.string.close), null)
-            .show()
+            .showOnList()
     }
 
     // A/V sync offset settings
