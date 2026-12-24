@@ -603,4 +603,6 @@
     <string name="live_guide_unavailable">Não foi possível carregar o guia.</string>
     <string name="live_guide_empty">Nenhum programa futuro informado.</string>
     <string name="live_last_channel">Último canal: %1$s</string>
+    <string name="play_source_other_film">As fontes encontradas para este título entregam outro filme.</string>
+    <string name="player_trying_source">%1$s\nTentando a fonte %2$d</string>
 </resources>

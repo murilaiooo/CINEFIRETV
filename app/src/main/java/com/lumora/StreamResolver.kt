@@ -192,6 +192,17 @@ internal class StreamResolver(
         var playbackStarted = false
         var activePlayback: Channel? = null
         var currentAttemptSource: FoundSource? = null
+        // Filled while the search runs. A source the viewer picked by hand is never second-guessed.
+        var expectedMinutes: Int? = null
+        var refusedAnotherFilm = false
+        if (onlySource == null && onResolved == null && item.mediaType == MediaType.MOVIE) {
+            (item.tmdbTypeAndId() ?: activity.tmdbTypeAndId(item.id))?.takeIf { it.first == "movie" }?.let { (_, id) ->
+                activity.scope.launch {
+                    expectedMinutes = try { activity.tmdbClient.movieRuntimeMinutes(id) }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                }
+            }
+        }
         // A manual pick has nothing to search, so nothing to wait for either - the single queued
         // source either opens or the dialog says so.
         val expectedSearches = if (onlySource != null) 0
@@ -201,6 +212,7 @@ internal class StreamResolver(
 
         /** Stops watching the current attempt, whether it succeeded or is being abandoned. */
         fun clearWatch() {
+            activity.binding.sourceTrialText.visibility = View.GONE
             watchdog?.let { activity.mainHandler.removeCallbacks(it) }
             watchdog = null
             validation?.let { activity.mainHandler.removeCallbacks(it) }
@@ -253,9 +265,28 @@ internal class StreamResolver(
          * it is what let a source that never delivered a frame halt everything, since the queue had
          * already been thrown away by then.
          */
+        /** Drops a source whose length shows it is a different film, and moves to the next one. */
+        fun refusedAsAnotherFilm(): Boolean {
+            val source = currentAttemptSource ?: return false
+            val player = activity.playerManager.getExoPlayer()
+            if (!WrongTitlePolicy.lengthIsAnotherFilm(expectedMinutes, player.duration)) return false
+            com.lumora.diagnostics.SessionLog.event("play", "source refused: length of another film")
+            health.failed(source)
+            health.failureClass(source.key(), CandidateFailure.WRONG_TITLE)
+            clearWatch()
+            player.stop()
+            refusedAnotherFilm = true
+            playbackStarted = false
+            trying = false
+            advance?.invoke()
+            return true
+        }
+
         fun confirmPlayback() {
             if (!ownsSession()) { clearWatch(); return }
             if (watchdog == null && watching == null) return
+            if (refusedAsAnotherFilm()) return
+            activity.binding.sourceTrialText.visibility = View.GONE
             if (validation != null) return
             val player = activity.playerManager.getExoPlayer()
             val initialPosition = player.currentPosition
@@ -266,6 +297,7 @@ internal class StreamResolver(
             val check = Runnable {
                 validation = null
                 if (!ownsSession()) { clearWatch(); return@Runnable }
+                if (refusedAsAnotherFilm()) return@Runnable
                 val current = activity.playerManager.getExoPlayer()
                 if (current.currentMediaItem === media && activity.sourceAttemptGeneration == generation &&
                     current.playbackState == androidx.media3.common.Player.STATE_READY &&
@@ -406,6 +438,13 @@ internal class StreamResolver(
                 }
             }
             watching = listener
+            // A black screen with a spinner says nothing about which title is opening, or that
+            // the app has already moved on from a source that failed.
+            activity.binding.sourceTrialText.apply {
+                text = if (attempts <= 1) item.name + epTag
+                    else activity.getString(R.string.player_trying_source, item.name + epTag, attempts)
+                visibility = View.VISIBLE
+            }
             activity.sourceTrialActive = true
             activity.playerManager.getExoPlayer().addListener(listener)
             val timeout = Runnable {
@@ -439,7 +478,8 @@ internal class StreamResolver(
                     if (activePlayback != null && !playbackStarted) {
                         terminal = true
                         clearWatch()
-                        activity.showPlaybackFailed(activity.getString(R.string.play_source_failed))
+                        activity.showPlaybackFailed(activity.getString(
+                            if (refusedAnotherFilm) R.string.play_source_other_film else R.string.play_source_failed))
                     }
                 }
                 // A manual pick's dialog is already gone by the time the source it named fails -
@@ -509,6 +549,8 @@ internal class StreamResolver(
         fun onFound(source: FoundSource) {
             // Direct streaming only; a configured addon must never start a torrent implicitly.
             if (source.isTorrent) return
+            if (!isSeries && !chooseSource && WrongTitlePolicy.statesAnotherYear(
+                    source.title + " " + source.detail, item.name, searchYear)) return
             activity.runOnUiThread {
                 if (!ownsSession()) return@runOnUiThread
                 source.requestScope = requestScope

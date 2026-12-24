@@ -256,6 +256,16 @@ class TmdbClient {
         return parsed
     }
 
+    /** A film's running time in minutes, or null when TMDB does not state one. */
+    suspend fun movieRuntimeMinutes(movieId: Int): Int? {
+        if (movieId <= 0) return null
+        runtimeCache[movieId]?.let { return it.takeIf { minutes -> minutes > 0 } }
+        val body = fetchBody("/movie/$movieId", "") ?: return null
+        val minutes = JSONObject(body).optInt("runtime", 0)
+        runtimeCache[movieId] = minutes
+        return minutes.takeIf { it > 0 }
+    }
+
     /** Seasons of a TV show (season 0 / specials dropped), for the episode picker. */
     suspend fun tvSeasons(tvId: Int): List<TvSeason> = withContext(Dispatchers.IO) {        val body = fetchBody("/tv/$tvId", "language=$languageTag") ?: return@withContext emptyList()
         val arr = JSONObject(body).optJSONArray("seasons") ?: return@withContext emptyList()
@@ -623,6 +633,7 @@ class TmdbClient {
     private val episodeCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, TvEpisode>>()
     private val titleCache = java.util.concurrent.ConcurrentHashMap<String, Boxed>()
     private val personCache = java.util.concurrent.ConcurrentHashMap<String, BoxedPerson>()
+    private val runtimeCache = java.util.concurrent.ConcurrentHashMap<Int, Int>()
     private val imdbCache = java.util.concurrent.ConcurrentHashMap<String, BoxedImdb>()
 
     companion object {

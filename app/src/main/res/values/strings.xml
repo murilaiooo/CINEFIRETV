@@ -677,4 +677,6 @@
     <string name="live_guide_unavailable">The guide could not be loaded.</string>
     <string name="live_guide_empty">No upcoming programmes reported.</string>
     <string name="live_last_channel">Last channel: %1$s</string>
+    <string name="play_source_other_film">The sources found for this title are playing a different film.</string>
+    <string name="player_trying_source">%1$s\nTrying source %2$d</string>
 </resources>

@@ -110,7 +110,7 @@ internal class SourceAttemptBudget(private val maximum: Int = 8) {
     fun take(id: String): Boolean = !exhausted && tried.add(id)
 }
 
-internal enum class CandidateFailure { TIMEOUT, HTTP_AUTH, HTTP_MISSING, HTTP_OTHER, NETWORK, CODEC, DRM, MEDIA, UNKNOWN }
+internal enum class CandidateFailure { TIMEOUT, HTTP_AUTH, HTTP_MISSING, HTTP_OTHER, NETWORK, CODEC, DRM, MEDIA, WRONG_TITLE, UNKNOWN }
 internal fun candidateFailure(http: Int?, code: Int): CandidateFailure = when {
     http == 401 || http == 403 -> CandidateFailure.HTTP_AUTH
     http == 404 || http == 410 -> CandidateFailure.HTTP_MISSING

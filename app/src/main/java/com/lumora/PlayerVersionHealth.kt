@@ -24,6 +24,16 @@ internal data class VersionHealthEntry(
     val channel: Channel? = null,
 )
 
+/** Add-ons write a small poster of emoji and line breaks; a list row needs one readable line. */
+internal fun versionRowLabel(raw: String): String = raw.lines()
+    .map { line ->
+        line.filterNot { Character.isSurrogate(it) || it == '\uFE0F' || it == '\u200D' ||
+            Character.getType(it) == Character.OTHER_SYMBOL.toInt() }
+            .replace(Regex("\\s+"), " ").trim(' ', '|', '·')
+    }
+    .filter { it.isNotBlank() }
+    .joinToString("  ·  ")
+
 internal fun MainActivity.showHealthVersionDialog(
     title: String,
     entries: List<VersionHealthEntry>,
@@ -34,17 +44,19 @@ internal fun MainActivity.showHealthVersionDialog(
     val density = resources.displayMetrics.density
     val dotSize = (12 * density).toInt().coerceAtLeast(12)
     val dotGap = (13 * density).toInt().coerceAtLeast(12)
-    val labels = entries.map { it.label }
+    val labels = entries.map { versionRowLabel(it.label) }
     fun status(entry: VersionHealthEntry): String? = when {
         entry.source != null -> health.status(entry.source)
         entry.channel != null -> health.channelStatus(entry.channel)
         else -> null // "Find and Play" and grouped torrent menu are actions, not streams.
     }
     val adapter = object : ArrayAdapter<String>(
-        this, android.R.layout.simple_list_item_single_choice, labels,
+        this, R.layout.lumora_dialog_single_choice, labels,
     ) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row = super.getView(position, convertView, parent) as CheckedTextView
+            row.maxLines = 2
+            row.ellipsize = android.text.TextUtils.TruncateAt.END
             val state = status(entries[position])
             val circle = state?.let {
                 val fill = when (it) {
