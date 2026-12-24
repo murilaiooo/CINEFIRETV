@@ -78,7 +78,7 @@
     <string name="press_settings_to_add_playlist">Pressione Configurações para adicionar uma URL de lista de reprodução</string>
     <string name="add_a_provider">Adicionar um provedor</string>
     <string name="startup_choose_provider">PROVEDOR IPTV/JELLYFIN</string>
-    <string name="startup_choose_public">CONTEÚDO DE STREAMING PÚBLICO</string>
+    <string name="startup_choose_public">Conteúdo de streaming público</string>
     <string name="startup_choose_both">AMBOS</string>
     <string name="search_main_hint">Pesquisar TV ao vivo, filmes &amp; séries…</string>
     <string name="no_downloads_yet">Nenhum download ainda</string>
@@ -125,7 +125,7 @@
     <string name="back_to_plugins">‹  Plugins</string>
     <string name="about">Sobre</string>
     <string name="providers_description">Execute vários provedores juntos - ative ou desative cada um de forma independente</string>
-    <string name="your_providers">SEUS PROVEDORES</string>
+    <string name="your_providers">Seus provedores</string>
     <string name="no_iptv_providers_added_yet">Nenhum provedor IPTV adicionado ainda</string>
     <string name="add_provider">+ Adicionar provedor</string>
     <string name="what_kind_of_provider">Que tipo de provedor é este?</string>
@@ -141,7 +141,7 @@
     <string name="media_server">Servidor de mídia</string>
     <string name="change">Alterar</string>
     <string name="show_phone_qr_pairing_code">Mostrar código de pareamento QR do telefone</string>
-    <string name="or_enter_manually">OU INSERIR MANUALMENTE</string>
+    <string name="or_enter_manually">Ou preencha manualmente</string>
     <string name="name">Nome</string>
     <string name="server_url">URL do servidor</string>
     <string name="sign_in_with_quick_connect">Entrar com Quick Connect</string>
@@ -168,16 +168,16 @@
     <string name="set_parental_pin">Definir PIN parental</string>
     <string name="clear_watch_history">Limpar histórico de exibição</string>
     <string name="plugins_description">Pequenos scripts que adicionam recursos - encontrar provedores ou pesquisar streams. Nada é instalado como um aplicativo separado; um script é executado dentro do CINEFIRETV, e tudo o que ele propõe só é usado se você confirmar.</string>
-    <string name="add_a_plugin">ADICIONAR UM PLUGIN</string>
+    <string name="add_a_plugin">Adicionar um plugin</string>
     <string name="install_from_url">Adicionar a partir de URL</string>
     <string name="enter_apk_link">Insira um link de script de plugin</string>
-    <string name="installed">INSTALADO</string>
+    <string name="installed">Instalados</string>
     <string name="no_plugins_installed">Nenhum plugin instalado - navegue por uma loja de plugins abaixo</string>
-    <string name="plugin_stores">LOJAS DE PLUGINS</string>
+    <string name="plugin_stores">Lojas de plugins</string>
     <string name="add_plugin_store">+ Adicionar uma loja de plugins</string>
     <string name="browse">Navegar</string>
     <string name="no_plugin_stores">Nenhuma loja de plugins adicionada</string>
-    <string name="results">RESULTADOS</string>
+    <string name="results">Resultados</string>
     <string name="version">Versão</string>
     <string name="github">GitHub</string>
     <string name="github_url">github.com/murilaiooo/CINEFIRETV</string>
@@ -209,7 +209,7 @@
     <string name="run">Executar</string>
 
     <!-- item_plugin_candidate_row.xml -->
-    <string name="tested">TESTADO</string>
+    <string name="tested">Testado</string>
     <string name="add">Adicionar</string>
 
     <!-- item_shelf.xml -->
@@ -255,7 +255,7 @@
          consultados apenas sobre quem pode transmitir, e os hosts morrem com frequência
          suficiente para que a falha de um seja rotina. -->
     <string name="scraper_dialog_title">Fontes para %1$s</string>
-    <string name="scraper_finding_sources">Encontrando fontes\u2026</string>
+    <string name="scraper_finding_sources">Procurando fontes…</string>
     <string name="scraper_searching_sites">Pesquisando sites\u2026 %1$d/%2$d</string>
     <string name="scraper_opening_source">Abrindo %1$s\u2026</string>
     <string name="scraper_source_failed">%1$s não funcionou \u2014 tente outra fonte</string>
@@ -263,8 +263,8 @@
     <string name="scraper_pick_manually">Escolher uma fonte</string>
     <string name="scraper_attempt_detail">via %1$s \u00b7 tentativa %2$d</string>
     <plurals name="scraper_sources_found">
-        <item quantity="one">%1$d fonte</item>
-        <item quantity="other">%1$d fontes</item>
+        <item quantity="one">Verificando %1$d fonte…</item>
+        <item quantity="other">Verificando %1$d fontes…</item>
     </plurals>
 
     <!-- MainActivitySettings - fontes de sites de streaming. -->
@@ -351,7 +351,7 @@
     <string name="sports_provider_partial_caption">Algumas datas não foram consultadas por causa do limite diário da API esportiva.</string>
     <string name="sports_feeds_partial_title">%1$d avisos sobre fontes esportivas</string>
     <string name="sports_feeds_partial_caption">Alguns resultados podem estar incompletos. A programação de TV continua disponível. Confira Configurações &gt; Esportes.</string>
-    <string name="sports_live">AO VIVO</string>
+    <string name="sports_live">Ao vivo</string>
     <string name="sports_finished">Fim</string>
     <string name="sports_channel_more">%1$s +%2$d</string>
     <string name="sports_settings_title">Esportes</string>
@@ -534,7 +534,7 @@
     <string name="sx_watch">Assistir</string>
     <string name="sx_details">Detalhes</string>
     <string name="sx_close">Fechar</string>
-    <string name="sx_live">AO VIVO</string>
+    <string name="sx_live">Ao vivo</string>
     <string name="sx_half_time">Intervalo</string>
     <string name="sx_full_time">Encerrado</string>
     <string name="sx_today_at">Hoje, %1$s</string>
@@ -609,4 +609,5 @@
     <string name="play_back_short">Voltar</string>
     <string name="list_track">Faixa</string>
     <string name="episode_tag">T%1$s E%2$s</string>
+    <string name="scraper_opening_best">Abrindo a melhor fonte…</string>
 </resources>

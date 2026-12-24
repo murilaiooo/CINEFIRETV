@@ -158,19 +158,28 @@ internal class StreamResolver(
 
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = (16 * activity.resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
+            val d = activity.resources.displayMetrics.density
+            setPadding((24 * d).toInt(), (12 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())
+        }
+        val spinner = android.widget.ProgressBar(activity).apply {
+            indeterminateTintList = ContextCompat.getColorStateList(activity, R.color.primary)
         }
         val status = TextView(activity).apply {
             text = activity.getString(R.string.scraper_finding_sources)
             setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
+            textSize = 16f
         }
         val detail = TextView(activity).apply {
             setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
             textSize = 12f
             visibility = View.GONE
         }
-        container.addView(status)
+        container.addView(LinearLayout(activity).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            val d = activity.resources.displayMetrics.density
+            addView(spinner, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply { marginEnd = (16 * d).toInt() })
+            addView(status)
+        })
         container.addView(detail)
 
         val found = mutableListOf<FoundSource>()
@@ -233,7 +242,7 @@ internal class StreamResolver(
         }
 
         val dialog = AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
+            .setTitle(item.name + epTag)
             .setView(container)
             .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener {
@@ -546,6 +555,7 @@ internal class StreamResolver(
             if (next == null) {
                 if (budget.exhausted || searchesDone >= expectedSearches) {
                     status.text = activity.getString(R.string.scraper_no_sources)
+                    spinner.visibility = View.GONE
                     if (activePlayback != null && !playbackStarted) {
                         terminal = true
                         clearWatch()
@@ -564,9 +574,7 @@ internal class StreamResolver(
             trying = true
             if (!budget.take(next.key())) { trying = false; return }
             attempts++
-            status.text = activity.getString(R.string.scraper_opening_source, next.title)
-            detail.visibility = View.VISIBLE
-            detail.text = activity.getString(R.string.scraper_attempt_detail, next.detail, attempts)
+            status.text = activity.getString(R.string.scraper_opening_best)
 
             resolveJob = activity.scope.launch {
                 val result = try {
@@ -623,6 +631,7 @@ internal class StreamResolver(
             val choices = directSourceChoices(found, lastGood, preferDub) { health.priority(it) }
             if (choices.isEmpty() && library.isEmpty()) {
                 status.text = activity.getString(R.string.scraper_no_sources)
+                spinner.visibility = View.GONE
                 return
             }
             activity.lastFindSources = found.toList()
@@ -762,7 +771,7 @@ internal class StreamResolver(
                         val baseIds = activity.stremioBaseIds(item, isSeries)
                         if (baseIds.isNotEmpty()) {
                             activity.runOnUiThread {
-                                if (found.isEmpty()) status.text = activity.getString(R.string.plug_stremio_searching)
+                                if (found.isEmpty()) status.text = activity.getString(R.string.scraper_finding_sources)
                             }
                             val requestType = if (isSeries) "series" else "movie"
                             // One coroutine per addon: they are independent servers, and

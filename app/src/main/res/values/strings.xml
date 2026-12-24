@@ -415,7 +415,7 @@
     <!-- MainActivityScraper - the source picker. TMDB says what exists; the sites are asked
          only who can stream it, and hosts die often enough that failing one is routine. -->
     <string name="scraper_dialog_title">Find Stream \u2014 %1$s</string>
-    <string name="scraper_finding_sources">Finding sources\u2026</string>
+    <string name="scraper_finding_sources">Looking for sources…</string>
     <string name="scraper_searching_sites">Searching sites\u2026 %1$d/%2$d</string>
     <string name="scraper_opening_source">Opening %1$s\u2026</string>
     <string name="scraper_source_failed">%1$s didn\'t work \u2014 try another source</string>
@@ -423,8 +423,8 @@
     <string name="scraper_pick_manually">Pick a source</string>
     <string name="scraper_attempt_detail">via %1$s \u00b7 attempt %2$d</string>
     <plurals name="scraper_sources_found">
-        <item quantity="one">%1$d source</item>
-        <item quantity="other">%1$d sources</item>
+        <item quantity="one">Checking %1$d source…</item>
+        <item quantity="other">Checking %1$d sources…</item>
     </plurals>
 
     <!-- MainActivitySettings - streaming-site sources. -->
@@ -683,4 +683,5 @@
     <string name="play_back_short">Back</string>
     <string name="list_track">Track</string>
     <string name="episode_tag">S%1$s E%2$s</string>
+    <string name="scraper_opening_best">Opening the best source…</string>
 </resources>

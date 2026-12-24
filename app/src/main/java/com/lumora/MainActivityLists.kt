@@ -1818,6 +1818,7 @@ internal fun MainActivity.showContentDetail(
         }
     }
     nowShowingDetailId = item.id
+    com.lumora.diagnostics.SessionLog.event("page", item.name)
 }
 
 /** The "S01E04 · " marker both Xtream and Jellyfin bake onto an episode name. */
