@@ -34,4 +34,11 @@ class AppUpdateReleaseTest {
         assertEquals(0, AppUpdateChecker.compareVersions("10.0", "10.0.0"))
         assertTrue(AppUpdateChecker.compareVersions("10.0.3", "10.0.4") < 0)
     }
+
+    @Test fun `the offer shows the opening of the notes as plain whole lines`() {
+        val notes = "# Title\n\n- **Fast** start\n* Uses `disk`\n\n### Details\n- hidden"
+        assertEquals("• Fast start\n• Uses disk", AppUpdateChecker.briefNotes(notes))
+        assertEquals("one", AppUpdateChecker.briefNotes("one\ntwo is longer", limit = 8))
+        assertEquals("", AppUpdateChecker.briefNotes(""))
+    }
 }

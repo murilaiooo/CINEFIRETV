@@ -65,6 +65,16 @@ class AppUpdateChecker(private val context: Context) {
             return Release(version, json.optString("body").trim(), url)
         }
 
+        /** The opening of the release text as plain lines: up to the first heading, whole lines only. */
+        internal fun briefNotes(notes: String, limit: Int = 420): String {
+            val lines = notes.lines().map { it.trim() }.dropWhile { it.isEmpty() || it.startsWith("#") }
+                .takeWhile { !it.startsWith("#") }
+                .filter { it.isNotEmpty() }
+                .map { it.replace("**", "").replace("`", "").replace(Regex("^[-*] "), "• ") }
+            var used = 0
+            return lines.takeWhile { used += it.length + 1; used <= limit }.joinToString("\n")
+        }
+
         /** Numeric per part: 10.0.10 is newer than 10.0.9. */
         internal fun compareVersions(a: String, b: String): Int {
             fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }

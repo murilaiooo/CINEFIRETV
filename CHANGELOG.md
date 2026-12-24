@@ -1,3 +1,8 @@
+## CINEFIRETV 10.1.1 (10101) — 2026-12-24
+
+- The update downloads inside the app with its percentage on screen and continues after a dropped connection. In 10.1.0 a dropped connection left the download waiting with nothing shown.
+- The update window opens with "Update now" selected and shows short, plain notes.
+
 ## CINEFIRETV 10.1.0 (10100) — 2026-12-24
 
 ### New

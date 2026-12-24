@@ -1939,12 +1939,17 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.update_offer_title, info.latestVersion))
             .setMessage(listOf(getString(R.string.update_offer_message, info.currentVersion),
-                info.releaseNotes.take(400)).filter { it.isNotBlank() }.joinToString("\n\n"))
+                AppUpdateChecker.briefNotes(info.releaseNotes)).filter { it.isNotBlank() }.joinToString("\n\n"))
             .setPositiveButton(R.string.plug_update_now) { _, _ -> downloadAndInstallUpdate(info.downloadUrl, info.latestVersion) }
             .setNegativeButton(R.string.sett_later) { _, _ -> snoozeUpdate(info.latestVersion) }
             .setOnCancelListener { snoozeUpdate(info.latestVersion) }
             .setOnDismissListener { focusBefore?.post { if (focusBefore.isShown) focusBefore.requestFocus() } }
             .show()
+            .getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+                // The offer opens by itself, often before any key was pressed: say where OK goes.
+                isFocusableInTouchMode = true
+                post { requestFocus() }
+            }
     }
 
     private fun snoozeUpdate(version: String) {
@@ -1952,48 +1957,51 @@ class MainActivity : AppCompatActivity() {
             .putLong(PREF_UPDATE_SNOOZED_AT, System.currentTimeMillis()).apply()
     }
 
-    /** Downloads the release APK via DownloadManager, then hands it to the system package
-     *  installer as soon as the download finishes - no separate "tap to install" step.
+    /** Downloads the release APK with its progress on screen, then hands it to the system package
+     *  installer as soon as it is complete - no separate "tap to install" step.
      *
-     *  Everything that is playing is paused first: the download runs in the background
-     *  while the app is up, and a stream that kept playing (and decoding) through it made
-     *  the update fight the app for the decoder - see [pauseAllPlaybackForUpdate]. */
+     *  Everything that is playing is paused first: a stream that kept playing (and decoding)
+     *  through it made the update fight the app for the decoder - see [pauseAllPlaybackForUpdate]. */
     internal fun downloadAndInstallUpdate(downloadUrl: String, versionName: String) {
         pauseAllPlaybackForUpdate()
         val installer = AppUpdateInstaller(this)
-        val downloadId = installer.downloadApk(downloadUrl, versionName)
-        com.lumora.ui.LumoraToast.makeText(this, getString(R.string.plug_downloading_update), Toast.LENGTH_SHORT).show()
-        scope.launch {
-            while (true) {
-                delay(1000)
-                if (installer.isDownloadFailed(downloadId)) {
-                    com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.plug_update_download_failed), Toast.LENGTH_SHORT).show()
-                    break
+        fun progressText(percent: Int) = getString(R.string.plug_downloading_update) + "  $percent%"
+        var job: kotlinx.coroutines.Job? = null
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("CINEFIRETV $versionName")
+            .setMessage(progressText(0))
+            .setNegativeButton(R.string.cancel, null)
+            .setOnCancelListener { job?.cancel() }
+            .create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+            setOnClickListener { dialog.cancel() }
+            post { requestFocus() }
+        }
+        job = scope.launch {
+            val apk = try {
+                installer.download(downloadUrl, versionName) { percent ->
+                    withContext(Dispatchers.Main) { dialog.setMessage(progressText(percent)) }
                 }
-                if (installer.isDownloadComplete(downloadId)) {
-                    val path = installer.getDownloadedFilePath(downloadId)
-                    if (path != null) {
-                        // If the user had to be sent to grant "install unknown apps",
-                        // installApk() returns false - retry once automatically after
-                        // they've had time to flip it, instead of making them come back
-                        // and press Update again themselves.
-                        if (!installer.isTrustedUpdate(path)) {
-                            java.io.File(path).delete()
-                            com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.update_rejected), Toast.LENGTH_LONG).show()
-                        } else if (!installer.installApk(path)) {
-                            // Back from the "install unknown apps" switch: carry on by itself.
-                            repeat(60) {
-                                delay(2_000)
-                                if (hasWindowFocus() && packageManager.canRequestPackageInstalls()) {
-                                    installer.installApk(path)
-                                    return@launch
-                                }
-                            }
-                        }
-                    } else {
-                        com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.plug_update_download_failed), Toast.LENGTH_SHORT).show()
+            } finally {
+                if (!isFinishing && !isDestroyed) dialog.dismiss()
+            }
+            if (apk == null) {
+                com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.plug_update_download_failed), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (!installer.isTrustedUpdate(apk.path)) {
+                apk.delete()
+                com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.update_rejected), Toast.LENGTH_LONG).show()
+            } else if (!installer.installApk(apk.path)) {
+                // Back from the "install unknown apps" switch: carry on by itself.
+                repeat(60) {
+                    delay(2_000)
+                    if (hasWindowFocus() && packageManager.canRequestPackageInstalls()) {
+                        installer.installApk(apk.path)
+                        return@launch
                     }
-                    break
                 }
             }
         }
