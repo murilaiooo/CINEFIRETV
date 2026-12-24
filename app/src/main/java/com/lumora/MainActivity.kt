@@ -118,20 +118,15 @@ internal const val PREF_SUBTITLE_FONT = "subtitle_font"
  *  means that provider is simply not asked; OpenSubtitles needs no key at all. */
 internal const val PREF_SUBDL_KEY = "subtitle_subdl_key"
 internal const val PREF_WYZIE_KEY = "subtitle_wyzie_key"
-/** How many releases behind the latest an install may fall before the app blocks itself
- *  behind a mandatory-update screen (see MainActivity.showForceUpdateBlock). A build that
- *  isn't a published release at all is blocked by the same screen regardless of distance;
- *  only a check that couldn't read the release list (offline) blocks nothing. */
-private const val FORCE_UPDATE_RELEASES_BEHIND = 50
-/** More than this many releases behind, the automatic-checks switch is turned back on (the
- *  Settings box ticks itself again) and the banner returns even for a version the user
- *  dismissed - deep staleness outweighs the silences, short of the mandatory block above. */
-private const val RE_ALERT_UPDATE_RELEASES_BEHIND = 10
 /** Automatic update checks: the launch-time banner offering a newer release. On by default;
  *  the banner's Dismiss switches it off (same as unticking the Settings box), and it never
  *  disables the mandatory-update block above - that check still runs, so a build that must
  *  update is still told so. */
-internal const val PREF_UPDATE_CHECKS = "update_checks_enabled"
+// New key: earlier builds stored "off" for everyone because they had no update source.
+internal const val PREF_UPDATE_CHECKS = "github_update_checks"
+private const val PREF_UPDATE_SNOOZED_VERSION = "update_snoozed_version"
+private const val PREF_UPDATE_SNOOZED_AT = "update_snoozed_at"
+private const val UPDATE_SNOOZE_MS = 24 * 60 * 60 * 1000L
 /** How long after launch the "is the guide stale?" check waits before it asks.
  *
  *  The check itself is a cheap read, but what it can trigger is a full XMLTV download and
@@ -1894,121 +1889,43 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** True while the mandatory-update block is up (see showForceUpdateBlock). Back is
-     *  swallowed and the overlay owns the screen until the update is installed. */
-    internal var isForceUpdateBlocked = false
-
-    /** Checked once per launch, straight off GitHub Releases - not tucked inside Settings.
-     *
-     *  Shown as the out-of-date line above the tab bar (see [showUpdateBanner]) rather than
-     *  as a modal dialog: the notice only says "this build is out of date", and a line keeps
-     *  the app usable underneath instead of claiming the whole screen for it. The notice is
-     *  dismissable - Dismiss switches the automatic-checks setting off - and it can be
-     *  switched off in Settings directly; the mandatory-update cases are decided first and
-     *  are not affected by that, and a build more than [RE_ALERT_UPDATE_RELEASES_BEHIND]
-     *  releases behind re-arms the check anyway.
-     *
-     *  Never on the car screen: the banner would sit on top of the driving warning, where a
-     *  rotary head unit has one focused button and it is "Update" - and that route ends in the
-     *  system package installer, which cannot be driven from a projected display at all. Same
-     *  reasoning as [requestNotificationPermissionIfNeeded]: the next launch off the car asks. */
+    /** Asked once per launch, after the first screen is up. An update is always the viewer's
+     *  choice: nothing here ever blocks the app. */
     private fun checkAndPromptUpdate() {
-        if (BuildConfig.PERSONAL_UPDATES_DISABLED) {
-            prefs.edit().putBoolean(PREF_UPDATE_CHECKS, false).apply()
-            isForceUpdateBlocked = false
-            binding.updateBlockOverlay.visibility = View.GONE
-            return
-        }
-        if (isOnCarDisplay()) return
+        if (isOnCarDisplay() || !prefs.getBoolean(PREF_UPDATE_CHECKS, true)) return
         scope.launch {
-            val updater = AppUpdateChecker(this@MainActivity)
-            val info = withContext(Dispatchers.IO) { updater.checkForUpdate() } ?: return@launch
-            com.lumora.diagnostics.SessionLog.event(
-                "update",
-                if (!info.isUpdateAvailable) "up to date (${info.currentVersion})"
-                else "available ${info.latestVersion} from ${info.currentVersion}" +
-                    (if (info.isUnrecognisedBuild) " [unrecognised build]" else " (behind=${info.releasesBehind})")
-            )
-            // Nowhere to send them without a download link - both blocks are dead ends then.
-            if (info.downloadUrl.isBlank()) return@launch
-            val behind = info.releasesBehind
-            when {
-                // A build that isn't any published release: blocked whether or not a newer
-                // version exists (a fork can carry a "newer" number and still be unofficial).
-                info.isUnrecognisedBuild -> showForceUpdateBlock(info, unrecognised = true)
-                !info.isUpdateAvailable -> return@launch
-                behind != null && behind >= FORCE_UPDATE_RELEASES_BEHIND -> showForceUpdateBlock(info)
-                // Too far behind to stay silent: the checks switch is turned back on (which
-                // also ticks the Settings box again) and the banner returns even when the
-                // user had switched the checks off themselves. Still before the optional
-                // silence below.
-                behind != null && behind > RE_ALERT_UPDATE_RELEASES_BEHIND -> {
-                    if (!prefs.getBoolean(PREF_UPDATE_CHECKS, true)) {
-                        prefs.edit().putBoolean(PREF_UPDATE_CHECKS, true).apply()
-                    }
-                    showUpdateBanner(info)
-                }
-                // The optional notice only: switched off in Settings (the banner's Dismiss
-                // turns it off too). Deliberately after the blocks and the re-alert - those
-                // are what must not be silenceable, and the check keeps running for them
-                // either way.
-                !prefs.getBoolean(PREF_UPDATE_CHECKS, true) -> return@launch
-                else -> showUpdateBanner(info)
-            }
+            delay(8_000)
+            val info = withContext(Dispatchers.IO) { AppUpdateChecker(this@MainActivity).checkForUpdate() } ?: return@launch
+            com.lumora.diagnostics.SessionLog.event("update",
+                if (info.isUpdateAvailable) "available ${info.latestVersion}" else "up to date (${info.currentVersion})")
+            if (!info.isUpdateAvailable) return@launch
+            val snoozed = prefs.getString(PREF_UPDATE_SNOOZED_VERSION, null) == info.latestVersion &&
+                System.currentTimeMillis() - prefs.getLong(PREF_UPDATE_SNOOZED_AT, 0L) < UPDATE_SNOOZE_MS
+            if (snoozed) return@launch
+            // Never over a stream, a search or another panel: wait for a quiet browsing screen.
+            while (isPlayerVisible || isMultiviewVisible || activeSearchOverlay != null || activeSettingsOverlay != null ||
+                isContentDetailVisible || !hasWindowFocus()) delay(3_000)
+            showUpdateOffer(info)
         }
     }
 
-    /**
-     * The hard block: an opaque, focus-owning screen shown when the installed version is
-     * [FORCE_UPDATE_RELEASES_BEHIND] or more releases behind the latest, or is not a
-     * published release at all ([unrecognised]). Nothing underneath is reachable - the
-     * Update button (the only control, with the D-pad chained to itself) starts the same
-     * download/install flow the banner uses, and Back is swallowed while it is up (see
-     * [backCallback]). If the download fails the button stays for a retry; if the installer
-     * is cancelled the block is still there on the next launch, which is the point.
-     *
-     * Shown only when the release list could actually be read - an offline launch never
-     * reaches this, so a bad connection can't brick the app. Car displays skip it entirely
-     * (see checkAndPromptUpdate), because the system package installer cannot be driven from
-     * a projected screen.
-     */
-    private fun showForceUpdateBlock(info: AppUpdateChecker.UpdateInfo, unrecognised: Boolean = false) {
-        isForceUpdateBlocked = true
-        binding.updateBlockText.text = if (unrecognised) {
-            getString(R.string.plug_force_update_unrecognised_message, info.currentVersion, info.latestVersion)
-        } else {
-            getString(
-                R.string.plug_force_update_message,
-                info.currentVersion,
-                info.latestVersion,
-                info.releasesBehind ?: FORCE_UPDATE_RELEASES_BEHIND
-            )
-        }
-        binding.updateBlockButton.setOnClickListener {
-            downloadAndInstallUpdate(info.downloadUrl, info.latestVersion)
-        }
-        binding.updateBlockOverlay.visibility = View.VISIBLE
-        binding.updateBlockButton.requestFocus()
+    internal fun showUpdateOffer(info: AppUpdateChecker.UpdateInfo) {
+        if (isFinishing || isDestroyed) return
+        val focusBefore = currentFocus
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_offer_title, info.latestVersion))
+            .setMessage(listOf(getString(R.string.update_offer_message, info.currentVersion),
+                info.releaseNotes.take(400)).filter { it.isNotBlank() }.joinToString("\n\n"))
+            .setPositiveButton(R.string.plug_update_now) { _, _ -> downloadAndInstallUpdate(info.downloadUrl, info.latestVersion) }
+            .setNegativeButton(R.string.sett_later) { _, _ -> snoozeUpdate(info.latestVersion) }
+            .setOnCancelListener { snoozeUpdate(info.latestVersion) }
+            .setOnDismissListener { focusBefore?.post { if (focusBefore.isShown) focusBefore.requestFocus() } }
+            .show()
     }
 
-    /** Fills in and reveals the chrome's out-of-date banner. Update hides the line and starts
-     *  the download/install right away; Dismiss hides it and switches the automatic-checks
-     *  setting off - the Settings box untick, so the notice doesn't return on later launches
-     *  unless the build falls more than [RE_ALERT_UPDATE_RELEASES_BEHIND] releases behind.
-     *  Neither button reaches the mandatory-update block (see [showForceUpdateBlock]), which
-     *  owns the screen when the build must update. */
-    private fun showUpdateBanner(info: AppUpdateChecker.UpdateInfo) {
-        binding.updateBannerText.text =
-            getString(R.string.plug_update_required_message, info.latestVersion, info.currentVersion)
-        binding.updateBannerButton.setOnClickListener {
-            binding.updateBanner.visibility = View.GONE
-            downloadAndInstallUpdate(info.downloadUrl, info.latestVersion)
-        }
-        binding.updateBannerDismiss.setOnClickListener {
-            prefs.edit().putBoolean(PREF_UPDATE_CHECKS, false).apply()
-            binding.updateBanner.visibility = View.GONE
-        }
-        binding.updateBanner.visibility = View.VISIBLE
+    private fun snoozeUpdate(version: String) {
+        prefs.edit().putString(PREF_UPDATE_SNOOZED_VERSION, version)
+            .putLong(PREF_UPDATE_SNOOZED_AT, System.currentTimeMillis()).apply()
     }
 
     /** Downloads the release APK via DownloadManager, then hands it to the system package
@@ -2036,9 +1953,18 @@ class MainActivity : AppCompatActivity() {
                         // installApk() returns false - retry once automatically after
                         // they've had time to flip it, instead of making them come back
                         // and press Update again themselves.
-                        if (!installer.installApk(path)) {
-                            delay(30_000)
-                            installer.installApk(path)
+                        if (!installer.isTrustedUpdate(path)) {
+                            java.io.File(path).delete()
+                            com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.update_rejected), Toast.LENGTH_LONG).show()
+                        } else if (!installer.installApk(path)) {
+                            // Back from the "install unknown apps" switch: carry on by itself.
+                            repeat(60) {
+                                delay(2_000)
+                                if (hasWindowFocus() && packageManager.canRequestPackageInstalls()) {
+                                    installer.installApk(path)
+                                    return@launch
+                                }
+                            }
                         }
                     } else {
                         com.lumora.ui.LumoraToast.makeText(this@MainActivity, getString(R.string.plug_update_download_failed), Toast.LENGTH_SHORT).show()
@@ -2291,7 +2217,6 @@ class MainActivity : AppCompatActivity() {
             // The mandatory-update block owns the screen - there is nothing behind it a
             // press should reach, and letting Back fall through to the system would just
             // finish the Activity on top of a block the next launch would show again.
-            if (isForceUpdateBlocked) return
             if (handleBackNavigation()) return
             // Nothing left to unwind - hand this press back to the system (finishing the
             // Activity, or running the predictive-back animation) by standing down for the

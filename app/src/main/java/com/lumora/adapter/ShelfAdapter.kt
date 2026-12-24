@@ -174,7 +174,12 @@ class ShelfAdapter(
             val previous = current
             if (previous != null && previous.title != shelf.title) saveScroll()
             current = shelf
-            titleText.text = "${shelf.title} (${shelf.items.size})"
+            titleText.text = android.text.SpannableStringBuilder(shelf.title).apply {
+                val start = length
+                append("  ").append(java.text.NumberFormat.getIntegerInstance().format(shelf.items.size))
+                setSpan(android.text.style.ForegroundColorSpan(titleText.context.getColor(R.color.text_tertiary)), start, length, 0)
+                setSpan(android.text.style.RelativeSizeSpan(0.78f), start, length, 0)
+            }
             seeAllButton.visibility = if (onSeeAllClick != null) View.VISIBLE else View.GONE
             hideButton.visibility =
                 if (categoryActionsEnabled || isClearableShelf(shelf)) View.VISIBLE else View.GONE
@@ -370,6 +375,7 @@ private class ShelfPosterAdapter(
         private val posterImage: ImageView = itemView.findViewById(R.id.itemPoster)
         private val titleText: TextView = itemView.findViewById(R.id.itemTitle)
         private val favouriteMark: TextView? = itemView.findViewById(R.id.itemFavourite)
+        private val fallbackName: TextView? = itemView.findViewById(R.id.itemLogoFallback)
         private var current: Channel? = null
         private var imageJob: Job? = null
 
@@ -469,16 +475,16 @@ private class ShelfPosterAdapter(
             val inset = (itemView.resources.displayMetrics.density * 14).toInt()
             posterImage.scaleType = ImageView.ScaleType.FIT_CENTER
             posterImage.setPadding(inset, inset, inset, inset)
-            posterImage.setImageResource(R.drawable.ic_live_tv)
+            showChannelPlate(posterImage, fallbackName, channel, null)
             val url = channel.logoUrl ?: channel.posterUrl
             if (url.isNullOrBlank()) return
-            PosterLoader.getCached(url)?.let { posterImage.setImageBitmap(it); return }
+            PosterLoader.getCached(url)?.let { showChannelPlate(posterImage, fallbackName, channel, it); return }
             // Same debounce as the posters: a fast LEFT/RIGHT sweep across a 1,600-channel row
             // only fetches the logos the user actually stops on.
             imageJob = scope.launch {
                 delay(PosterLoader.LOAD_DEBOUNCE_MS)
                 val bitmap = PosterLoader.fetch(url)
-                if (bitmap != null && current === channel) posterImage.setImageBitmap(bitmap)
+                if (bitmap != null && current === channel) showChannelPlate(posterImage, fallbackName, channel, bitmap)
             }
         }
 
@@ -492,4 +498,12 @@ private class ShelfPosterAdapter(
         override fun areItemsTheSame(old: Channel, new: Channel): Boolean = old.sameCatalogIdentity(new)
         override fun areContentsTheSame(old: Channel, new: Channel): Boolean = old == new
     }
+}
+
+/** A channel without a logo shows its own name on the plate: a generic icon repeated along a
+ *  row tells the viewer nothing about where they are. */
+internal fun showChannelPlate(logo: ImageView, name: TextView?, channel: Channel, bitmap: android.graphics.Bitmap?) {
+    logo.setImageBitmap(bitmap)
+    name?.text = channel.name
+    name?.visibility = if (bitmap == null) View.VISIBLE else View.GONE
 }

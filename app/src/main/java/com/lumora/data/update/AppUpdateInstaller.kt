@@ -27,7 +27,11 @@ class AppUpdateInstaller(private val context: Context) {
      * Returns the DownloadManager ID for tracking progress.
      */
     fun downloadApk(downloadUrl: String, versionName: String): Long {
-        val fileName = "Lumora_v$versionName.apk"
+        // Only this updater writes APKs here; a stale one would make DownloadManager rename the new file.
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?.listFiles { file -> file.name.startsWith("CINEFIRETV_v") && file.name.endsWith(".apk") }
+            ?.forEach { it.delete() }
+        val fileName = "CINEFIRETV_v$versionName.apk"
         val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
         // The public Downloads dir (setDestinationInExternalPublicDir) requires
@@ -44,6 +48,22 @@ class AppUpdateInstaller(private val context: Context) {
 
         return downloadManager.enqueue(request)
     }
+
+    /**
+     * True only for a newer build of this same app signed with this same key: the one case where
+     * Android installs over the current app and keeps playlists, providers and settings.
+     */
+    @Suppress("DEPRECATION")
+    fun isTrustedUpdate(filePath: String): Boolean = runCatching {
+        val pm = context.packageManager
+        val flag = android.content.pm.PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(filePath, flag) ?: return false
+        val installed = pm.getPackageInfo(context.packageName, flag)
+        val offered = archive.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        val current = installed.signatures?.map { it.toCharsString() }?.toSet().orEmpty()
+        archive.packageName == context.packageName && archive.versionCode > installed.versionCode &&
+            offered.isNotEmpty() && offered == current
+    }.getOrDefault(false)
 
     /**
      * Install a downloaded APK.

@@ -68,11 +68,11 @@ class LiveChannelGridAdapter(
                 isFocusable = false
                 isClickable = false
                 setTextColor(context.getColor(R.color.text_primary))
-                textSize = 23f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = 20f
+                typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter_semibold)
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding((9 * dp).toInt(), (8 * dp).toInt(), 0, 0)
-                layoutParams = RecyclerView.LayoutParams(-1, (68 * dp).toInt())
+                setPadding((7 * dp).toInt(), 0, 0, 0)
+                layoutParams = RecyclerView.LayoutParams(-1, (48 * dp).toInt())
             }
             return HeaderHolder(heading)
         }
@@ -109,6 +109,7 @@ class LiveChannelGridAdapter(
         private val logo: ImageView = view.findViewById(R.id.itemPoster)
         private val label: TextView = view.findViewById(R.id.itemTitle)
         private val star: TextView = view.findViewById(R.id.itemFavourite)
+        private val fallbackName: TextView? = view.findViewById(R.id.itemLogoFallback)
         private var bound: Channel? = null
         private var loadJob: Job? = null
 
@@ -148,14 +149,14 @@ class LiveChannelGridAdapter(
             val padding = (14 * itemView.resources.displayMetrics.density).toInt()
             logo.scaleType = ImageView.ScaleType.FIT_CENTER
             logo.setPadding(padding, padding, padding, padding)
-            logo.setImageResource(R.drawable.ic_live_tv)
+            showChannelPlate(logo, fallbackName, channel, null)
             val url = channel.logoUrl ?: channel.posterUrl
             if (url.isNullOrBlank()) return
-            PosterLoader.getCached(url)?.let { logo.setImageBitmap(it); return }
+            PosterLoader.getCached(url)?.let { showChannelPlate(logo, fallbackName, channel, it); return }
             loadJob = scope.launch {
                 delay(PosterLoader.LOAD_DEBOUNCE_MS)
                 val image = PosterLoader.fetch(url)
-                if (image != null && bound === channel) logo.setImageBitmap(image)
+                if (image != null && bound === channel) showChannelPlate(logo, fallbackName, channel, image)
             }
         }
 

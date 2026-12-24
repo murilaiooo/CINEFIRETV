@@ -230,11 +230,11 @@
 
     <!-- Search doesn't need the whole panel: a centred 820dp column holds the keyboard and a
          two-up results grid without either running to the bezels. -->
-    <dimen name="search_panel_width">820dp</dimen>
+    <dimen name="search_panel_width">0dp</dimen>
     <dimen name="search_panel_padding">20dp</dimen>
     <!-- 300dp left ten letter keys ~26dp wide (APAGAR/LIMPAR touched their edges); 352dp
          gives ~31dp keys and still leaves four result columns. -->
-    <dimen name="search_keyboard_width">352dp</dimen>
+    <dimen name="search_keyboard_width">336dp</dimen>
     <dimen name="keyboard_key_height">46dp</dimen>
     <dimen name="keyboard_key_gap">4dp</dimen>
     <dimen name="keyboard_key_text">18sp</dimen>
@@ -242,14 +242,14 @@
     <!-- TV tier of the search zone spacing - see values/dimens.xml. Roomier than phone so the
          three zones (header / keyboard / results) read as separate blocks at sofa distance. -->
     <dimen name="search_section_gap">16dp</dimen>
-    <dimen name="search_column_gap">16dp</dimen>
+    <dimen name="search_column_gap">20dp</dimen>
     <!-- Sized so search shows two rows of four without scrolling. The grid gets roughly
          305dp of height (the slot, less the toolbar, tab bar, panel padding, query row and
          status line), and a card costs its artwork plus 16dp of card padding and 16dp of
          margin - so 118dp of poster is the most that fits twice over. Four columns across
          the ~470dp beside the keyboard gives each card ~85dp of artwork width, which makes
          these slightly squatter than 2:3; centerCrop absorbs that. -->
-    <dimen name="search_poster_image_height">94dp</dimen>
+    <dimen name="search_poster_image_height">138dp</dimen>
     <!-- TV tier of the search inner-row spacing (status / recents / filters / grid) and the
          filter-chip gap - roomier than phone, same +2dp as search_section_gap's step. -->
     <dimen name="search_row_gap">10dp</dimen>

@@ -174,7 +174,11 @@ internal class CatalogTopBar(
     fun setLiveMenuAvailable(available: Boolean) {
         (navButtons.getOrNull(LIVE) as? android.widget.TextView)?.apply {
             val title = context.getString(R.string.catalog_live)
-            text = if (available) "$title ▾" else title
+            text = title
+            val hint = if (available) androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_chevron_down)?.mutate() else null
+            hint?.setTintList(androidx.core.content.ContextCompat.getColorStateList(context, R.color.nav_text))
+            compoundDrawablePadding = context.dp(2)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, hint, null)
             contentDescription = if (available) "$title, ${context.getString(R.string.mv_multiview)}" else title
         }
     }

@@ -111,3 +111,7 @@ Only the reviewed, non-credential emulator screenshots above are tracked. Privat
 This independent repository is a source-based derivative of [LumoraPlayer/Lumora](https://github.com/LumoraPlayer/Lumora). The original upstream authorship and source copyright notices are retained. The CINEFIRETV name, monogram, palette and derivative visual treatment are developed separately.
 
 The tracked root `LICENSE` is currently empty; original source headers refer to a noncommercial upstream license. Licensing, derivative-brand permissions and third-party notices must be reconciled before any public or signed release. Do not assume this project grants rights to third-party media, provider services or upstream trademarks.
+
+## Credits and licence
+
+CINEFIRETV is a modified version of [Lumora](https://github.com/LumoraPlayer/Lumora) by LumoraPlayer, and a large part of the code comes from that project. It is distributed under the same [PolyForm Noncommercial License 1.0.0](LICENSE): noncommercial use only. See [NOTICE.md](NOTICE.md).

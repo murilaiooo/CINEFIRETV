@@ -48,6 +48,7 @@ class BaseApplication : Application() {
         super.onCreate()
         ProductionLocalRestore.restoreOnce(this)
         instance = this
+        DeviceServiceKeys.adoptBuildKeys(this)
         // Wall-clock zero for the cold-start budget: the first line of app code that runs in
         // a fresh process. Everything MainActivity reports as "time to first content" is
         // measured from here, so the number matches what someone counting out loud sees.

@@ -2451,20 +2451,12 @@ internal fun MainActivity.showProviderSettings() {
     } catch (e: Exception) { getString(R.string.sett_unknown) }
     dialogView.findViewById<View>(R.id.settingsGithubLink).setOnClickListener {
         try {
-            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://github.com/LumoraPlayer/Lumora")))
-        } catch (e: android.content.ActivityNotFoundException) {
-            com.lumora.ui.LumoraToast.makeText(this, getString(R.string.sett_no_browser_available), Toast.LENGTH_SHORT).show()
-        }
-    }
-    dialogView.findViewById<View>(R.id.settingsDiscordLink).setOnClickListener {
-        try {
-            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://discord.gg/lumora")))
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://github.com/murilaiooo/CINEFIRETV")))
         } catch (e: android.content.ActivityNotFoundException) {
             com.lumora.ui.LumoraToast.makeText(this, getString(R.string.sett_no_browser_available), Toast.LENGTH_SHORT).show()
         }
     }
     val checkUpdateLabel = dialogView.findViewById<TextView>(R.id.settingsCheckUpdateLabel)
-    dialogView.findViewById<View>(R.id.settingsCheckUpdate).visibility = if (BuildConfig.PERSONAL_UPDATES_DISABLED) View.GONE else View.VISIBLE
     dialogView.findViewById<View>(R.id.settingsCheckUpdate).setOnClickListener {
         checkUpdateLabel.text = getString(R.string.sett_checking)
         scope.launch {
@@ -2473,32 +2465,20 @@ internal fun MainActivity.showProviderSettings() {
             checkUpdateLabel.text = getString(R.string.check_for_updates)
             when {
                 info == null -> com.lumora.ui.LumoraToast.makeText(this@showProviderSettings, getString(R.string.sett_couldnt_check_updates), Toast.LENGTH_SHORT).show()
-                info.isUpdateAvailable && info.downloadUrl.isNotBlank() -> {
-                    AlertDialog.Builder(this@showProviderSettings)
-                        .setTitle(getString(R.string.sett_update_available))
-                        .setMessage(getString(R.string.sett_update_available_message, info.latestVersion, info.currentVersion, info.releaseNotes.take(200).replace("%", "%%")))
-                        .setPositiveButton(getString(R.string.update)) { _, _ -> downloadAndInstallUpdate(info.downloadUrl, info.latestVersion) }
-                        .setNegativeButton(getString(R.string.sett_later), null)
-                        .show()
-                }
+                info.isUpdateAvailable -> showUpdateOffer(info)
                 else -> com.lumora.ui.LumoraToast.makeText(this@showProviderSettings, getString(R.string.sett_latest_version), Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    // The optional half of update prompts: the banner's own Dismiss silences one version,
-    // this silences the automatic check entirely. Default on; neither touches the
-    // mandatory-update block, which checkAndPromptUpdate() decides before reading this pref.
-    if (!BuildConfig.PERSONAL_UPDATES_DISABLED) {
-        dialogView.findViewById<LinearLayout>(R.id.paneAbout).addView(
-            dubCheckBoxRow(
-                getString(R.string.sett_update_checks),
-                getString(R.string.sett_update_checks_caption),
-                PREF_UPDATE_CHECKS,
-                default = true
-            )
+    dialogView.findViewById<LinearLayout>(R.id.paneAbout).addView(
+        dubCheckBoxRow(
+            getString(R.string.sett_update_checks),
+            getString(R.string.sett_update_checks_caption),
+            PREF_UPDATE_CHECKS,
+            default = true
         )
-    }
+    )
 
     // Init UI
     // No selectType() call here - the form starts closed with no type chosen; see

@@ -29,7 +29,12 @@ val localProperties = Properties().apply {
     if (localPropertiesFile.exists()) localPropertiesFile.inputStream().use { load(it) }
 }
 
+// The repository and its releases are public: keys enter an APK only when asked for explicitly
+// (-PembedServiceKeys=true), and such an APK must never be published.
+val embedServiceKeys = providers.gradleProperty("embedServiceKeys").orNull == "true"
+
 fun credentialField(propertyKey: String, envKey: String): String {
+    if (!embedServiceKeys) return "\"\""
     val raw = (keystoreProperties[propertyKey] as? String)?.takeIf { it.isNotBlank() }
         ?: (localProperties[propertyKey] as? String)?.takeIf { it.isNotBlank() }
         ?: System.getenv(envKey).orEmpty()
@@ -49,7 +54,6 @@ android {
         // In-process view-focus stress avoids the Android 9 UIAutomator idle-state failure.
         // Only the debug AndroidTest APK declares this runner; release remains unchanged.
         testInstrumentationRunner = "com.lumora.qa.Issue20ViewStressInstrumentation"
-        buildConfigField("boolean", "PERSONAL_UPDATES_DISABLED", "true")
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")

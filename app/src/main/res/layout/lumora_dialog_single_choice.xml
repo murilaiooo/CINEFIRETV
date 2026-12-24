@@ -13,9 +13,9 @@
     android:fontFamily="@font/inter_medium"
     android:gravity="center_vertical"
     android:maxLines="2"
-    android:minHeight="52dp"
+    android:minHeight="46dp"
     android:paddingStart="18dp"
     android:paddingEnd="16dp"
     android:paddingVertical="10dp"
-    android:textColor="@color/text_primary"
+    android:textColor="@color/dialog_row_text"
     android:textSize="@dimen/text_body" />

@@ -32,19 +32,17 @@
             app:cornerRadius="@dimen/poster_image_corner_radius" />
 
         <TextView
-            android:id="@+id/itemTypeBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|start"
-            android:layout_margin="8dp"
-            android:background="@drawable/pill_live"
-            android:fontFamily="@font/inter_bold"
-            android:letterSpacing="0.06"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:textAllCaps="true"
-            android:textColor="@color/text_on_primary"
-            android:textSize="@dimen/poster_badge_text"
+            android:id="@+id/itemLogoFallback"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:maxLines="5"
+            android:padding="8dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_caption"
             android:visibility="gone" />
     </com.lumora.ui.PosterFrameLayout>
 
@@ -59,8 +57,18 @@
         android:fontFamily="@font/inter_medium"
         android:lineSpacingExtra="1dp"
         android:maxLines="2"
-        android:minLines="2"
-        android:paddingHorizontal="2dp"
         android:textColor="@color/card_title_text"
-        android:textSize="@dimen/poster_title_text" />
+        android:textSize="@dimen/text_caption" />
+
+    <TextView
+        android:id="@+id/itemTypeBadge"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_medium"
+        android:maxLines="1"
+        android:textColor="@color/text_tertiary"
+        android:textSize="@dimen/text_tiny"
+        android:visibility="gone" />
 </LinearLayout>

@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -98,6 +97,10 @@ class SearchResultsAdapter(
                     // the card is as wide as the grid column, but a narrow pane (keyboard took
                     // the width) needs a shorter poster or the artwork is stretched.
                     posterHeightDimen?.let { dimen ->
+                        (view.layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                            val side = (7 * view.resources.displayMetrics.density).toInt()
+                            leftMargin = side; rightMargin = side
+                        }
                         // Resize the artwork frame, not just the image inside it, or the card keeps
                     // the full grid height with the picture stuck at its top.
                     val poster = view.findViewById<View>(R.id.itemPosterFrame)
@@ -190,6 +193,7 @@ class SearchResultsAdapter(
         private val posterImage: ImageView = itemView.findViewById(R.id.itemPoster)
         private val titleText: TextView = itemView.findViewById(R.id.itemTitle)
         private val typeBadge: TextView = itemView.findViewById(R.id.itemTypeBadge)
+        private val fallbackName: TextView = itemView.findViewById(R.id.itemLogoFallback)
         private var current: Channel? = null
         private var imageJob: Job? = null
 
@@ -206,6 +210,11 @@ class SearchResultsAdapter(
                 itemView.setOnLongClickListener { current?.let(handler); true }
             }
             setupFocus(itemView) { bindingAdapterPosition }
+        }
+
+        private fun showPoster(bitmap: android.graphics.Bitmap) {
+            fallbackName.visibility = View.GONE
+            posterImage.showArtwork(bitmap)
         }
 
         fun bind(channel: Channel) {
@@ -225,13 +234,12 @@ class SearchResultsAdapter(
 
             if (showTypeBadge) {
                 typeBadge.visibility = View.VISIBLE
-                val (label, colorRes) = when (channel.mediaType) {
-                    MediaType.LIVE -> itemView.context.getString(R.string.live_badge) to R.color.live_red
-                    MediaType.MOVIE -> itemView.context.getString(R.string.list_type_film) to R.color.info_cyan
-                    MediaType.SERIES -> itemView.context.getString(R.string.series_tab) to R.color.primary
-                }
-                typeBadge.text = label
-                typeBadge.backgroundTintList = ContextCompat.getColorStateList(itemView.context, colorRes)
+                val type = itemView.context.getString(when (channel.mediaType) {
+                    MediaType.LIVE -> R.string.search_type_channel
+                    MediaType.MOVIE -> R.string.list_type_film
+                    MediaType.SERIES -> R.string.search_type_series
+                })
+                typeBadge.text = listOfNotNull(type, channel.year?.takeIf { it.isNotBlank() && channel.mediaType != MediaType.LIVE }).joinToString(" · ")
             } else {
                 typeBadge.visibility = View.GONE
             }
@@ -239,13 +247,15 @@ class SearchResultsAdapter(
             val url = channel.posterUrl ?: channel.logoUrl
             // Placeholder before the async fetch: a loading tile isn't blank, and a failed
             // fetch keeps it instead of leaving an empty cell forever.
-            posterImage.setImageResource(R.drawable.ic_launcher_foreground)
+            posterImage.setImageDrawable(null)
+            fallbackName.text = titleText.text
+            fallbackName.visibility = View.VISIBLE
             if (url.isNullOrBlank()) return
-            PosterLoader.getCached(url)?.let { posterImage.showArtwork(it); return }
+            PosterLoader.getCached(url)?.let { showPoster(it); return }
             imageJob = scope.launch {
                 delay(PosterLoader.LOAD_DEBOUNCE_MS)
                 val bitmap = PosterLoader.fetch(url)
-                if (bitmap != null && current === channel) posterImage.showArtwork(bitmap)
+                if (bitmap != null && current === channel) showPoster(bitmap)
             }
         }
 

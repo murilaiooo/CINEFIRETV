@@ -79,8 +79,6 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     val recentsBlock = searchView.findViewById<View>(R.id.searchRecentsBlock)
     val recentsRow = searchView.findViewById<LinearLayout>(R.id.searchRecentsRow)
     val filtersRow = searchView.findViewById<View>(R.id.searchFiltersRow)
-    // Landing question over the field (TV/landscape layout only - the portrait layout has none).
-    val prompt: View? = searchView.findViewById(R.id.searchPrompt)
 
     val keyboard = searchView.findViewById<com.lumora.ui.OnScreenKeyboard>(R.id.searchKeyboard)
     applyPanelWidth(searchView.findViewById(R.id.searchPanel), R.dimen.search_panel_width)
@@ -234,7 +232,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     }
 
     if (!touchDevice) {
-        val closeButton = searchView.findViewById<View>(R.id.searchCloseButton)
+        // Back closes search on a remote; the button exists for touch only.
+        searchView.findViewById<View>(R.id.searchCloseButton).visibility = View.GONE
         for (id in listOf(R.id.searchFilterAll, R.id.searchFilterLive, R.id.searchFilterFilms, R.id.searchFilterSeries)) {
             searchView.findViewById<View>(id).setOnKeyListener { chip, keyCode, event ->
                 if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
@@ -253,7 +252,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                     }
                     android.view.KeyEvent.KEYCODE_DPAD_LEFT ->
                         if (chip.id == R.id.searchFilterAll) keyboard.requestFocus() else false
-                    android.view.KeyEvent.KEYCODE_DPAD_UP -> closeButton.requestFocus()
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> true
                     else -> false
                 }
             }
@@ -302,12 +301,12 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 setBackgroundResource(R.drawable.bg_season_chip)
                 isClickable = true
                 isFocusable = true
-                setTextColor(getColor(R.color.text_secondary))
+                setTextColor(androidx.core.content.ContextCompat.getColorStateList(this@showSearchDialog, R.color.season_chip_text))
                 textSize = 14f
                 typeface = androidx.core.content.res.ResourcesCompat.getFont(this@showSearchDialog, R.font.inter_medium)
                 stateListAnimator = android.animation.AnimatorInflater
                     .loadStateListAnimator(this@showSearchDialog, R.animator.focus_scale)
-                setPadding(gap, (8 * resources.displayMetrics.density).toInt(), gap, (8 * resources.displayMetrics.density).toInt())
+                setPadding(gap * 2, (8 * resources.displayMetrics.density).toInt(), gap * 2, (8 * resources.displayMetrics.density).toInt())
                 setOnClickListener {
                     // Focus has to leave the chip before the query is applied. setText fires
                     // the watcher synchronously, which hides recentsBlock - and hiding the
@@ -403,9 +402,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 requestMoreSearchMetadata = null
                 searchNextMetadataPage = null
                 searchMetadataUnavailable = false
-                statusText.text = getString(if (prompt != null) R.string.search_landing_hint else R.string.type_to_search)
+                statusText.text = getString(R.string.search_landing_hint)
                 statusText.visibility = View.VISIBLE
-                prompt?.visibility = View.VISIBLE
                 resultsList.visibility = View.GONE
                 filtersRow.visibility = View.GONE
                 updateSearchFocusTargets(filtersVisible = false)
@@ -418,7 +416,6 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
             }
             filtersRow.visibility = View.VISIBLE
             // Results take the space the landing question held.
-            prompt?.visibility = View.GONE
             updateSearchFocusTargets(filtersVisible = true)
             // Recents are the idle-state surface - once results take over, get them off
             // the panel (on portrait they'd squeeze the grid with the filters and keyboard).
@@ -832,10 +829,12 @@ internal fun MainActivity.loadMoreSearchResults(adapter: SearchResultsAdapter, s
 }
 
 private fun MainActivity.updateSearchCountStatus(statusText: TextView) {
-    val count = getString(R.string.search_status_count, searchDisplayedCount, searchAllResults.size)
+    // "Showing n of m" only means something while part of the list is still hidden.
+    val total = searchAllResults.size
+    val count = if (searchDisplayedCount >= total) resources.getQuantityString(R.plurals.search_result_count, total, total)
+        else getString(R.string.search_status_count, searchDisplayedCount, total)
     statusText.text = when {
         searchMetadataUnavailable -> count + "  " + getString(R.string.search_status_remote_unavailable)
-        searchNextMetadataPage != null -> count + "  " + getString(R.string.search_status_more_online)
         else -> count
     }
 }

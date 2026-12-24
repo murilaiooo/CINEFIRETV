@@ -34,7 +34,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:background="@drawable/bg_focus_item"
+            android:background="@drawable/bg_dialog_button"
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="@font/inter_semibold"
@@ -44,7 +44,7 @@
             android:paddingVertical="@dimen/shelf_action_padding_v"
             android:stateListAnimator="@animator/focus_scale_flat"
             android:text="@string/see_all"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/control_text"
             android:textSize="@dimen/shelf_action_text" />
 
         <TextView
@@ -82,6 +82,5 @@
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:orientation="horizontal"
-        android:paddingHorizontal="4dp" />
+        android:orientation="horizontal" />
 </LinearLayout>

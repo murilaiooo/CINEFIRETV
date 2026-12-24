@@ -198,7 +198,7 @@ class OnScreenKeyboard @JvmOverloads constructor(
             gravity = Gravity.CENTER
             isFocusable = true
             isClickable = true
-            setTextColor(context.getColor(R.color.text_primary))
+            setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.control_text))
             setTextSize(
                 TypedValue.COMPLEX_UNIT_PX,
                 resources.getDimension(

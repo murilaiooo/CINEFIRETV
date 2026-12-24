@@ -135,6 +135,7 @@ class PosterGridAdapter(
         private val posterImage: ImageView = itemView.findViewById(R.id.itemPoster)
         private val titleText: TextView = itemView.findViewById(R.id.itemTitle)
         private val typeBadge: TextView = itemView.findViewById(R.id.itemTypeBadge)
+        private val fallbackName: TextView = itemView.findViewById(R.id.itemLogoFallback)
         private var current: Channel? = null
         private var imageJob: Job? = null
 
@@ -224,16 +225,13 @@ class PosterGridAdapter(
             if (custom != null) {
                 typeBadge.visibility = View.VISIBLE
                 typeBadge.text = custom.first
-                typeBadge.backgroundTintList = ContextCompat.getColorStateList(itemView.context, custom.second)
             } else if (showTypeBadge) {
                 typeBadge.visibility = View.VISIBLE
-                val (label, colorRes) = when (channel.mediaType) {
-                    MediaType.LIVE -> itemView.context.getString(R.string.live_badge) to R.color.live_red
-                    MediaType.MOVIE -> itemView.context.getString(R.string.list_type_film) to R.color.info_cyan
-                    MediaType.SERIES -> itemView.context.getString(R.string.series_tab) to R.color.primary
-                }
-                typeBadge.text = label
-                typeBadge.backgroundTintList = ContextCompat.getColorStateList(itemView.context, colorRes)
+                typeBadge.setText(when (channel.mediaType) {
+                    MediaType.LIVE -> R.string.search_type_channel
+                    MediaType.MOVIE -> R.string.list_type_film
+                    MediaType.SERIES -> R.string.search_type_series
+                })
             } else {
                 typeBadge.visibility = View.GONE
             }
@@ -242,14 +240,19 @@ class PosterGridAdapter(
             val url = channel.posterUrl ?: channel.logoUrl
             // Placeholder before the async fetch: a loading tile isn't blank, and a failed
             // fetch keeps it instead of leaving an empty cell forever.
-            posterImage.setImageResource(R.drawable.ic_launcher_foreground)
+            posterImage.setImageDrawable(null)
+            fallbackName.text = titleText.text
+            fallbackName.visibility = View.VISIBLE
             if (url.isNullOrBlank()) return
-            PosterLoader.getCached(url)?.let { posterImage.showArtwork(it); return }
+            PosterLoader.getCached(url)?.let { fallbackName.visibility = View.GONE; posterImage.showArtwork(it); return }
 
             imageJob = scope.launch {
                 delay(PosterLoader.LOAD_DEBOUNCE_MS)
                 val bitmap = PosterLoader.fetch(url)
-                if (bitmap != null && current === channel) posterImage.showArtwork(bitmap)
+                if (bitmap != null && current === channel) {
+                    fallbackName.visibility = View.GONE
+                    posterImage.showArtwork(bitmap)
+                }
             }
         }
 

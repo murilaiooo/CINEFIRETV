@@ -47,7 +47,8 @@ object SportsConfig {
         "https://github.com/ferteque/Curated-M3U-Repository/raw/refs/heads/main/epg6.xml.gz"
     const val SUGGESTED_EPG_NAME = "Curated M3U guide (epg6)"
 
-    private val SPORTAPI_KEYS: String by lazy { BuildConfig.SPORTAPI_KEYS }
+    private val SPORTAPI_KEYS: String
+        get() = com.lumora.DeviceServiceKeys.get(com.lumora.DeviceServiceKeys.SPORTAPI)
 
     /** SportAPI.ai football keys. The user's local setting takes precedence over build keys. */
     fun sportApiKeys(raw: String = SPORTAPI_KEYS): List<String> {

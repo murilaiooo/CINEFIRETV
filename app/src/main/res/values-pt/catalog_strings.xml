@@ -67,4 +67,14 @@
     <string name="catalog_my_library">Minha biblioteca</string>
     <string name="catalog_find_sources">Procurar fontes</string>
     <string name="provider_refresh_incomplete">Não foi possível atualizar: %1$s</string>
+    <string name="update_offer_title">CINEFIRETV %1$s disponível</string>
+    <string name="update_offer_message">Você tem a versão %1$s. Suas listas, provedores e configurações continuam como estão.</string>
+    <string name="update_rejected">O arquivo baixado não é uma atualização válida do CINEFIRETV e foi descartado.</string>
+    <string name="search_type_channel">Canal</string>
+    <string name="search_type_series">Série</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d resultado</item>
+        <item quantity="other">%d resultados</item>
+    </plurals>
+    <string name="about_credits">Baseado no Lumora, de LumoraPlayer (github.com/LumoraPlayer/Lumora). Licença PolyForm Noncommercial 1.0.0.</string>
 </resources>

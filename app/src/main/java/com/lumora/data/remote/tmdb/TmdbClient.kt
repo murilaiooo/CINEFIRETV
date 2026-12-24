@@ -640,7 +640,7 @@ class TmdbClient {
                 val local = com.lumora.BaseApplication.instance
                     .getSharedPreferences("lumora_scraper_prefs", android.content.Context.MODE_PRIVATE)
                     .getString("tmdb_api_key", "").orEmpty()
-                return (listOf(local) + com.lumora.BuildConfig.TMDB_API_KEYS.split(','))
+                return (listOf(local) + com.lumora.DeviceServiceKeys.get(com.lumora.DeviceServiceKeys.TMDB).split(','))
                     .map { it.trim() }
                     .filter { it.isNotBlank() }
                     .distinct()

@@ -457,7 +457,7 @@ Atual: v%2$s
     <string name="sett_later">Depois</string>
     <string name="sett_latest_version">Você está na versão mais recente</string>
     <string name="sett_update_checks">Verificar atualizações automaticamente</string>
-    <string name="sett_update_checks_caption">Mostra um aviso quando há uma versão nova — uma compilação que precisa atualizar, ou que está mais de 10 versões atrás, ainda é avisada</string>
+    <string name="sett_update_checks_caption">Mostra um aviso quando uma versão nova é publicada</string>
     <string name="trakt_not_connected">Não conectado.</string>
     <string name="trakt_connect">Conectar conta Trakt</string>
     <string name="trakt_sign_out">Sair do Trakt</string>
