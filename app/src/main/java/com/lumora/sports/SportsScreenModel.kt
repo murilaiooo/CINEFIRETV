@@ -16,7 +16,7 @@ data class SportsMatchItem(
     val broadcastNames: Map<String, String> = emptyMap()
 ) {
     val key: String get() = "match:${fixture.id}"
-    val playable: Boolean get() = channels.isNotEmpty()
+    val playable: Boolean get() = fixture.status.isLive && channels.isNotEmpty()
 }
 
 /** A sport listing straight from the user's guide (no feed covers it), on a channel they have. */

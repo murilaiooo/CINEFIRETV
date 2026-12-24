@@ -129,7 +129,7 @@ internal fun MainActivity.updateTopChromeVisibility() {
  * it is a live-television screen (every row ends in a channel), which is the mode's whole point.
  */
 internal fun MainActivity.sportsNavigationAvailable(): Boolean =
-    hasLiveIptvProvider() && !com.lumora.sports.SportsConfig.isTabHidden(prefs)
+    !com.lumora.sports.SportsConfig.isTabHidden(prefs)
 
 internal fun MainActivity.updateSportsTabVisibility() {
     val show = sportsNavigationAvailable()

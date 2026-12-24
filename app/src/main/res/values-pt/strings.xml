@@ -575,4 +575,9 @@
     <string name="nav_sports">Sports</string>
     <string name="sett_auto_next_episode">Reproduzir próximo episódio automaticamente</string>
     <string name="sett_auto_next_episode_caption">Exibe uma contagem regressiva e inicia o próximo episódio. O botão Próximo continua disponível quando desativado.</string>
+    <string name="sx_select_day">Data</string>
+    <string name="sx_select_competition">Competição</string>
+    <string name="sx_all_competitions">Todas as competições</string>
+    <string name="sx_unconfirmed">Partidas não confirmadas</string>
+    <string name="sx_unconfirmed_status">Status não confirmado</string>
 </resources>

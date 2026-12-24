@@ -91,11 +91,13 @@ object SportsRepository {
         forceRefresh: Boolean = false,
         /** How old a cached board may be before it is fetched again. The Sports screen asks
          *  for less while games are in play, so scores stay honest without a ticker. */
-        maxAgeMs: Long = MEM_TTL_MS
+        maxAgeMs: Long = MEM_TTL_MS,
+        dayMillis: Long = nowMillis
     ): SportsDayBoard = loadMutex.withLock {
-        val day = SportsTime.localDayKey(nowMillis)
-        val cached = loadCache(context)
-        if (!forceRefresh && cached != null && cached.day == day && nowMillis - cached.fetchedAt < maxAgeMs.coerceAtLeast(MIN_REFRESH_MS)) {
+        val day = SportsTime.localDayKey(dayMillis)
+        val today = SportsTime.isSameLocalDay(dayMillis, nowMillis)
+        val cached = if (today) loadCache(context) else dateCache[day]
+        if (!forceRefresh && cached != null && cached.day == day && nowMillis - cached.fetchedAt in 0 until maxAgeMs.coerceAtLeast(MIN_REFRESH_MS)) {
             return@withLock cached.copy(fromCache = true)
         }
         if (!forceRefresh) lastFailedBoard?.takeIf { it.day == day && nowMillis - it.fetchedAt < MIN_REFRESH_MS }
@@ -107,8 +109,8 @@ object SportsRepository {
             return@withLock SportsDayBoard(day, emptyList(), emptyList(), nowMillis, fromCache = false, configured = false)
         }
 
-        val fetched = fetch(context, sports, nowMillis, forceRefresh)
-        val merged = mergeAndPrune(fetched.fixtures, nowMillis)
+        val fetched = fetch(context, sports, nowMillis, forceRefresh, dayMillis)
+        val merged = mergeAndPrune(fetched.fixtures, dayMillis, nowMillis)
         // Per-sport fetch counts, then what survived the local-day window. The two together are
         // what tells a provider that answered nothing apart from one whose games are simply
         // filed on the neighbouring day - both look like an empty sport on the board.
@@ -127,7 +129,10 @@ object SportsRepository {
         // allowance. A day where every provider failed is not cached, so the next open retries.
         if (fetched.statuses.any { it.ok }) {
             lastFailedBoard = null
-            saveCache(context, result)
+            if (today) saveCache(context, result) else {
+                dateCache[day] = result
+                while (dateCache.size > 5) dateCache.remove(dateCache.keys.first())
+            }
         } else {
             lastFailedBoard = result
         }
@@ -144,6 +149,7 @@ object SportsRepository {
             memoryCache = null
             lastFailedBoard = null
             sportApiCache = null
+            dateCache.clear()
         }
     }
 
@@ -153,9 +159,10 @@ object SportsRepository {
     private data class SecondaryCache(val dates: List<String>, val fetchedAt: Long, val result: ProviderMerge)
     private var sportApiCache: SecondaryCache? = null
     private var lastFailedBoard: SportsDayBoard? = null
+    private val dateCache = LinkedHashMap<String, SportsDayBoard>()
 
     private suspend fun fetch(
-        context: Context, sports: List<Sport>, nowMillis: Long, forceRefresh: Boolean
+        context: Context, sports: List<Sport>, nowMillis: Long, forceRefresh: Boolean, dayMillis: Long
     ): Fetched = coroutineScope {
         // The feeds get their own client, with their own timeouts. The app-wide client allows
         // a minute of read timeout, which is right for a video stream and far too long for a
@@ -169,7 +176,7 @@ object SportsRepository {
             .connectTimeout(FEED_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(FEED_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
-        val espnDates = SportsTime.feedDates(nowMillis, SportsTime.ESPN)
+        val espnDates = SportsTime.boardFeedDates(dayMillis, nowMillis, SportsTime.ESPN)
         val espn = EspnClient(client)
         val sportApi = SportApiClient(client)
         val budget = SportsBudget(context.getSharedPreferences(SportsConfig.PREFS_NAME, Context.MODE_PRIVATE))
@@ -186,7 +193,7 @@ object SportsRepository {
         val secondary = async {
             val keys = if (Sport.FOOTBALL in sports) SportsConfig.sportApiKeys() else emptyList()
             if (keys.isEmpty()) return@async null
-            val dates = SportsTime.sportApiDates(nowMillis)
+            val dates = SportsTime.boardFeedDates(dayMillis, nowMillis, SportsTime.CENTRAL_EUROPEAN)
             val cached = sportApiCache?.takeIf {
                 !forceRefresh && it.dates == dates && nowMillis - it.fetchedAt < SPORTAPI_TTL_MS
             }
@@ -322,11 +329,13 @@ object SportsRepository {
      * a US game that tipped off at 23:30 local and is still going at 00:15 belongs on "today"
      * far more than a fixture that merely hasn't started.
      */
-    internal fun mergeAndPrune(fixtures: List<SportsFixture>, nowMillis: Long): List<SportsFixture> {
-        val dayStart = SportsTime.localDayStart(nowMillis)
+    internal fun mergeAndPrune(fixtures: List<SportsFixture>, dayMillis: Long, nowMillis: Long = dayMillis): List<SportsFixture> {
+        val dayStart = SportsTime.localDayStart(dayMillis)
         val dayEnd = SportsTime.plusDays(dayStart, 1)
         val kept = fixtures.filter { fixture ->
-            fixture.status.isLive || (fixture.kickoff in dayStart until dayEnd)
+            (fixture.kickoff in dayStart until dayEnd) ||
+                (SportsTime.isSameLocalDay(dayMillis, nowMillis) && fixture.status.isLive &&
+                    nowMillis - fixture.kickoff in 0..8 * 60 * 60_000L)
         }
         return dedupe(kept).sortedWith(compareBy({ it.kickoff }, { it.league }, { it.home }))
     }

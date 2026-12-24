@@ -68,7 +68,7 @@ enum class Sport(
 
 /** How a fixture stands right now, normalised across the feeds. */
 enum class SportsStatus {
-    SCHEDULED, LIVE, HALF_TIME, FINISHED, POSTPONED, CANCELLED;
+    SCHEDULED, LIVE, HALF_TIME, FINISHED, POSTPONED, CANCELLED, UNCONFIRMED;
 
     val isLive: Boolean get() = this == LIVE || this == HALF_TIME
     /** Done and dusted - the only two states with nothing left to watch. */

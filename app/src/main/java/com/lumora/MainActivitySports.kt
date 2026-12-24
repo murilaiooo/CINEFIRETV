@@ -23,6 +23,8 @@ import com.lumora.sports.SportsScreenData
 import com.lumora.sports.SportsScreenModel
 import com.lumora.sports.SportsStatus
 import com.lumora.sports.SportsTime
+import com.lumora.sports.SportsSafety
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.sports.ui.SportsScreenView
 import com.lumora.sports.ui.SportsScreenView.Row
 import kotlinx.coroutines.Dispatchers
@@ -55,10 +57,21 @@ private fun MainActivity.ensureSportsScreen(): SportsScreenView {
     val screen = SportsScreenView(this, scope, object : SportsScreenView.Callbacks {
         override fun watch(item: SportsMatchItem) = watchSportsMatch(item)
         override fun details(item: SportsMatchItem) = showSportsDetails(item)
-        override fun watchGuide(item: SportsGuideItem) = playItem(item.channel)
+        override fun watchGuide(item: SportsGuideItem) {
+            val now = System.currentTimeMillis() / 1000
+            if (sportsDayOffset == 0 && now in item.start until item.stop &&
+                SportsSafety.unambiguousChannels(liveChannels)[item.channel.id]?.let { it.playbackSourceIdentity() == item.channel.playbackSourceIdentity() && it.url == item.channel.url } == true) {
+                playItem(item.channel)
+            } else {
+                refreshSportsBoard()
+            }
+        }
+        override fun chooseDay() = showSportsDayPicker()
+        override fun chooseCompetition() = showSportsCompetitionPicker()
         override fun selectCategory(sport: Sport?) {
             if (sportsCategory == sport) return
             sportsCategory = sport
+            sportsCompetition = null
             renderSports()
         }
         override fun retry() = refreshSportsBoard(forceRefresh = true)
@@ -121,6 +134,8 @@ internal fun MainActivity.hideSports() {
     showingSports = false
     sportsRefreshJob?.cancel()
     sportsRefreshJob = null
+    sportsLoadJob?.cancel()
+    sportsLoadJob = null
     sportsScreen?.visibility = View.GONE
     binding.sportsPane.visibility = View.GONE
 }
@@ -131,7 +146,7 @@ private fun MainActivity.startSportsAutoRefresh() {
     sportsRefreshJob = scope.launch {
         while (isActive && showingSports) {
             delay(SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis()))
-            if (!showingSports || isPlayerVisible) continue
+            if (!showingSports || isPlayerVisible || sportsDayOffset != 0) continue
             refreshSportsBoard()
         }
     }
@@ -147,7 +162,9 @@ internal fun MainActivity.refreshSportsBoard(forceRefresh: Boolean = false, focu
 
 private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false) {
     // First visit after a cold start: the disk copy paints while the network answers.
-    if (sportsData == null) {
+    val dayMillis = SportsTime.plusDays(System.currentTimeMillis(), sportsDayOffset)
+    val selectedDay = SportsTime.localDayKey(dayMillis)
+    if (sportsData == null && sportsDayOffset == 0) {
         SportsRepository.cachedBoard(this)?.takeIf {
             it.fixtures.isNotEmpty() && it.day == SportsTime.localDayKey(System.currentTimeMillis())
         }?.let { cached ->
@@ -161,11 +178,13 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false) {
         SportsRepository.board(
             this,
             forceRefresh = forceRefresh,
-            maxAgeMs = SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis())
+            maxAgeMs = SportsScreenModel.refreshIntervalMs(sportsData, System.currentTimeMillis()),
+            dayMillis = dayMillis
         )
     }.getOrNull()
     val fresh = board?.let { runCatching { matchSports(it) }.getOrNull() }
     coroutineContext.ensureActive()
+    if (selectedDay != SportsTime.localDayKey(SportsTime.plusDays(System.currentTimeMillis(), sportsDayOffset))) return
     val previous = sportsData
     val failedOutright = board == null ||
         (board.fixtures.isEmpty() && board.statuses.isNotEmpty() && board.statuses.none { it.ok })
@@ -174,9 +193,9 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false) {
             ?: SportsScreenData(emptyList(), emptyList(), true, emptyList(), 0L, stale = true)
         // A refresh that failed outright keeps the last good matches on screen, marked stale.
         failedOutright && previous != null && previous.matches.isNotEmpty() &&
-            SportsTime.isSameLocalDay(previous.fetchedAt, System.currentTimeMillis()) ->
+            sportsDayOffset == 0 && SportsTime.isSameLocalDay(previous.fetchedAt, System.currentTimeMillis()) ->
             previous.copy(
-                matches = previous.matches.map { it.copy(channels = emptyList()) },
+                matches = previous.matches.map { SportsSafety.currentMatch(it, 0L, System.currentTimeMillis(), false) },
                 guide = fresh.guide, issues = fresh.issues, stale = true
             )
         else -> fresh.copy(stale = failedOutright && board?.configured == true)
@@ -188,24 +207,24 @@ private suspend fun MainActivity.loadSports(forceRefresh: Boolean = false) {
 private suspend fun MainActivity.matchSports(board: SportsDayBoard): SportsScreenData {
     val now = System.currentTimeMillis()
     val nowSeconds = now / 1000
-    val channelById = HashMap<String, Channel>(liveChannels.size)
-    val channelNames = HashMap<String, String>(liveChannels.size)
-    for (channel in liveChannels.filter { it.url.isNotBlank() }) {
-        channelById[channel.id] = channel
-        channelNames[channel.id] = channel.name
-    }
+    val today = board.day == SportsTime.localDayKey(now)
+    val fixtures = board.fixtures.map { SportsSafety.currentFixture(it, board.fetchedAt, now, today) }
+    if (!today) return SportsScreenData(fixtures.map { SportsMatchItem(it, emptyList()) },
+        emptyList(), board.configured, board.statuses.filterNot { it.ok }, board.fetchedAt)
+    val channelById = SportsSafety.unambiguousChannels(liveChannels)
+    val channelNames = channelById.mapValues { it.value.name }
     val dao = database.epgProgramDao()
     val sportsChannelIds = channelById.values.filter { isSportsChannel(it) }.map { it.id }
     val candidates = withContext(Dispatchers.Default) {
-        SportsBroadcastMatcher.candidates(board.fixtures, channelById.values)
+        SportsBroadcastMatcher.candidates(fixtures, channelById.values)
     }
     val listedIds = candidates.values.flatMapTo(mutableSetOf()) { it.keys }
     val rows = allGuideRows(dao, nowSeconds, nowSeconds + 1, (sportsChannelIds + listedIds).distinct())
-        .filter { it.startTimestamp <= nowSeconds && it.stopTimestamp > nowSeconds }
+        .filter { it.channelId in channelById && it.startTimestamp <= nowSeconds && it.stopTimestamp > nowSeconds }
     val airing = rows.groupBy { it.channelId }
-    val live = board.fixtures.filter { it.status.isLive }
+    val live = fixtures.filter { it.status.isLive }
     val matched = withContext(Dispatchers.Default) { SportsChannelMatcher.match(live, rows, channelNames) }
-    val matches = board.fixtures.map { fixture ->
+    val matches = fixtures.map { fixture ->
         val kickoff = fixture.kickoff / 1000
         val verified = matched[fixture.id]?.channels.orEmpty()
             .filter {
@@ -236,11 +255,12 @@ private suspend fun MainActivity.matchSports(board: SportsDayBoard): SportsScree
 }
 
 /** Builds the list for the current category from [sportsData]. Cheap: no query, no matching. */
-private fun MainActivity.renderSports(loading: Boolean = false) {
+internal fun MainActivity.renderSports(loading: Boolean = false) {
     val screen = sportsScreen ?: return
     val data = sportsData
     val rows = ArrayList<Row>()
-    rows += Row.Title(getString(R.string.sx_page_title), getString(R.string.sx_page_subtitle))
+    rows += Row.Title(getString(R.string.sx_page_title), getString(R.string.sx_page_subtitle),
+        sportsDayLabel(sportsDayOffset), sportsCompetition ?: getString(R.string.sx_all_competitions))
     if (data == null) {
         rows += Row.Hero(emptyList(), loading = true)
         rows += Row.Notice(getString(R.string.sx_loading), loading = true)
@@ -250,7 +270,10 @@ private fun MainActivity.renderSports(loading: Boolean = false) {
     val categories = SportsScreenModel.categories(data)
     if (sportsCategory != null && sportsCategory !in categories) sportsCategory = null
     val now = System.currentTimeMillis()
-    val sections = SportsScreenModel.sections(data, sportsCategory, now)
+    val currentMatches = data.matches.map { SportsSafety.currentMatch(it, data.fetchedAt, now, sportsDayOffset == 0 && !data.stale) }
+    val filtered = data.copy(matches = currentMatches.filter { sportsCompetition == null || it.fixture.league == sportsCompetition },
+        guide = if (sportsCompetition == null) data.guide else emptyList())
+    val sections = SportsScreenModel.sections(filtered, sportsCategory, now)
     rows += Row.Hero(sections.featuredList, loading = loading)
     if (categories.isNotEmpty()) rows += Row.Categories(categories, sportsCategory)
     if (data.stale && data.matches.isNotEmpty()) {
@@ -260,9 +283,15 @@ private fun MainActivity.renderSports(loading: Boolean = false) {
         rows += Row.Header(getString(R.string.sx_live_now), live = true, trailing = sections.live.size.toString())
         sections.live.forEach { rows += Row.Match(it) }
     }
-    if (sections.upcoming.isNotEmpty()) {
-        rows += Row.Header(getString(R.string.sx_upcoming), live = false, trailing = sections.upcoming.size.toString())
-        sections.upcoming.forEach { rows += Row.Match(it) }
+    val upcoming = sections.upcoming.filter { it.fixture.status != SportsStatus.UNCONFIRMED }
+    val unconfirmed = sections.upcoming.filter { it.fixture.status == SportsStatus.UNCONFIRMED }
+    if (upcoming.isNotEmpty()) {
+        rows += Row.Header(getString(R.string.sx_upcoming), live = false, trailing = upcoming.size.toString())
+        upcoming.forEach { rows += Row.Match(it) }
+    }
+    if (unconfirmed.isNotEmpty()) {
+        rows += Row.Header(getString(R.string.sx_unconfirmed), live = false, trailing = unconfirmed.size.toString())
+        unconfirmed.forEach { rows += Row.Match(it) }
     }
     if (sections.onTv.isNotEmpty()) {
         rows += Row.Header(getString(R.string.sx_on_tv), live = true, trailing = sections.onTv.size.toString())
@@ -295,11 +324,76 @@ internal fun MainActivity.formatSportsTime(millis: Long): String =
 
 /** OK on a match: one verified channel plays, several ask which, none opens the details. */
 private fun MainActivity.watchSportsMatch(item: SportsMatchItem) {
-    when (item.channels.size) {
-        0 -> showSportsDetails(item)
-        1 -> playItem(item.channels.first())
-        else -> showSportsSourcePicker(item)
+    val current = currentSportsMatch(item) ?: return
+    when (current.channels.size) {
+        0 -> showSportsDetails(current)
+        1 -> playItem(current.channels.first())
+        else -> showSportsSourcePicker(current)
     }
+}
+
+/** Revalidate a recycled row or open picker at the point of activation. */
+private fun MainActivity.currentSportsMatch(item: SportsMatchItem): SportsMatchItem? {
+    val data = sportsData ?: return null
+    val latest = data.matches.firstOrNull { it.key == item.key } ?: return null
+    val current = SportsSafety.currentMatch(latest, data.fetchedAt, System.currentTimeMillis(),
+        sportsDayOffset == 0 && !data.stale)
+    val catalog = SportsSafety.unambiguousChannels(liveChannels)
+    return current.copy(channels = current.channels.filter { candidate ->
+        catalog[candidate.id]?.let { it.playbackSourceIdentity() == candidate.playbackSourceIdentity() && it.url == candidate.url } == true
+    })
+}
+
+private fun MainActivity.playSportsSource(item: SportsMatchItem, channel: Channel) {
+    val current = currentSportsMatch(item) ?: return
+    val selected = current.channels.firstOrNull { it.playbackSourceIdentity() == channel.playbackSourceIdentity() && it.url == channel.url }
+    if (selected == null) {
+        refreshSportsBoard()
+        showSportsDetails(current)
+        return
+    }
+    playItem(selected, current.channels.filter { it.id != selected.id })
+}
+
+private fun MainActivity.sportsDayLabel(offset: Int): String {
+    val date = SportsTime.plusDays(System.currentTimeMillis(), offset)
+    return SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(date))
+}
+
+private fun MainActivity.showSportsDayPicker() {
+    val offsets = (-7..7).toList()
+    AlertDialog.Builder(this).setTitle(getString(R.string.sx_select_day))
+        .setSingleChoiceItems(offsets.map { sportsDayLabel(it) }.toTypedArray(), offsets.indexOf(sportsDayOffset)) { d, i ->
+            d.dismiss()
+            if (sportsDayOffset != offsets[i]) {
+                sportsDayOffset = offsets[i]
+                sportsCompetition = null
+                sportsCategory = null
+                sportsLoadJob?.cancel()
+                sportsLoadJob = null
+                sportsData = null
+                renderSports(loading = true)
+                refreshSportsBoard()
+            }
+        }.setNegativeButton(R.string.sx_close, null)
+        .setOnDismissListener { if (showingSports) sportsScreen?.postDelayed({ sportsScreen?.restoreFilterFocus(false) }, 100) }
+        .show()
+}
+
+private fun MainActivity.showSportsCompetitionPicker() {
+    val leagues = sportsData?.matches.orEmpty()
+        .filter { sportsCategory == null || it.fixture.sport == sportsCategory }
+        .map { it.fixture.league }.filter { it.isNotBlank() }.distinct().sorted()
+    val choices = listOf<String?>(null) + leagues
+    AlertDialog.Builder(this).setTitle(getString(R.string.sx_select_competition))
+        .setSingleChoiceItems(choices.map { it ?: getString(R.string.sx_all_competitions) }.toTypedArray(),
+            choices.indexOf(sportsCompetition).coerceAtLeast(0)) { d, i ->
+            d.dismiss()
+            sportsCompetition = choices[i]
+            renderSports()
+        }.setNegativeButton(R.string.sx_close, null)
+        .setOnDismissListener { if (showingSports) sportsScreen?.postDelayed({ sportsScreen?.restoreFilterFocus(true) }, 100) }
+        .show()
 }
 
 private fun MainActivity.sourceEvidence(item: SportsMatchItem, channel: Channel): String? =
@@ -334,7 +428,7 @@ private fun MainActivity.showSportsSourcePicker(item: SportsMatchItem) {
     item.channels.forEachIndexed { index, channel ->
         container.addView(sourceRow(channel, sourceEvidence(item, channel)) {
             dialog.dismiss()
-            playItem(channel, item.channels.filter { it.id != channel.id })
+            playSportsSource(item, channel)
         }, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(6) })
     }
     dialog = AlertDialog.Builder(this)
@@ -349,7 +443,8 @@ private fun MainActivity.showSportsSourcePicker(item: SportsMatchItem) {
 }
 
 /** Match details: competition, status, local kick-off, score and every verified source. */
-internal fun MainActivity.showSportsDetails(item: SportsMatchItem) {
+internal fun MainActivity.showSportsDetails(requested: SportsMatchItem) {
+    val item = currentSportsMatch(requested) ?: return
     sportsChannelDialog?.dismiss()
     val f = item.fixture
     val body = LinearLayout(this).apply {
@@ -374,7 +469,7 @@ internal fun MainActivity.showSportsDetails(item: SportsMatchItem) {
         item.channels.forEach { channel ->
             body.addView(sourceRow(channel, sourceEvidence(item, channel)) {
                 dialog.dismiss()
-                playItem(channel, item.channels.filter { it.id != channel.id })
+                playSportsSource(item, channel)
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
     }

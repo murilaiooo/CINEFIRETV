@@ -89,6 +89,8 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                     this, activity as com.lumora.MainActivity, options.getString("liveReturn", "shelf")
                 )
                 else if (mode == "issue49subtitle") Issue49SubtitlePlaybackAudit.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "issue48real") Issue48RealSportsAudit.run(this, activity as com.lumora.MainActivity)
+                else if (mode == "issue48sports") Issue48SportsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "versiondots") PlayerVersionDotsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "realplaybackstress") RealEmulatorPlaybackStressAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "focusprobe") FocusProbeAudit.run(this, activity as com.lumora.MainActivity)
@@ -266,6 +268,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
     companion object {
         private const val TAG = "Issue20ViewStress"
         private val FOCUS_MODES = setOf(
+            "issue48real", "issue48sports",
             "issue49subtitle",
             "liveshelfreturn",
             "navigationchrome",
