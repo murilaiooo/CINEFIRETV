@@ -305,8 +305,9 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         )
         // Today's successful list stays in memory as the carousel rotates. When offline,
         // wait an hour between failed daily attempts rather than retrying on every focus.
+        // With no list on screen there is nothing to protect: an attempt cut short by closing
+        // the app used to leave the banner on its loading note for that whole hour.
         if(s.hero.isNotEmpty()&&!due)return
-        if(s.hero.isEmpty()&&!due&&lastSuccess!=today)return
         launch("hero"){
             if(due)prefs.edit().putLong(attemptKey,now).apply()
             try{

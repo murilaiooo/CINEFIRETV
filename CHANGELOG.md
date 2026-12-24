@@ -3,6 +3,7 @@
 - Home opens before the channel lists are read and grouped. On a television with thousands of channels and some of them hidden it used to wait for that work, 12 to 19 seconds. Live TV shows its loading note until the lists are ready.
 - Recognising hidden channels no longer formats text byte by byte for every channel on every pass.
 - The grouping kept on disk survives a refresh that moves only a few channels.
+- The Home banner no longer stays on its loading note for an hour when the app was closed during its first load of the day.
 
 ## CINEFIRETV 10.1.1 (10101) — 2026-12-24
 
