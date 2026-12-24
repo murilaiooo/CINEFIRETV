@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
  * open Discover's detail/Find Stream flow, never a direct player or torrent engine. */
 internal class StremioCatalogClient(private val context: Context, client: OkHttpClient) {
     private val http = client.newBuilder().callTimeout(35, TimeUnit.SECONDS).build()
+    private val episodeLists = com.lumora.catalog.CatalogDiskCache(File(context.cacheDir, "episodes-v1"), maxEntries = 300)
     private val exhaustedCatalogs = ConcurrentHashMap.newKeySet<String>()
     data class Page(val type: MediaType, val shelf: ContentShelf)
     internal data class Catalog(
@@ -87,6 +88,9 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         }.getOrNull()
     }
 
+    /** When the saved shelves were fetched; 0 when there are none. */
+    fun cachedAt(): Long = File(context.noBackupFilesDir, CACHE_FILE).lastModified()
+
     /**
      * Atomic replacement: a failed or partial fetch must never destroy the last-good cache.
      *
@@ -96,7 +100,7 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
      * produced a string far above [MAX_CACHE_BYTES], copied it to bytes and then discarded
      * it - hundreds of MB of garbage per page that kept the concurrent GC saturated.
      */
-    suspend fun saveCached(signature: String, pages: List<Page>): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveCached(signature: String, pages: List<Page>, fetchedAt: Long): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             if (pages.isEmpty()) return@runCatching false
             val json = StremioCatalogSnapshot.encode(signature, StremioCatalogSnapshot.bounded(pages))
@@ -107,7 +111,10 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
             if (!temp.renameTo(target)) {
                 temp.delete()
                 false
-            } else true
+            } else {
+                target.setLastModified(fetchedAt)
+                true
+            }
         }.getOrDefault(false)
     }
 
@@ -156,13 +163,14 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
         for (addon in candidates) {
             val url = addon.manifestUrl.removeSuffix("/manifest.json") + "/meta/series/" +
                 segment(ref.metaId) + ".json"
-            val body = runCatching {
+            val body = episodeLists.get(url, EPISODES_TTL_MS)?.body ?: runCatching {
                 val request = Request.Builder().url(url).header("Accept", "application/json").build()
                 http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful || (response.body?.contentLength() ?: 0L) > MAX_BYTES) null
                     else response.body?.byteStream()?.use { it.readBounded(MAX_BYTES) }?.let { String(it, Charsets.UTF_8) }
                 }
-            }.getOrNull() ?: continue
+            }.getOrNull()?.also { if (parseVideos(it).isNotEmpty()) episodeLists.put(url, it) }
+                ?: episodeLists.get(url, EPISODES_TTL_MS, allowStale = true)?.body ?: continue
             val videos = parseVideos(body)
             if (videos.isNotEmpty()) return@withContext videos
         }
@@ -185,6 +193,7 @@ internal class StremioCatalogClient(private val context: Context, client: OkHttp
 
         private const val CACHE_FILE = "stremio_catalogs_last_good.json"
         private const val MAX_CACHE_BYTES = 8L * 1024 * 1024
+        private const val EPISODES_TTL_MS = 12 * 60 * 60_000L
         private const val MAX_BYTES = 2L * 1024 * 1024
 
         private const val CARD_PREFIX = "stremio-catalog:"

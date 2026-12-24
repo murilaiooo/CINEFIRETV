@@ -51,6 +51,7 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
     val snapshot = allChannels
     val derived = withContext(Dispatchers.Default) { computeDerivedContent(snapshot) }
 
+    lastLiveDerive = null
     liveChannels = derived.liveChannels
     liveVersions = derived.liveVersions
     filmList = derived.filmList
@@ -415,7 +416,7 @@ private fun MainActivity.deriveLiveHalfLocked(list: List<Channel>) {
     // Same catalogue, same prefs, same answer - restore last time's grouping instead of
     // re-running it (see DerivedCache).
     val fingerprint = liveDerivedFingerprint(list, hideAdult, useClassic, groupChannels, hiddenLiveKeys)
-    if (lastLiveDerive?.let { it.first === list && it.second == fingerprint } == true) return
+    if (lastLiveDerive?.let { it.second == fingerprint && it.first == list } == true) return
     DerivedCache.loadLive(this, fingerprint, list)?.let { snapshot ->
         lastLiveDerive = list to fingerprint
         liveChannels = snapshot.channels

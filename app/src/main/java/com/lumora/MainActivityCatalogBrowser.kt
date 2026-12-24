@@ -86,7 +86,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
     showingDiscover=false;showingDownloads=false;hideSports();hideCatchup();releaseLivePreview()
     liveCatalogTopBar?.visibility = View.GONE
     val browser=catalogBrowser?:run {
-        val repository=CatalogRepository(cacheDir,{com.lumora.data.remote.tmdb.TmdbClient.KEYS}).apply{language=tmdbClient.languageTag}
+        val repository=CatalogRepository(cacheDir,{com.lumora.data.remote.tmdb.TmdbClient.KEYS},refreshScope=scope).apply{language=tmdbClient.languageTag}
         CatalogBrowserView(this,repository,scope,
             openTitle = { onDiscoverItemClick(it) },
             playTitle = { onDiscoverItemClick(it, playWhenReady = true) },

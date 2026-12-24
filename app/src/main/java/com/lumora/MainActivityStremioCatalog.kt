@@ -9,6 +9,10 @@ import kotlinx.coroutines.launch
 internal fun Channel.isStremioCatalogCard(): Boolean =
     id.startsWith("stremio-catalog:") && url.isBlank()
 
+/** Add-on shelves are renewed a few times a day; one that failed is retried within the hour. */
+private const val STREMIO_CATALOG_TTL_MS = 6 * 60 * 60_000L
+private const val STREMIO_CATALOG_RETRY_MS = 30 * 60_000L
+
 /** Fetches the browsable catalog shelves of enabled addons, off the UI thread.
  * A stable signature plus a short TTL stops repeated network calls on every tab switch.
  * Changing the installed/active addon set invalidates the previous result immediately.
@@ -20,7 +24,7 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
         .sorted().joinToString("|")
     val now = System.currentTimeMillis()
     if (signature == stremioCatalogSignature &&
-        now - stremioCatalogFetchedAt < 5 * 60_000L) return
+        now - stremioCatalogFetchedAt < STREMIO_CATALOG_TTL_MS) return
     if (stremioCatalogJob?.isActive == true && signature == stremioCatalogSignature) return
 
     // Retain already loaded pages during the periodic refresh for the same addon set.
@@ -46,6 +50,12 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
                 .map { it.shelf }
             android.util.Log.i("LumoraCatalog", "Restored ${stremioFilmShelves.size} movie and ${stremioSeriesShelves.size} series shelves from disk")
             publishStremioShelves()
+            // Recent enough: a launch or a tab switch does not ask the add-ons again.
+            val savedAt = stremioCatalogClient.cachedAt()
+            if (System.currentTimeMillis() - savedAt in 0 until STREMIO_CATALOG_TTL_MS) {
+                stremioCatalogFetchedAt = savedAt
+                return@launch
+            }
         }
 
         val fetched = stremioCatalogClient.load(enabled)
@@ -61,7 +71,7 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
             } ?: page
         } + retained.filter { it.shelf.categoryId !in returnedKeys }
         if (result.isEmpty()) {
-            stremioCatalogFetchedAt = System.currentTimeMillis()
+            stremioCatalogFetchedAt = System.currentTimeMillis() - (STREMIO_CATALOG_TTL_MS - STREMIO_CATALOG_RETRY_MS)
             android.util.Log.w("LumoraCatalog", "All catalog requests failed; preserving current shelves")
             return@launch
         }
@@ -76,7 +86,11 @@ internal fun MainActivity.refreshStremioCatalogsIfNeeded() {
                 " movies, " + stremioSeriesShelves.sumOf { it.items.size } + " series; shelves=" +
                 result.joinToString(" | ") { it.shelf.title + ":" + it.shelf.items.size }.take(1700)
         )
-        if (stremioCatalogClient.saveCached(signature, result)) {
+        // A shelf that did not answer is asked again sooner.
+        if (retained.any { it.shelf.categoryId !in returnedKeys }) {
+            stremioCatalogFetchedAt -= STREMIO_CATALOG_TTL_MS - STREMIO_CATALOG_RETRY_MS
+        }
+        if (stremioCatalogClient.saveCached(signature, result, stremioCatalogFetchedAt)) {
             android.util.Log.i("LumoraCatalog", "Saved last-good catalog snapshot")
         }
         publishStremioShelves()
@@ -128,7 +142,7 @@ internal fun MainActivity.loadMoreStremioCatalogsWhenNeeded() {
         val savedAt = System.currentTimeMillis()
         if (savedAt - stremioCatalogLastPagedSaveAt >= 60_000L) {
             stremioCatalogLastPagedSaveAt = savedAt
-            stremioCatalogClient.saveCached(signature, combined)
+            stremioCatalogClient.saveCached(signature, combined, stremioCatalogFetchedAt)
         }
         publishStremioShelves(
             films = updated.any { it.type == com.lumora.model.MediaType.MOVIE },

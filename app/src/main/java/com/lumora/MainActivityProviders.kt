@@ -916,8 +916,12 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
         persistCatalog(allChannels)
         // Only a load that actually produced a catalog resets the TTL - stamping it on a
         // total failure would leave the app sitting on an empty catalog for 12 hours.
-        if (combined.isNotEmpty() && errors.isEmpty()) {
-            prefs.edit().putLong(PREF_CATALOG_REFRESHED_AT, System.currentTimeMillis())
+        // With one provider down the rest is still fresh: stamp it so the retry comes in a few
+        // hours. Leaving it unstamped made every single launch download every provider again.
+        if (combined.isNotEmpty()) {
+            val refreshedAt = System.currentTimeMillis() -
+                if (errors.isEmpty()) 0L else CATALOG_TTL_MS - CATALOG_RETRY_MS
+            prefs.edit().putLong(PREF_CATALOG_REFRESHED_AT, refreshedAt)
                 .putInt(PREF_CATALOG_CLASSIFIER, CATALOG_CLASSIFIER_VERSION).apply()
         }
 

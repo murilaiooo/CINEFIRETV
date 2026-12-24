@@ -238,6 +238,8 @@ internal const val START_SCREEN_FILMS = "films"
 // this is CATALOG_TTL_MS old (a provider change force-refreshes regardless).
 internal const val PREF_CATALOG_REFRESHED_AT = "catalog_refreshed_at"
 internal const val CATALOG_TTL_MS = 24 * 60 * 60 * 1000L
+/** How soon a refresh is tried again when some provider did not answer. */
+internal const val CATALOG_RETRY_MS = 3 * 60 * 60 * 1000L
 // Which media-type classifier wrote the cached catalog. The cache stores each item's
 // LIVE/MOVIE/SERIES verdict, so a stricter classifier (v2: issue #15, linear channels never
 // VOD; v3: a guide identity outranks category words, HTTP-FLV is live) would otherwise keep
@@ -1416,7 +1418,9 @@ class MainActivity : AppCompatActivity() {
     /** Shared catalog-style navigation while browsing legacy Live TV / Sports / Catch Up. */
     internal var liveCatalogTopBar: com.lumora.catalog.ui.CatalogTopBar? = null
     internal var catalogLegacyBypass = false
-    internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient()
+    internal val tmdbClient = com.lumora.data.remote.tmdb.TmdbClient(
+        com.lumora.catalog.CatalogDiskCache(java.io.File(BaseApplication.instance.cacheDir, "tmdb-v1"), maxEntries = 3000)
+    )
     /** Discover tile id -> short badge naming the sources that already carry the title.
      *  Filled by loadDiscover() off the main thread; empty means "not in your library". */
     internal var discoverLibrarySources: Map<String, String> = emptyMap()

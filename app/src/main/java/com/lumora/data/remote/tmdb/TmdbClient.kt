@@ -21,7 +21,24 @@ import java.util.concurrent.TimeUnit
  * the shorter "API Key (v3 auth)" is what goes here.) With no key the calls no-op and Discover
  * shows an empty state.
  */
-class TmdbClient {
+class TmdbClient(private val disk: com.lumora.catalog.CatalogDiskCache? = null) {
+
+    /**
+     * Answers already on this device. Titles, seasons, cast and searches barely change, so a
+     * repeat visit reads the disk and TMDB is asked again only when the copy is old. When the
+     * network fails, an old copy is better than an empty page. The key is not part of the name.
+     */
+    private suspend fun cachedBody(path: String, params: String, fetch: suspend () -> String?): String? {
+        val cache = disk ?: return fetch()
+        val name = "$path?$params"
+        val maxAge = maxAgeFor(path)
+        withContext(Dispatchers.IO) { cache.get(name, maxAge) }?.let { return it.body }
+        val fresh = fetch()
+        return withContext(Dispatchers.IO) {
+            if (fresh != null) cache.put(name, fresh)
+            fresh ?: cache.get(name, maxAge, allowStale = true)?.body
+        }
+    }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -102,7 +119,10 @@ class TmdbClient {
             })
         }
 
-    private suspend fun fetchSearchBody(path: String, params: String): String? {
+    private suspend fun fetchSearchBody(path: String, params: String): String? =
+        cachedBody(path, params) { requestSearchBody(path, params) }
+
+    private suspend fun requestSearchBody(path: String, params: String): String? {
         for (key in KEYS) {
             val url = "$BASE$path?api_key=$key&$params"
             val response = awaitSearchResponse(url) ?: return null
@@ -460,7 +480,10 @@ class TmdbClient {
      * TMDB saying the title does not exist - trying the remaining keys multiplies requests
      * for every miss and finds the same nothing. 401/403 (a dead key) still rotates.
      */
-    private suspend fun fetchBody(path: String, params: String): String? = withContext(Dispatchers.IO) {
+    private suspend fun fetchBody(path: String, params: String): String? =
+        cachedBody(path, params) { requestBody(path, params) }
+
+    private suspend fun requestBody(path: String, params: String): String? = withContext(Dispatchers.IO) {
         for (key in KEYS) {
             val url = "$BASE$path?api_key=$key&$params"
             try {
@@ -656,6 +679,17 @@ class TmdbClient {
                     .filter { it.isNotBlank() }
                     .distinct()
             }
+
+        private const val HOUR_MS = 60 * 60_000L
+
+        /** How long a saved answer is used without asking TMDB again. */
+        internal fun maxAgeFor(path: String): Long = when {
+            path.startsWith("/trending") -> 3 * HOUR_MS
+            path.startsWith("/search") || path.startsWith("/discover") -> 24 * HOUR_MS
+            // A running series gains episodes: seasons are checked again the same day.
+            path.startsWith("/tv/") && !path.endsWith("/external_ids") && !path.endsWith("/videos") -> 12 * HOUR_MS
+            else -> 7 * 24 * HOUR_MS
+        }
 
         /** Ceiling on how long a 429's Retry-After may park a caller - see [fetchBody]. */
         private const val MAX_RETRY_AFTER_SEC = 10L

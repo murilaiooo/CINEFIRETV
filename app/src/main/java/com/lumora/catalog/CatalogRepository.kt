@@ -1,8 +1,10 @@
 package com.lumora.catalog
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,7 +24,10 @@ import kotlin.coroutines.resumeWithException
 /** Metadata discovery never knows which IPTV/server/plugin accounts exist. */
 class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
     private val baseUrl:String="https://api.themoviedb.org/3/",
-    private val http:OkHttpClient=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS).build()) {
+    private val http:OkHttpClient=OkHttpClient.Builder().connectTimeout(10,TimeUnit.SECONDS).readTimeout(15,TimeUnit.SECONDS).build(),
+    /** When set, a page past its age is shown at once from disk and renewed in the background. */
+    private val refreshScope:CoroutineScope?=null) {
+    private val refreshing=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val cache=CatalogDiskCache(File(cacheDir,"catalog-v1"))
     private val permits=Semaphore(4)
     var language:String="en-US"
@@ -69,6 +74,13 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
     private suspend fun load(request:CatalogRequest,ttl:Long,forceRefresh:Boolean=false):Reply=withContext(Dispatchers.IO) {
         val identity=baseUrl+request.path+request.params.toSortedMap().toString()
         if(!forceRefresh)cache.get(identity,ttl)?.let{entry->if(validBody(request,entry.body))return@withContext Reply(entry.body,true,false)}
+        if(!forceRefresh&&refreshScope!=null)cache.get(identity,ttl,allowStale=true)
+            ?.takeIf{it.ageMs<=ttl+SERVE_WHILE_REFRESHING_MS&&validBody(request,it.body)}?.let{entry->
+                if(refreshing.add(identity))refreshScope.launch(Dispatchers.IO) {
+                    try{load(request,ttl,true)}catch(e:CancellationException){throw e}catch(_:Exception){}finally{refreshing.remove(identity)}
+                }
+                return@withContext Reply(entry.body,true,false)
+            }
         try {
             val configured=keys().filter{it.isNotBlank()}.distinct()
             if(configured.isEmpty())throw CatalogFailure(401,"Configure your TMDB API key in Settings")
@@ -94,6 +106,7 @@ class CatalogRepository(cacheDir:File, private val keys:()->List<String>,
             throw (e as? CatalogFailure ?: CatalogFailure(0,"Metadata is unavailable. Check your connection and retry.",e))
         }
     }
+    private companion object{const val SERVE_WHILE_REFRESHING_MS=2*24*60*60_000L}
     private fun validBody(request:CatalogRequest,body:String):Boolean=runCatching {
         val value=JSONObject(body)
         when {
