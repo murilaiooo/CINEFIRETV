@@ -5,7 +5,7 @@
     <string name="quality">Qualidade</string>
     <string name="sett_local_files">Arquivos locais</string>
     <string name="sett_local_files_detail">Navegar neste aparelho e em pendrives USB</string>
-    <string name="sett_local_files_needs_access">Acesso a todos os arquivos necessário — toque em Navegar</string>
+    <string name="sett_local_files_needs_access">Permita o acesso aos arquivos em Navegar</string>
     <string name="sett_local_internal">Armazenamento interno</string>
     <string name="sett_local_usb">Armazenamento USB</string>
     <string name="sett_local_access_title">Acesso a todos os arquivos</string>

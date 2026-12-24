@@ -172,6 +172,16 @@ internal class CatalogTopBar(
     /** The original Live TV selector contains Live TV, Multiview and Catch Up.
      * Keep it one tab, with a visible chevron to advertise its D-pad menu. */
     fun setLiveMenuAvailable(available: Boolean) {
+        liveMenuAvailable = available
+        showLiveMenuHint()
+    }
+
+    private var liveMenuAvailable = false
+
+    /** Only on the Live screen, where the menu opens: elsewhere the arrow made the whole bar
+     *  shift sideways from one screen to the next. */
+    private fun showLiveMenuHint() {
+        val available = liveMenuAvailable && navButtons.getOrNull(LIVE)?.isSelected == true
         (navButtons.getOrNull(LIVE) as? android.widget.TextView)?.apply {
             val title = context.getString(R.string.catalog_live)
             text = title
@@ -185,6 +195,7 @@ internal class CatalogTopBar(
 
     fun select(index: Int) {
         navButtons.forEachIndexed { i, view -> view.isSelected = i == index }
+        showLiveMenuHint()
     }
 
     fun focus(index: Int) {

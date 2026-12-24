@@ -269,7 +269,7 @@
          the same browser as the shares, gated on the system's "All files access" grant. -->
     <string name="sett_local_files">Local files</string>
     <string name="sett_local_files_detail">Browse this device and USB drives</string>
-    <string name="sett_local_files_needs_access">All files access needed — tap Browse</string>
+    <string name="sett_local_files_needs_access">Allow file access in Browse</string>
     <string name="sett_local_internal">Internal storage</string>
     <string name="sett_local_usb">USB storage</string>
     <string name="sett_local_access_title">All files access</string>
