@@ -285,7 +285,17 @@ internal fun MainActivity.showTrailerPlayer(youtubeKey: String) {
 internal fun MainActivity.syncFindStreamButton(item: Channel, playButtonOwnsFind: Boolean) {
     // Search is a separate source picker, even when Play must auto-resolve a stream.
     binding.detailFindStreamButton.visibility = if (canFindStream(item)) View.VISIBLE else View.GONE
+    // The page opens on the back arrow only because nothing else exists yet. As soon as there
+    // is an action, stand on it, unless the viewer already moved.
+    val back = binding.detailBackButton
+    if (back.tag == DETAIL_FOCUS_PENDING && back.isFocused && !isPersonDetailVisible) {
+        val action = if (binding.detailPlayButton.visibility == View.VISIBLE) binding.detailPlayButton
+            else binding.detailFindStreamButton.takeIf { it.visibility == View.VISIBLE }
+        if (action?.requestFocus() == true) back.tag = null
+    }
 }
+
+internal const val DETAIL_FOCUS_PENDING = "focus-pending"
 
 /**
  * Two things can source a stream for a title that has no URL of its own: an installed

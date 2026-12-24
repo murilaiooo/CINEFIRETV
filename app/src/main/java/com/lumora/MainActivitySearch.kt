@@ -65,7 +65,14 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     val returnNavigationFocus = catalogBrowser?.takeIf { returnToCatalog }?.focusedNavigationIndex()
     if (returnToCatalog) {
         if (isContentDetailVisible) hideContentDetail()
+        val route = catalogBrowser?.currentKind
         leaveNativeDiscovery()
+        // Same header as every other page, instead of the old rail's title bar.
+        showLegacyCatalogTopBar(takeFocus = false, selectedIndex = when (route) {
+            com.lumora.catalog.CatalogKind.MOVIE -> com.lumora.catalog.ui.CatalogTopBar.MOVIES
+            com.lumora.catalog.CatalogKind.SERIES -> com.lumora.catalog.ui.CatalogTopBar.SERIES
+            else -> com.lumora.catalog.ui.CatalogTopBar.HOME
+        })
     }
     // Sports is drawn above the slot search opens in; closing search brings it back.
     sportsScreen?.visibility = View.GONE

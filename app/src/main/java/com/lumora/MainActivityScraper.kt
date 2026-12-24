@@ -116,7 +116,7 @@ internal fun MainActivity.showScraperSourceDialog(
     val dialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.scraper_dialog_title, item.name + epTag))
         .setView(container)
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.cancel, null)
         // Sites keep working after the dialog closes unless the search is actually cancelled, and
         // a fan-out across dozens of sites is not something to leave running unattended.
         .setOnDismissListener { if (!playbackStarted) searchJob.cancel() }
@@ -266,7 +266,7 @@ private fun MainActivity.showScraperSourcePicker(
     val dialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.scraper_dialog_title, item.name + epTag))
         .setView(container)
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.cancel, null)
         .create()
 
     sources.forEach { source ->

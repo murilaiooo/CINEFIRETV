@@ -35,6 +35,17 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
             settings = { showProviderSettings() },
         ),
         onDown = onDown@{
+            // An open panel owns the space under the header; what it covers must not take focus.
+            activeSettingsOverlay?.view?.let { panel ->
+                val rows = ArrayList<View>()
+                (panel.findViewById<View>(R.id.settingsNavRail)?.takeIf { it.isShown } ?: panel).addFocusables(rows, View.FOCUS_DOWN)
+                (rows.firstOrNull { it.isSelected } ?: rows.firstOrNull())?.requestFocus()
+                return@onDown
+            }
+            activeSearchOverlay?.view?.let { panel ->
+                panel.findViewById<View>(R.id.searchKeyboard)?.requestFocus()
+                return@onDown
+            }
             if (showingSports) {
                 sportsScreen?.restoreFocus("hero")
                 return@onDown

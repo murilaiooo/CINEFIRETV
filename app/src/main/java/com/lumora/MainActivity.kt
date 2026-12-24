@@ -2229,6 +2229,15 @@ class MainActivity : AppCompatActivity() {
 
     /** Unwinds one level of navigation. Returns false when there's nothing left above the
      *  current screen, i.e. Back should leave the app. */
+    private fun focusSettingsRailFromContent(): Boolean {
+        val root = activeSettingsOverlay?.view ?: return false
+        val content = root.findViewById<View>(R.id.settingsContentScroll) ?: return false
+        val rail = root.findViewById<ViewGroup>(R.id.settingsNavRail)?.takeIf { it.isShown } ?: return false
+        if (!content.hasFocus()) return false
+        val rows = ArrayList<View>().also { rail.addFocusables(it, View.FOCUS_DOWN) }
+        return (rows.firstOrNull { it.isSelected } ?: rows.firstOrNull())?.requestFocus() == true
+    }
+
     private fun handleBackNavigation(): Boolean {
         // The file browser is the topmost thing in the settings slot: Back walks up one
         // folder while it can, and closes the browser (revealing Settings behind it) at the
@@ -2239,7 +2248,8 @@ class MainActivity : AppCompatActivity() {
         // A plugin's page is a level inside Settings, not a screen of its own - Back goes up to
         // the plugin list first rather than dropping the user out of Settings entirely.
         if (activeSettingsOverlay != null && openPluginId != null) closeOpenPluginPage?.invoke()
-        else if (activeSettingsOverlay != null) activeSettingsOverlay?.dismiss()
+        // Inside a section, Back goes up to the section list; from the list it closes Settings.
+        else if (activeSettingsOverlay != null) { if (!focusSettingsRailFromContent()) activeSettingsOverlay?.dismiss() }
         else if (activeSearchOverlay != null) activeSearchOverlay?.dismiss()
         // Up Next: Back refuses the prompt (the same outcome as its Cancel button) and
         // leaves playback running - it must not fall through to hidePlayer(), which would
@@ -2771,6 +2781,26 @@ class MainActivity : AppCompatActivity() {
             )
         ) {
             refreshPlayerControlsTimeout()
+        }
+        // Last line of defence: a key must never reach a control the viewer cannot see.
+        val hidden = currentFocus?.takeIf { it !== binding.root && !it.isShown }
+        if (hidden != null && (event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                event.keyCode == android.view.KeyEvent.KEYCODE_ENTER || event.keyCode in
+                android.view.KeyEvent.KEYCODE_DPAD_UP..android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                com.lumora.diagnostics.SessionLog.event("focus", "recovered from a hidden control")
+                hidden.clearFocus()
+                when {
+                    isPlayerVisible -> showControls()
+                    isPersonDetailVisible -> binding.personDetailLayout.requestFocus()
+                    isContentDetailVisible -> listOf(binding.detailPlayButton, binding.detailFindStreamButton, binding.detailBackButton)
+                        .firstOrNull { it.isShown }?.requestFocus()
+                    activeSearchOverlay != null -> activeSearchOverlay?.view?.requestFocus()
+                    activeSettingsOverlay != null -> activeSettingsOverlay?.view?.requestFocus()
+                    else -> restoreTabFocus()
+                }
+            }
+            return true
         }
         // Focus stranded on the window root (it is focusable so it can absorb focus while panes
         // swap - and the screensaver handing the window back can leave it there): its rect is

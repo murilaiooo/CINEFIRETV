@@ -254,7 +254,7 @@
     <!-- MainActivityScraper - o seletor de fontes. O TMDB informa o que existe; os sites são
          consultados apenas sobre quem pode transmitir, e os hosts morrem com frequência
          suficiente para que a falha de um seja rotina. -->
-    <string name="scraper_dialog_title">Encontrar stream \u2014 %1$s</string>
+    <string name="scraper_dialog_title">Fontes para %1$s</string>
     <string name="scraper_finding_sources">Encontrando fontes\u2026</string>
     <string name="scraper_searching_sites">Pesquisando sites\u2026 %1$d/%2$d</string>
     <string name="scraper_opening_source">Abrindo %1$s\u2026</string>

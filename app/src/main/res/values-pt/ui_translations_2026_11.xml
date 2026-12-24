@@ -232,7 +232,7 @@ Apenas para uso pessoal e educacional. Você é responsável por cumprir as leis
     <string name="plug_no_trailer_found">Nenhum trailer encontrado.</string>
     <string name="plug_could_not_resolve_stream">Não foi possível obter o stream</string>
     <string name="plug_searching">Buscando…</string>
-    <string name="plug_find_stream_title">Buscar stream — %1$s%2$s</string>
+    <string name="plug_find_stream_title">Fontes para %1$s%2$s</string>
     <string name="plug_loading_title">Carregando %1$s…</string>
     <string name="plug_result_count">%1$d resultado(s)</string>
     <string name="plug_no_streams_found">Nenhum stream encontrado</string>

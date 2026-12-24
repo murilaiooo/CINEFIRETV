@@ -220,7 +220,8 @@ class EpisodeAdapter(
             // text isn't how episode lists read anywhere else.
             if (episode.episodeNum != null) {
                 numberBadge.text = episode.episodeNum.toString()
-                numberBadge.visibility = View.VISIBLE
+                // "E01 · Title" already carries the number.
+                numberBadge.visibility = if (stripEpisodePrefix(episode.name).matches(Regex("E\\d+.*"))) View.GONE else View.VISIBLE
             } else {
                 numberBadge.visibility = View.GONE
             }

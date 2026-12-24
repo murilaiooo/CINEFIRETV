@@ -213,7 +213,7 @@ internal class StreamResolver(
         val dialog = AlertDialog.Builder(activity)
             .setTitle(activity.getString(R.string.scraper_dialog_title, item.name + epTag))
             .setView(container)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel, null)
             .setOnDismissListener {
                 if (!playbackStarted) {
                     searchJob?.cancel()

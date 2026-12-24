@@ -143,6 +143,13 @@ internal class SportsScreenView(
     /** Set when the screen is entered; the first commit that has something focusable takes it. */
     var wantsFocus = false
 
+    /** Android lets a view inside a hidden parent take focus. A delayed restore would then leave
+     *  OK acting on this page from behind another one, so a hidden page accepts none. */
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        descendantFocusability = if (isVisible) FOCUS_AFTER_DESCENDANTS else FOCUS_BLOCK_DESCENDANTS
+    }
+
     fun submit(rows: List<Row>, onCommitted: (() -> Unit)? = null) {
         val hadFocus = list.hasFocus()
         adapter.submitList(rows) {

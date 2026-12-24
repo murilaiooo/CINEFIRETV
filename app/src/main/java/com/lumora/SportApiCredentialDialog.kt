@@ -28,7 +28,7 @@ internal fun MainActivity.showSportApiKeyDialog(onChanged: () -> Unit) {
         .setTitle(R.string.sports_settings_key_title)
         .setMessage(R.string.sports_settings_key_explanation)
         .setView(holder)
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.cancel, null)
         .setPositiveButton(R.string.sports_settings_key_save, null)
 
     if (SportsConfig.hasDeviceSportApiKey(prefs)) {

@@ -339,7 +339,7 @@ internal fun MainActivity.showLiveChannelActions(channel: Channel) {
                     com.lumora.data.LiveChannelHideStore.hide(prefs, channel)
                     scope.launch { classifyAndShow(preserveUi = true) }
                 }
-                .setNegativeButton(android.R.string.cancel, null).show()
+                .setNegativeButton(R.string.cancel, null).show()
         }
     }
     if (!channel.isLiveEvent()) {

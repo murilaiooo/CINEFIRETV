@@ -944,12 +944,16 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
             if (errors.isNotEmpty()) {
                 com.lumora.diagnostics.SessionLog.event("provider", "refresh incomplete: " + errors.joinToString("; "))
                 val names = errors.joinToString(", ") { it.substringBeforeLast(": ") }
-                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                // The same list failing again on every start is not news: say it once, until it changes.
+                val alreadyTold = prefs.getString("provider_failure_notice", null) == names
+                prefs.edit().putString("provider_failure_notice", names).apply()
+                if (!alreadyTold && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
                     !isPlayerVisible && binding.statusRow.visibility != View.VISIBLE) {
                     com.lumora.ui.LumoraToast.makeText(this@loadAllConfiguredProviders,
                         getString(R.string.provider_refresh_incomplete, names), Toast.LENGTH_LONG).show()
                 }
             }
+            if (errors.isEmpty()) prefs.edit().remove("provider_failure_notice").apply()
             if (errors.isEmpty()) mainHandler.postDelayed({ setStatus("", visible = false) }, 4000)
         }
     }
@@ -1056,7 +1060,8 @@ internal suspend fun MainActivity.fetchM3uChannels(config: IptvProviderConfig): 
         // permission revoked) - the user can fix it by picking the file again.
         FetchResult.Failure("no access - pick the file again")
     } catch (e: Exception) {
-        FetchResult.Failure(e.javaClass.simpleName)
+        // Plain exceptions here are our own local-file messages; anything else may quote the address.
+        FetchResult.Failure(e.message?.takeIf { e.javaClass == Exception::class.java && isLocalFileUrl(raw) } ?: e.javaClass.simpleName)
     }
 }
 

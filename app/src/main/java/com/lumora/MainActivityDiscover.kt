@@ -914,7 +914,7 @@ internal fun MainActivity.confirmClearContinueWatching() {
             clearContinueWatching(onRebuilt = { focusSelectedSidebarRow() })
             com.lumora.ui.LumoraToast.makeText(this, R.string.list_cw_cleared, Toast.LENGTH_SHORT).show()
         }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.cancel, null)
         .show()
 }
 
@@ -977,7 +977,7 @@ internal fun MainActivity.confirmClearRecentlyPlayed() {
             if (showingHome) focusHomeShelfPoster(0, 0)
             com.lumora.ui.LumoraToast.makeText(this, R.string.list_recent_cleared, Toast.LENGTH_SHORT).show()
         }
-        .setNegativeButton(android.R.string.cancel, null)
+        .setNegativeButton(R.string.cancel, null)
         .show()
 }
 

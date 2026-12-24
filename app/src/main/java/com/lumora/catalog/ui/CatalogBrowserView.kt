@@ -127,6 +127,15 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         visibility = View.GONE
     }
 
+    /** Android lets a view inside a hidden parent take focus. A delayed restore would then leave
+     *  OK acting on this page from behind another one, so a hidden page accepts none. */
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        descendantFocusability = if (isVisible) FOCUS_AFTER_DESCENDANTS else FOCUS_BLOCK_DESCENDANTS
+    }
+
+    val currentKind: CatalogKind? get() = state.kind
+
     fun focusedNavigationIndex(): Int? = navButtons.indexOfFirst { it.hasFocus() }.takeIf { it >= 0 }
 
     fun resumeBrowsing(navigationFocus: Int? = null) {

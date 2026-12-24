@@ -954,7 +954,9 @@ internal fun MainActivity.showContentDetail(
         binding.detailTrailerButton
     ).forEach { button -> wireVerticalFocus(button, ::focusActionAbove, ::focusActionBelow) }
     wireVerticalFocus(favoriteButton, ::focusActionAbove, ::focusStarBelow)
-    binding.detailBackButton.setOnKeyListener { _, keyCode, event ->
+    binding.detailBackButton.tag = DETAIL_FOCUS_PENDING
+    binding.detailBackButton.setOnKeyListener { back, keyCode, event ->
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) back.tag = null
         if (event.action == android.view.KeyEvent.ACTION_DOWN &&
             keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN
         ) firstDetailAction()?.requestFocus() ?: false else false
