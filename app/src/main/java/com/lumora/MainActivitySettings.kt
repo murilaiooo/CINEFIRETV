@@ -2345,7 +2345,15 @@ internal fun MainActivity.showProviderSettings() {
     // Last section chosen - the rail's re-expand pill refocuses it (mirrors the category
     // rail refocusing the previously selected row).
     var activeSection = 0
+    val advancedRows = dialogView.findViewById<ViewGroup>(R.id.navAdvancedRows)
+    fun showAdvancedRows(show: Boolean) {
+        advancedRows.visibility = if (show) View.VISIBLE else View.GONE
+        dialogView.findViewById<TextView>(R.id.navAdvancedCaret).text = if (show) "▾" else "▸"
+    }
+    dialogView.findViewById<View>(R.id.navAdvanced).setOnClickListener { showAdvancedRows(advancedRows.visibility != View.VISIBLE) }
     fun selectSection(index: Int) {
+        // Reached from code as well (a plugin page, a guide shortcut), with the group closed.
+        if (navRows[index].first.parent === advancedRows) showAdvancedRows(true)
         val changedPane = activeSection != index || openPluginId != null
         activeSection = index
         val container = dialogView.findViewById<View>(R.id.settingsPaneContainer)

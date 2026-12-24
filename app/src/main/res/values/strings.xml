@@ -684,4 +684,5 @@
     <string name="list_track">Track</string>
     <string name="episode_tag">S%1$s E%2$s</string>
     <string name="scraper_opening_best">Opening the best source…</string>
+    <string name="settings_advanced">Advanced</string>
 </resources>

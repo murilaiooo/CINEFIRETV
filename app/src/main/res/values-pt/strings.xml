@@ -610,4 +610,5 @@
     <string name="list_track">Faixa</string>
     <string name="episode_tag">T%1$s E%2$s</string>
     <string name="scraper_opening_best">Abrindo a melhor fonte…</string>
+    <string name="settings_advanced">Avançado</string>
 </resources>

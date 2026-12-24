@@ -345,11 +345,7 @@ Atual: v%2$s
 
 %3$s</string>
     <string name="plug_update_required_message">Este app está desatualizado e precisa ser atualizado. O CINEFIRETV v%1$s está disponível (você tem a v%2$s).</string>
-    <string name="plug_force_update_title">Atualização necessária</string>
-    <string name="plug_force_update_message">O CINEFIRETV v%1$s está %3$d versões atrás da mais recente (v%2$s). O app não pode ser usado até ser atualizado — toque em Atualizar agora para instalar.</string>
-    <string name="plug_force_update_unrecognised_message">Esta compilação (v%1$s) não é uma versão publicada do CINEFIRETV. Instale a versão oficial (v%2$s) para continuar usando o app.</string>
     <string name="plug_update_now">Atualizar agora</string>
-    <string name="plug_update_dismiss">Dispensar</string>
     <string name="plug_later">Depois</string>
     <string name="plug_downloading_update">Baixando atualização…</string>
     <string name="plug_update_download_failed">Falha ao baixar a atualização</string>

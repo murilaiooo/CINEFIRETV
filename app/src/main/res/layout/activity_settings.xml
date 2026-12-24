@@ -92,14 +92,14 @@
                         android:text="@string/settings_nav_collapse" />
                 </LinearLayout>
 
-                <LinearLayout android:id="@+id/navGeneral" style="@style/Widget.Lumora.SettingsNavRow" android:tag="0" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_settings" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/general" />
-                </LinearLayout>
-
                 <LinearLayout android:id="@+id/navProviders" style="@style/Widget.Lumora.SettingsNavRow" android:tag="1" android:background="@drawable/nav_rail_item_glass">
                     <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_providers" android:tint="@color/nav_icon_tint" />
                     <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/providers" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/navGeneral" style="@style/Widget.Lumora.SettingsNavRow" android:tag="0" android:background="@drawable/nav_rail_item_glass">
+                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_settings" android:tint="@color/nav_icon_tint" />
+                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/general" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/navPlayback" style="@style/Widget.Lumora.SettingsNavRow" android:tag="2" android:background="@drawable/nav_rail_item_glass">
@@ -117,81 +117,107 @@
                     <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/privacy" />
                 </LinearLayout>
 
-                <LinearLayout android:id="@+id/navBackup" style="@style/Widget.Lumora.SettingsNavRow" android:tag="5" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_backup" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/backup_restore" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navEpg" style="@style/Widget.Lumora.SettingsNavRow" android:tag="6" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_epg" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/epg_sources" />
-                </LinearLayout>
-
                 <LinearLayout android:id="@+id/navSports" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
                     <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_sports" android:tint="@color/nav_icon_tint" />
                     <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/sports_settings_title" />
                 </LinearLayout>
 
-                <LinearLayout android:id="@+id/navDownloads" style="@style/Widget.Lumora.SettingsNavRow" android:tag="7" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_downloads" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/downloads" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navPlugins" style="@style/Widget.Lumora.SettingsNavRow" android:tag="8" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_plugins" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/plugins" />
-                    <TextView
-                        android:id="@+id/navPluginsCaret"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/settings_gap_s"
-                        android:text="▸"
-                        android:textColor="@color/text_tertiary"
-                        android:textSize="@dimen/settings_text_caption" />
-                </LinearLayout>
-
-                <!-- Installed plugins, as children of the Plugins row. Populated at runtime by
-                     wirePluginNavRows(); picking one opens the Plugins pane with that plugin's
-                     section open, which is where it can be updated or enabled/disabled. -->
-                <LinearLayout
-                    android:id="@+id/navPluginChildren"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:divider="@drawable/divider_settings_line"
-                    android:orientation="vertical"
-                    android:showDividers="middle"
-                    android:visibility="gone" />
-
-                <LinearLayout android:id="@+id/navTrakt" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_about" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/trakt" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navDebrid" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_downloads" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/debrid" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navSimkl" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_about" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/simkl" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navDiagnostics" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_privacy" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/diagnostics" />
-                </LinearLayout>
-
-                <LinearLayout android:id="@+id/navSites" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
-                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_providers" android:tint="@color/nav_icon_tint" />
-                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/scraper_settings_title" />
+                <LinearLayout android:id="@+id/navBackup" style="@style/Widget.Lumora.SettingsNavRow" android:tag="5" android:background="@drawable/nav_rail_item_glass">
+                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_backup" android:tint="@color/nav_icon_tint" />
+                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/backup_restore" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/navAbout" style="@style/Widget.Lumora.SettingsNavRow" android:tag="9" android:background="@drawable/nav_rail_item_glass">
                     <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_about" android:tint="@color/nav_icon_tint" />
                     <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/about" />
+                </LinearLayout>
+
+                <!-- Everything a normal day never needs. wireAdvancedNavRows() opens and closes it, and
+                     selecting one of its sections from code opens it too. -->
+                <LinearLayout android:id="@+id/navAdvanced" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                    <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_filters" android:tint="@color/nav_icon_tint" />
+                    <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/settings_advanced" />
+                    <TextView
+                        android:id="@+id/navAdvancedCaret"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/settings_gap_s"
+                        android:duplicateParentState="true"
+                        android:text="▸"
+                        android:textColor="@color/nav_label_text"
+                        android:textSize="@dimen/settings_text_caption" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/navAdvancedRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout android:id="@+id/navPlugins" style="@style/Widget.Lumora.SettingsNavRow" android:tag="8" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_plugins" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/plugins" />
+                        <TextView
+                            android:id="@+id/navPluginsCaret"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/settings_gap_s"
+                            android:text="▸"
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="@dimen/settings_text_caption" />
+                    </LinearLayout>
+
+                    <!-- Installed plugins, as children of the Plugins row. Populated at runtime by
+                         wirePluginNavRows(); picking one opens the Plugins pane with that plugin's
+                         section open, which is where it can be updated or enabled/disabled. -->
+                    <LinearLayout
+                        android:id="@+id/navPluginChildren"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:divider="@drawable/divider_settings_line"
+                        android:orientation="vertical"
+                        android:showDividers="middle"
+                        android:visibility="gone" />
+
+                    <LinearLayout android:id="@+id/navSites" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_providers" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/scraper_settings_title" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navEpg" style="@style/Widget.Lumora.SettingsNavRow" android:tag="6" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_epg" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/epg_sources" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navDownloads" style="@style/Widget.Lumora.SettingsNavRow" android:tag="7" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_downloads" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/downloads" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navDebrid" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_downloads" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/debrid" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navTrakt" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_about" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/trakt" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navSimkl" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_about" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/simkl" />
+                    </LinearLayout>
+
+                    <LinearLayout android:id="@+id/navDiagnostics" style="@style/Widget.Lumora.SettingsNavRow" android:background="@drawable/nav_rail_item_glass">
+                        <ImageView android:layout_width="@dimen/settings_nav_icon_size" android:layout_height="@dimen/settings_nav_icon_size" android:src="@drawable/ic_privacy" android:tint="@color/nav_icon_tint" />
+                        <TextView style="@style/Widget.Lumora.SettingsNavLabel" android:text="@string/diagnostics" />
+                    </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>
