@@ -2,8 +2,11 @@
 
 ## Latest release: CINEFIRETV 10.1.1 (10101), 2026-12-24
 
-- Published on this repository's releases. **Not installed on the physical TV.** The television still runs 10.0.3, described below. Installing there needs the owner's separate authorization.
-- Verified on the Android 9 (API 28) television emulator only. Results: [10.1.1 verification](qa/FINAL_RELEASE_10.1.1_2026-12-24.md).
+- Published on this repository's releases. **Installed on the physical Hisense TV on 2026-12-24**, owner-authorized, with `adb install -r` of the private keyed build over 10.0.3 (`firstInstallTime` unchanged, no uninstall or data clearing).
+- App export before and after the update: the same 13 providers, 15 guide sources, 20 add-on files, 3 favourite series and stored preferences. Continue Watching is still there. 0 crashes logged.
+- Known problem on the TV: from process start to Home content took 12 to 19 s in three cold starts (`FIRST CONTENT` 19.2, 12.4 and 14.7 s). First paint waits for the live channel grouping (`deriveLiveHalf`, 8 to 15 s), whose disk cache is missed when the refreshed list differs from the cached one. 10.0.3 was not timed. The emulator's 1.5 s does not represent this device.
+- Not tested on the TV: playback, Sports, the in-app update.
+- Full verification ran on the Android 9 (API 28) television emulator. Results: [10.1.1 verification](qa/FINAL_RELEASE_10.1.1_2026-12-24.md).
 - Same package `com.lumora` and same signing certificate as 10.0.3, so it installs over it and keeps the data.
 - The published APK has no service keys. The television's 10.0.3 carried its keys inside the APK. For that first update, install the private 10.1.1 build with keys once: it stores them on the device, and every later public update keeps using them.
 
