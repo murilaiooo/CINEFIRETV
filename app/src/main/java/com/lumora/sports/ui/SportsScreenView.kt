@@ -1047,7 +1047,8 @@ internal class SportsScreenView(
                     period.setTextColor(context.color(R.color.text_primary))
                 }
                 else -> {
-                    period.text = context.getString(R.string.sx_no_source_short)
+                    // "No broadcast" is news before a match, not after it.
+                    period.text = if (f.status.isOver) null else context.getString(R.string.sx_no_source_short)
                     period.setTextColor(context.color(R.color.text_tertiary))
                 }
             }

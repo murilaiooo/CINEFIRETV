@@ -2162,11 +2162,22 @@ internal fun MainActivity.updateBufferedProgress() {
     binding.seekBar.contentDescription = getString(R.string.player_buffered_ahead, ahead)
 }
 
+private const val LIVE_TIMELINE_MIN_MS = 5 * 60_000L
+
 internal fun MainActivity.updateProgress() {
     if (!isPlayerVisible) return
     if (binding.seekBar.isPressed) return
     val pos = playerManager.currentPosition
     val dur = playerManager.duration
+    // A live window of a few minutes is only the player's cushion: "0:29 of 1:00" says nothing
+    // about the programme. The timeline returns when there is real catch-up to seek through.
+    val timeline = if (nowPlayingChannel?.mediaType == MediaType.LIVE && dur < LIVE_TIMELINE_MIN_MS) View.GONE else View.VISIBLE
+    if (binding.seekBar.visibility != timeline) {
+        if (timeline == View.GONE && binding.seekBar.hasFocus()) binding.btnPlayPause.requestFocus()
+        binding.seekBar.visibility = timeline
+        binding.currentTime.visibility = timeline
+        binding.duration.visibility = timeline
+    }
     binding.currentTime.text = formatTime(pos)
     if (dur > 0) {
         binding.duration.text = formatTime(dur)
@@ -2193,7 +2204,8 @@ internal fun MainActivity.updateProgress() {
 }
 
 internal fun MainActivity.formatTime(ms: Long): String {
-    val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60)
+    val s = ms.coerceAtLeast(0L) / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
 /** Bumped whenever buildCategoryRows' output changes shape - see the rows fingerprint.

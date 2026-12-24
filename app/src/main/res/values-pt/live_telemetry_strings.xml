@@ -8,7 +8,5 @@
     <string name="live_stats_timeout">Sem vídeo após 10 s</string>
     <string name="live_stats_error">Erro na reprodução (%1$s)</string>
     <string name="live_stats_no_sample">sem amostra</string>
-    <string name="live_stats_yes">sim</string>
-    <string name="live_stats_no">não</string>
-    <string name="live_stats_content">%1$s\nRede: %2$s | Buffer: %3$d s | Vídeo: %4$s</string>
+    <string name="live_stats_content">Rede %1$s · Buffer %2$d s</string>
 </resources>

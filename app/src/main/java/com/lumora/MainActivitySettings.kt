@@ -2575,6 +2575,8 @@ internal fun MainActivity.showProviderSettings() {
         }
     }
     activeSettingsOverlay = dialog
+    // Sports is drawn above this slot; closing Settings brings it back.
+    sportsScreen?.visibility = View.GONE
     // The overlay takes the slot now; a load still narrating into it must come down.
     applyStatus()
     dialog.show()

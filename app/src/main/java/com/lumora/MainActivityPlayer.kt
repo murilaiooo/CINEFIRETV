@@ -1036,6 +1036,7 @@ internal fun MainActivity.showPlayerFor(
     binding.playerChannelName.text = channel.name
     binding.playerSubtitle.visibility = View.GONE
     binding.playerLiveBadge.visibility = if (channel.mediaType == MediaType.LIVE) View.VISIBLE else View.GONE
+    binding.btnSpeed.visibility = if (channel.mediaType == MediaType.LIVE) View.GONE else View.VISIBLE
     // Multiview is a live-only feature and can be switched off entirely in Settings; the
     // button is hidden rather than disabled so a VOD session's button row stays uncluttered.
     binding.btnMultiview.visibility =
@@ -3022,13 +3023,11 @@ internal fun MainActivity.updateLiveTelemetryOverlay() {
         if (mbps < 0.1) String.format(Locale.getDefault(), "%.0f kb/s", mbps * 1_000)
         else String.format(Locale.getDefault(), "%.1f Mb/s", mbps)
     } ?: getString(R.string.live_stats_no_sample)
-    binding.liveTelemetryText.text = getString(
-        R.string.live_stats_content,
-        status,
-        throughput,
-        snapshot.bufferedMs / 1_000,
-        getString(if (snapshot.firstFrameReceived) R.string.live_stats_yes else R.string.live_stats_no)
-    )
+    val stats = getString(R.string.live_stats_content, throughput, snapshot.bufferedMs / 1_000)
+    // While the picture is running the numbers are enough; the state is named only when it is not.
+    val running = snapshot.errorCode == null && snapshot.firstFrameReceived &&
+        snapshot.phase != com.lumora.player.playback.LiveStreamTelemetry.Phase.BUFFERING
+    binding.liveTelemetryText.text = if (running) stats else status + "\n" + stats
 }
 
 /** Confirmation requires a current-period decoded frame (or genuinely audio-only tracks)
