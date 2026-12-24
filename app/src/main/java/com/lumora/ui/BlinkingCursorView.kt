@@ -20,9 +20,18 @@ class BlinkingCursorView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
+    // Drawn on and off rather than faded: every alpha change is announced to accessibility
+    // services, which then never saw the search screen settle.
+    private var lit = true
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        if (lit) super.draw(canvas)
+    }
+
     private val blink = object : Runnable {
         override fun run() {
-            alpha = if (alpha == 0f) 1f else 0f
+            lit = !lit
+            invalidate()
             postDelayed(this, BLINK_MS)
         }
     }

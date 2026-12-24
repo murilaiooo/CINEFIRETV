@@ -249,9 +249,9 @@ class StremioAddonManager(
      * or non-answering addon is an empty list, and Find Stream moves on to the next source.
      */
     suspend fun fetchStreams(addon: StremioAddon, type: String, id: String): List<StremioStream> =
-        withContext(Dispatchers.IO) {
+        kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
             val body = fetchText(streamClient, StremioProtocol.streamRequestUrl(addon, type, id))
-                ?: return@withContext emptyList()
+                ?: return@runInterruptible emptyList()
             StremioProtocol.parseStreams(body)
         }
 

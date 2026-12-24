@@ -657,6 +657,10 @@ internal fun MainActivity.advanceToNextEpisode(): Boolean {
         ?: currentEpisodeQueue.getOrNull(if (idx >= 0) idx + 1 else -1)
         ?: return false
     cancelUpNext()
+    if (next.needsSourceSearch()) {
+        skipResumePrompt = true
+        return searchQueuedEpisode(next)
+    }
     // Stopping the current player triggers STATE_ENDED, which would also try to advance if
     // we don't clear the queue first.
     val queue = currentEpisodeQueue
@@ -769,6 +773,7 @@ internal fun MainActivity.navigateChannel(dir: Int) {
     if (currentEpisodeQueueIndex >= 0 && episodeQueue.isNotEmpty()) {
         val idx = currentEpisodeQueueIndex + dir
         if (idx in episodeQueue.indices) {
+            if (searchQueuedEpisode(episodeQueue[idx])) return
             showPlayerFor(episodeQueue[idx])
             currentEpisodeQueue = episodeQueue
             currentEpisodeQueueIndex = idx

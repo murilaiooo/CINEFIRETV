@@ -405,7 +405,7 @@ internal fun MainActivity.setupPlayerControls() {
             if (!u) return
             val duration = playerManager.duration
             if (duration <= 0) return
-            val target = duration * p / 100
+            val target = duration * p / SEEK_STEPS
             showTrickplayPreview(target)
             // A touch drag commits its seek in onStopTrackingTouch, but D-pad presses
             // never fire that callback - the bar is focused, not touched, so the thumb
@@ -425,7 +425,7 @@ internal fun MainActivity.setupPlayerControls() {
         override fun onStopTrackingTouch(s: SeekBar?) {
             tracking = false
             if (playerManager.duration > 0) {
-                playerManager.seekTo((playerManager.duration * (s?.progress ?: 0)) / 100)
+                playerManager.seekTo((playerManager.duration * (s?.progress ?: 0)) / SEEK_STEPS)
                 resetStallTracking()
             }
             hideTrickplayPreview()
@@ -540,7 +540,7 @@ internal fun MainActivity.setupPlayerControls() {
                     val finishedKey = streamKey(finished)
                     val nextIdx = currentEpisodeQueueIndex + 1
                     if (currentEpisodeQueueIndex >= 0 && nextIdx in currentEpisodeQueue.indices) {
-                        val next = currentEpisodeQueue[nextIdx]
+                        val next = searchedEpisodeEntry(currentEpisodeQueue[nextIdx])
                         PlaybackPositionStore.save(
                             this@setupPlayerControls,
                             streamKey(next),
@@ -775,6 +775,7 @@ internal fun MainActivity.setupPlayerControls() {
                 )
                 return
             }
+            com.lumora.diagnostics.SessionLog.event("video", "LIVE first frame ${nowPlayingChannel?.name.orEmpty()}")
             if (liveStreamTelemetry.firstFrameForPeriod(
                     eventTime.mediaPeriodId?.windowSequenceNumber,
                     eventTime.currentMediaPeriodId?.windowSequenceNumber,
@@ -986,6 +987,10 @@ internal fun MainActivity.showPlayerFor(
     currentEpisodeQueue = emptyList()
     currentEpisodeQueueIndex = -1
     isPlayerVisible = true
+    // The clock of the title before this one is not this one's.
+    binding.currentTime.text = formatTime(0L)
+    binding.duration.text = formatTime(0L)
+    binding.seekBar.progress = 0
     // A fresh playback session is never a continuation of a user pause.
     userPausedPlayback = preserveIntent && !playerManager.playWhenReady
     nowPlayingChannel = channel

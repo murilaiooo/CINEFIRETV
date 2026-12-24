@@ -50,6 +50,7 @@ private const val KEY_LAST_GOOD = "last_good_source"
 // Direct web/HLS sources should fail over promptly. Torrent playback is disabled in this app.
 private const val STALL_TIMEOUT_MS = 12_000L
 private const val ASK_FIRST_MS = 3_500L
+    private const val SILENT_SOURCE_MS = 6_000L
 private const val KNOWN_GOOD_PRIORITY = 100
 
 /**
@@ -117,6 +118,7 @@ internal class StreamResolver(
         val plugins = if (onlySource == null) activity.enabledDirectSearchPlugins(item) else emptyList()
         val requestScope = sourceDigest(item.playbackSourceIdentity().toString(), season?.toString(), episode?.toString())
         val searchSlots = Semaphore(4)
+        val addonSlots = Semaphore(8)
         val existingPlayback = activity.nowPlayingChannel
         val resumePosition = if (activity.isPlayerVisible && activity.lastFindItem?.playbackSourceIdentity() == item.playbackSourceIdentity() &&
             activity.lastFindSeason == season && activity.lastFindEpisode == episode &&
@@ -391,6 +393,7 @@ internal class StreamResolver(
                 sourceResolverEpoch = searchEpoch,
             )
             activity.detailReturnItem = item
+            activity.attachSearchedEpisodes(item, season, episode)
             // Publish the queue's provenance so the Versions picker can list every site that was
             // found - and mark the one that won - for as long as this playback lasts.
             //
@@ -515,6 +518,17 @@ internal class StreamResolver(
             }
             watchdog = timeout
             activity.mainHandler.postDelayed(timeout, STALL_TIMEOUT_MS)
+            // Nothing at all has arrived, and another address is known to serve video: there is
+            // no reason to sit out the full wait.
+            activity.mainHandler.postDelayed({
+                val current = activity.playerManager.getExoPlayer()
+                if (watchdog === timeout && ownsSession() && current.playWhenReady &&
+                    !activity.sourceAttemptHasFrame && current.totalBufferedDuration == 0L &&
+                    found.any { !budget.hasTried(it.key()) && servedKind[it.key()]?.plays == true }) {
+                    activity.mainHandler.removeCallbacks(timeout)
+                    timeout.run()
+                }
+            }, SILENT_SOURCE_MS)
         }
 
         /** Resolves the best untried source, and on failure the next best. */
@@ -762,7 +776,7 @@ internal class StreamResolver(
                                     val base = baseIds.firstOrNull { StremioProtocol.acceptsId(addon, it) }
                                         ?: return@addonQuery
                                     val id = StremioProtocol.requestId(base, isSeries, season, episode)
-                                    val streams = searchSlots.withPermit {
+                                    val streams = addonSlots.withPermit {
                                         try { withTimeoutOrNull(15_000L) {
                                             activity.stremioAddonManager.fetchStreams(addon, requestType, id)
                                         }.orEmpty() } catch (e: CancellationException) { throw e }

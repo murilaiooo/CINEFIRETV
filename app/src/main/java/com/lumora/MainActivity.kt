@@ -772,6 +772,9 @@ class MainActivity : AppCompatActivity() {
     // Which episode queue (if any) is currently playing, so Next/Prev and
     // auto-advance-on-end know what "next episode" means. -1 = not playing an episode.
     internal var currentEpisodeQueue: List<Channel> = emptyList()
+    /** The series page an episode was last searched from. Its rows carry no address, so the
+     *  player gets them as its queue once a source for the chosen one opens. */
+    internal var searchedEpisodes: SearchedEpisodes? = null
     internal var currentEpisodeQueueIndex: Int = -1
     internal var isPlayerVisible = false
     /** Set once the "channel offline" toast has been shown for the current black-frame

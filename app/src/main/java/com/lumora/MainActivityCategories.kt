@@ -2149,6 +2149,9 @@ internal fun MainActivity.updatePlayPauseIcon() {
  * of a guess. Media3 keeps loading while paused only up to the LoadControl's duration and
  * byte caps; the bar stops where the player stops.
  */
+/** Fine enough that one press of the remote is 30 seconds even in a three-hour film. */
+internal const val SEEK_STEPS = 10_000
+
 internal fun MainActivity.updateBufferedProgress() {
     if (!isPlayerVisible) return
     val dur = playerManager.duration
@@ -2157,7 +2160,7 @@ internal fun MainActivity.updateBufferedProgress() {
         return
     }
     val buffered = playerManager.getExoPlayer().bufferedPosition.coerceIn(0L, dur)
-    binding.seekBar.secondaryProgress = ((buffered.toFloat() / dur) * 100).toInt()
+    binding.seekBar.secondaryProgress = ((buffered.toFloat() / dur) * SEEK_STEPS).toInt()
     val ahead = ((buffered - playerManager.currentPosition).coerceAtLeast(0L) / 1000).toInt()
     binding.seekBar.contentDescription = getString(R.string.player_buffered_ahead, ahead)
 }
@@ -2181,8 +2184,8 @@ internal fun MainActivity.updateProgress() {
     binding.currentTime.text = formatTime(pos)
     if (dur > 0) {
         binding.duration.text = formatTime(dur)
-        binding.seekBar.progress = ((pos.toFloat() / dur) * 100).toInt()
-        binding.seekBar.keyProgressIncrement = maxOf(1, (30_000f / dur * 100).toInt())
+        binding.seekBar.progress = ((pos.toFloat() / dur) * SEEK_STEPS).toInt()
+        binding.seekBar.keyProgressIncrement = maxOf(1, (30_000f / dur * SEEK_STEPS).toInt())
     }
     updateBufferedProgress()
     binding.seekBar.isEnabled = dur > 0
