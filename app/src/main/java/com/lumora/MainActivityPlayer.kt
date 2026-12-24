@@ -24,6 +24,7 @@ import com.lumora.cache.PlaybackPositionStore
 import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.download.HlsDownloads
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import com.lumora.model.MediaType
 import com.lumora.model.Provider
 import com.lumora.model.ProviderType
@@ -921,7 +922,8 @@ internal fun MainActivity.showPlayerFor(
     /** Only callers that verified the same movie/episode may retain an explicit caption Off. */
     sameContentSubtitleRetry: Boolean = false,
     automaticRecovery: Boolean = false,
-    preservePlaybackIntent: Boolean = false
+    preservePlaybackIntent: Boolean = false,
+    preferredLiveSourceKey: String? = null
 ) {
     // Playing something from the browse screen supersedes a pending multiview add: the
     // panes that were waiting behind it are stopped and nothing is coming back for them.
@@ -937,6 +939,10 @@ internal fun MainActivity.showPlayerFor(
     val preserveIntent = isPlayerVisible && (preservePlaybackIntent || automaticRecovery)
     if (!automaticRecovery) playbackRecoveryBudget.reset()
     playerManager.prepareReplacementIntent(preserveIntent)
+    if (!automaticRecovery && channel.mediaType == MediaType.LIVE && replacedChannel?.mediaType == MediaType.LIVE &&
+        replacedChannel.playbackSourceIdentity() != channel.playbackSourceIdentity()) {
+        lastLiveTune = replacedChannel
+    }
     // From here until hidePlayer() the player owns the screen: no scraper-owned UI may come up
     // over it. This is what stops a site resolve or search still in flight - the queue keeps
     // trying sources until the stream that did start proves itself, and a torrent's trial
@@ -1090,17 +1096,23 @@ internal fun MainActivity.showPlayerFor(
     // Live channels may have multiple quality versions; start at the best
     // (versions are pre-sorted highest quality first) and keep the group
     // around so onPlayerError can fall back to the next one.
-    val versions = liveVersions[channel.id]
+    val versions = com.lumora.util.versionGroupContaining(liveVersions, channel)
     currentVersionGroup = versions ?: listOf(channel)
     // An explicitly requested version wins over the quality/dead-stream auto-pick: it's
     // the one the user was already watching (launch resume), so re-deriving a "best"
     // choice here would start them on a different stream and, when that one doesn't
     // play, walk the whole group by failover before arriving back where they started.
-    val preferredIndex = preferredVersionId?.let { id -> currentVersionGroup.indexOfFirst { it.id == id } }
-        ?.takeIf { it >= 0 }
-    currentVersionIndex = preferredIndex
-        ?: currentVersionGroup.indexOfFirst { !isStreamDead(it) }.takeIf { it >= 0 }
-        ?: 0
+    val preferredIndex = preferredLiveSourceKey?.let { key ->
+        currentVersionGroup.indexOfFirst { it.liveSourceKey() == key }.takeIf { it >= 0 }
+    } ?: preferredVersionId?.let { id ->
+        currentVersionGroup.indices.filter { currentVersionGroup[it].id == id }.singleOrNull()
+    }
+    val health = StreamSourceHealth(this)
+    val eligible = currentVersionGroup.indices.filter { !isStreamDead(currentVersionGroup[it]) }
+    currentVersionIndex = preferredIndex ?: eligible.firstOrNull {
+        health.channelStatus(currentVersionGroup[it]) == "\uD83D\uDFE2"
+    } ?: eligible.firstOrNull { health.channelStatus(currentVersionGroup[it]) != "\uD83D\uDD34" }
+        ?: eligible.firstOrNull() ?: 0
     // channel.name is the cleaned/generic representative name (guide/shelf display) -
     // the player card shows the exact raw version actually playing instead, same as
     // switchToVersionIndex() does on failover/manual switch.
@@ -1826,7 +1838,7 @@ internal fun MainActivity.updateVersionsButtonVisibility() {
         // A game from the Sports board can have other broadcasts even when this channel itself
         // has only the one stream.
         playing.mediaType == MediaType.LIVE ->
-            currentVersionGroup.size > 1 || liveGameOtherChannels.isNotEmpty()
+            currentVersionGroup.size > 1 || liveGameOtherChannels.isNotEmpty() || lastLiveTune != null
         currentSeriesVersionContext != null -> {
             val (series, group) = currentSeriesVersionContext!!
             group.size > 1 || canFindStream(series)
@@ -1883,9 +1895,12 @@ internal fun MainActivity.showVersionPicker() {
  */
 private fun MainActivity.showLiveVersionPicker(playing: Channel) {
     val others = liveGameOtherChannels.filterNot { alt ->
-        alt.id == playing.id || currentVersionGroup.any { it.id == alt.id }
+        alt.sameCatalogIdentity(playing) || currentVersionGroup.any { it.sameCatalogIdentity(alt) }
     }
-    if (currentVersionGroup.size <= 1 && others.isEmpty()) {
+    val last = lastLiveTune?.let { previous ->
+        liveChannels.firstOrNull { it.playbackSourceIdentity() == previous.playbackSourceIdentity() }
+    }
+    if (currentVersionGroup.size <= 1 && others.isEmpty() && last == null) {
         com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_no_other_versions_channel), Toast.LENGTH_SHORT).show()
         return
     }
@@ -1898,15 +1913,19 @@ private fun MainActivity.showLiveVersionPicker(playing: Channel) {
         VersionHealthEntry(version.name + origin, channel = version)
     } + others.map { VersionHealthEntry(
             getString(R.string.play_channel_other_broadcast, it.name), channel = it,
-        ) }
+        ) } + listOfNotNull(last?.let {
+            VersionHealthEntry(getString(R.string.live_last_channel, it.name), channel = it)
+        })
     showHealthVersionDialog(
         getString(if (others.isEmpty()) R.string.play_channel_version_title else R.string.versions),
         entries, currentVersionIndex,
     ) { which ->
             if (which < currentVersionGroup.size) {
                 switchToVersionIndex(which)
-            } else {
+            } else if (which - currentVersionGroup.size in others.indices) {
                 switchToGameBroadcast(others[which - currentVersionGroup.size])
+            } else if (last != null) {
+                tuneLastLiveChannel()
             }
         }
 }
@@ -1920,8 +1939,8 @@ private fun MainActivity.showLiveVersionPicker(playing: Channel) {
  */
 private fun MainActivity.switchToGameBroadcast(target: Channel) {
     val others = (liveGameOtherChannels + listOfNotNull(nowPlayingChannel))
-        .filter { it.id != target.id && it.mediaType == MediaType.LIVE }
-        .distinctBy { it.id }
+        .filter { !it.sameCatalogIdentity(target) && it.mediaType == MediaType.LIVE }
+        .distinctBy { it.playbackSourceIdentity() }
     com.lumora.ui.LumoraToast.makeText(this, getString(R.string.play_switching_to, target.name), Toast.LENGTH_SHORT).show()
     playItem(target, others)
 }

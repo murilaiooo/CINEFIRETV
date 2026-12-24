@@ -24,6 +24,8 @@ import com.lumora.reminder.ReminderScheduler
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
+import com.lumora.model.browseMemberKey
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.anime.AnimeCatalogClient
@@ -240,7 +242,7 @@ internal fun MainActivity.showCategoryContextMenu(category: CategoryFilter) {
 
 internal fun MainActivity.toggleFavoriteChannel(channel: Channel) {
     if (channel.id.isBlank()) return
-    val nowFavorite = FavoritesStore.toggleFavoriteChannel(this, channel.id)
+    val nowFavorite = FavoritesStore.toggleFavoriteChannel(this, channel)
     com.lumora.ui.LumoraToast.makeText(
         this,
         if (nowFavorite) getString(R.string.plug_added_to_favourites) else getString(R.string.plug_removed_from_favourites),
@@ -664,7 +666,7 @@ internal fun MainActivity.buildCategoryRows(
             // buried two levels deep.
             if (ch.id.startsWith(AnimeCatalogClient.ID_PREFIX)) continue
             val key = ch.filterKey() ?: continue
-            if (key in hiddenIds) continue
+            if (key in hiddenIds || (tab == 0 && ch.categoryId in hiddenIds)) continue
             val rawLabel = ch.categoryName?.takeIf { it.isNotBlank() } ?: ch.group?.takeIf { it.isNotBlank() } ?: key
             // Films/Series only: strip leading provider decoration ("VOD | ", "EN - ",
             // "4K-D+ - ") so noisy panels get a clean, consistent sidebar and more categories
@@ -674,8 +676,10 @@ internal fun MainActivity.buildCategoryRows(
             names.putIfAbsent(key, label)
             counts[key] = (counts[key] ?: 0) + 1
         }
+        val legacyPinned = if (tab == 0) list.asSequence().filter { it.categoryId in pinned }
+            .mapNotNull { it.filterKey() }.toSet() else emptySet()
         val leaves = names.entries.map { (key, label) ->
-            CategoryFilter(id = key, name = label, count = counts[key] ?: 0, pinned = pinned.contains(key), matchIds = setOf(key))
+            CategoryFilter(id = key, name = label, count = counts[key] ?: 0, pinned = pinned.contains(key) || key in legacyPinned, matchIds = setOf(key))
         }
 
         // Each "unit" is one sidebar row candidate paired with its raw (ungrouped)
@@ -762,7 +766,7 @@ internal fun MainActivity.buildCategoryRows(
             // Holding pinned leaves out of the merge keeps them as their own rows, which
             // is what a pin means - and they then land in pinnedRows, directly beneath
             // the dynamic buckets.
-            val (pinnedLeaves, groupableLeaves) = leaves.partition { it.id in pinned }
+            val (pinnedLeaves, groupableLeaves) = leaves.partition { it.pinned }
             val grouped = if (tab == 0 || !categorize) groupCategories(groupableLeaves) else groupSeriesFilmCategories(groupableLeaves)
             grouped.map(::groupUnit) + pinnedLeaves.map { it to emptyList<CategoryFilter>() }
         }
@@ -774,7 +778,7 @@ internal fun MainActivity.buildCategoryRows(
                     name = label,
                     count = members.size,
                     pinned = pinned.contains(brandId),
-                    channelIds = members.map { it.id }.toSet(),
+                    channelIds = members.map { it.browseMemberKey() }.toSet(),
                     isDynamic = true
                 ) to emptyList<CategoryFilter>()
             }
@@ -835,7 +839,7 @@ internal fun MainActivity.buildCategoryRows(
             // on large catalogs. channelIds is consumed as a set below, so order within
             // one member's ids is irrelevant - the set of ids is unchanged (each channel
             // has exactly one filterKey, so no duplication is possible across matchIds).
-            val filterKeyIndex = list.groupBy { it.filterKey() }.mapValues { (_, chs) -> chs.map { it.id } }
+            val filterKeyIndex = list.groupBy { it.filterKey() }.mapValues { (_, chs) -> chs.map { it.browseMemberKey() } }
             // The channels one bucket member stands for, however it identifies them: a brand
             // row carries explicit channelIds, a category row carries filterKeys to resolve.
             fun memberChannelIds(row: CategoryFilter): List<String> {
@@ -845,7 +849,7 @@ internal fun MainActivity.buildCategoryRows(
                 val byName = if (byKey.isEmpty() && row.name.isNotBlank()) {
                     list.filter { ch ->
                         ch.categoryName?.let { it.equals(row.name, ignoreCase = true) } == true
-                    }.map { it.id }
+                    }.map { it.browseMemberKey() }
                 } else emptyList()
                 return if (byName.isNotEmpty()) byName else byKey
             }
@@ -1184,7 +1188,7 @@ internal fun MainActivity.buildCategoryRows(
         }
         if (tab != 0) result.add(allRow)
         if (tab == 0) {
-            val favoriteCount = list.count { it.id in favoriteChannelIds }
+            val favoriteCount = list.count { it.matchesLiveFavourite(favoriteChannelIds) }
             if (favoriteCount > 0) {
                 result.add(CategoryFilter(id = FAVOURITES_CATEGORY_ID, name = getString(R.string.category_favourites), count = favoriteCount))
                 result.add(
@@ -1342,10 +1346,10 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
             val brandIds = selectedBrandChannelIds
             val filtered = withContext(Dispatchers.Default) {
                 when {
-                    isFavourites -> source.filter { it.id in favoriteIds }
+                    isFavourites -> source.filter { it.matchesLiveFavourite(favoriteIds) }
                     brandIds != null && matchIds != null ->
-                        source.filter { it.id in brandIds || it.filterKey() in matchIds }
-                    brandIds != null -> source.filter { it.id in brandIds }
+                        source.filter { it.browseMemberKey() in brandIds || it.filterKey() in matchIds }
+                    brandIds != null -> source.filter { it.browseMemberKey() in brandIds }
                     matchIds == null -> source
                     else -> source.filter { it.filterKey() in matchIds }
                 }
@@ -1419,7 +1423,7 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
                 binding.seriesContent.adapter = seriesGridAdapter
                 seriesGridAdapter.replaceAll(shelfItems)
             } else if (brandIds != null) {
-                val filtered = withContext(Dispatchers.Default) { source.filter { it.id in brandIds } }
+                val filtered = withContext(Dispatchers.Default) { source.filter { it.browseMemberKey() in brandIds } }
                 // A newer category switch started while this filter ran - its result is the
                 // one the user is waiting for, so drop ours rather than overwrite it.
                 if (generation != categoryFilterGeneration) return
@@ -1475,7 +1479,7 @@ internal suspend fun MainActivity.applyCategoryFilter(focusFirstLiveChannel: Boo
                 binding.filmsContent.adapter = filmsGridAdapter
                 filmsGridAdapter.replaceAll(shelfItems)
             } else if (brandIds != null) {
-                val filtered = withContext(Dispatchers.Default) { source.filter { it.id in brandIds } }
+                val filtered = withContext(Dispatchers.Default) { source.filter { it.browseMemberKey() in brandIds } }
                 // A newer category switch started while this filter ran - its result is the
                 // one the user is waiting for, so drop ours rather than overwrite it.
                 if (generation != categoryFilterGeneration) return
@@ -1505,30 +1509,14 @@ internal fun MainActivity.onCategorySelected(category: CategoryFilter) {
     if (category.id == CLASSIC_LAYOUT_TOGGLE_ID) {
         val useClassic = prefs.getBoolean(PREF_CLASSIC_CATEGORY_LAYOUT, false)
         prefs.edit().putBoolean(PREF_CLASSIC_CATEGORY_LAYOUT, !useClassic).apply()
-        val newClassic = !useClassic
         scope.launch {
             // Classic mode shows ALL live channels flat (no version grouping), so
             // channels like SD variants that were collapsed into a higher-quality
             // representative are individually visible and contribute to their own
             // provider categories. Re-derive liveChannels/liveVersions before
             // rebuilding the sidebar so categories reflect the full channel list.
-            val hideAdult = prefs.getBoolean(PREF_HIDE_ADULT, true)
-            val snapshot = allChannels
-            val backupIds = backupSourceIds()
-            val rawLive = snapshot.filter { it.mediaType == MediaType.LIVE && !it.name.contains("##") }
-                .filterNot { hideAdult && isAdultCategory(it.categoryName, it.group) }
-            if (newClassic) {
-                liveChannels = rawLive.withoutBackupOnlyGroups(emptyMap(), backupIds)
-                liveVersions = emptyMap()
-            } else {
-                val (grouped, vers) = if (prefs.getBoolean(PREF_GROUP_CHANNELS, true))
-                    groupLiveQualityVersions(rawLive, backupIds)
-                else com.lumora.util.groupImportedLiveSources(
-                    rawLive, com.lumora.data.PrivateLiveImportBootstrap.ADDITIONAL_PROVIDER_IDS, backupIds
-                )
-                liveChannels = grouped.withoutBackupOnlyGroups(vers, backupIds)
-                liveVersions = vers
-            }
+            // Use the same hide-aware derivation as every catalogue refresh.
+            withContext(Dispatchers.Default) { deriveLiveHalf(allChannels) }
             rebuildCategoriesForActiveTab()
         }
         return
@@ -2139,10 +2127,10 @@ internal fun MainActivity.resolveSideMenuCategoryItems(tab: Int, category: Categ
     if (category.id == FAVOURITES_CATEGORY_ID) {
         val favIds = if (tab == 0) FavoritesStore.getFavoriteChannelIds(this)
         else FavoritesStore.getFavoriteSeriesIds(this)
-        return source.filter { it.id in favIds }
+        return source.filter { if (tab == 0) it.matchesLiveFavourite(favIds) else it.id in favIds }
     }
     return if (category.channelIds.isNotEmpty()) {
-        source.filter { it.id in category.channelIds }
+        source.filter { it.browseMemberKey() in category.channelIds }
     } else {
         source.filter { it.filterKey() in category.matchIds }
     }

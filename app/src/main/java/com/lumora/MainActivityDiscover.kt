@@ -14,6 +14,7 @@ import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.data.IptvProviderStore
 import com.lumora.model.Channel
 import com.lumora.model.playbackSourceIdentity
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.model.sameCatalogIdentity
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
@@ -1310,7 +1311,7 @@ internal fun MainActivity.buildHomeShelves(): List<ContentShelf> {
     // Favourites category inside Live TV - Home, the screen the app opens on, showed
     // nothing at all, so the favourites looked like they hadn't saved.
     val favChannelIds = FavoritesStore.getFavoriteChannelIds(this)
-    val favChannels = liveChannels.filter { it.id in favChannelIds }.filterNot(::isAdultHomeItem)
+    val favChannels = liveChannels.filter { it.matchesLiveFavourite(favChannelIds) }.filterNot(::isAdultHomeItem)
     if (favChannels.isNotEmpty()) shelves.add(ContentShelf(getString(R.string.category_favourite_channels), favChannels))
 
     // One shelf for both, since favourite VOD is stored in a single set (see

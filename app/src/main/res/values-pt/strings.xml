@@ -595,4 +595,12 @@
     <string name="play_source_codec">O dispositivo não conseguiu decodificar esta fonte.</string>
     <string name="play_source_invalid_media">A fonte retornou mídia inválida ou incompatível.</string>
     <string name="play_source_window_expired">A janela ao vivo expirou e não foi possível recuperar a transmissão.</string>
+    <string name="live_events_shelf">Eventos ao vivo</string>
+    <string name="live_hide_exact">Ocultar esta fonte</string>
+    <string name="live_hide_exact_confirm">Ocultar apenas esta fonte do provedor? Outras versões e favoritos serão mantidos.</string>
+    <string name="live_program_guide">Guia de programação</string>
+    <string name="live_guide_loading">Carregando programação…</string>
+    <string name="live_guide_unavailable">Não foi possível carregar o guia.</string>
+    <string name="live_guide_empty">Nenhum programa futuro informado.</string>
+    <string name="live_last_channel">Último canal: %1$s</string>
 </resources>

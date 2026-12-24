@@ -2,6 +2,9 @@
 package com.lumora.cache
 
 import android.content.Context
+import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
+import com.lumora.model.matchesLiveFavourite
 
 private const val PREFS_NAME = "iptv_prefs"
 private const val KEY_FAVORITE_SERIES = "favorite_series_ids"
@@ -48,6 +51,19 @@ object FavoritesStore {
     fun toggleFavoriteChannel(context: Context, id: String): Boolean = toggle(context, KEY_FAVORITE_CHANNELS, id)
 
     fun getFavoriteChannelIds(context: Context): Set<String> = readSet(context, KEY_FAVORITE_CHANNELS)
+
+    /** Never rewrite existing ambiguous legacy IDs on startup. An explicit toggle may remove
+     * a scoped exclusion without removing another source's legacy membership. */
+    fun toggleFavoriteChannel(context: Context, channel: Channel): Boolean = synchronized(lock) {
+        val current = getFavoriteChannelIds(context)
+        val nowFavorite = !channel.matchesLiveFavourite(current)
+        val key = channel.liveSourceKey()
+        val updated = if (nowFavorite) current + key - ("!" + key)
+            else if (channel.id in current) current - key + ("!" + key)
+            else current - key
+        write(context, KEY_FAVORITE_CHANNELS, updated)
+        nowFavorite
+    }
 
     /** Replaces both favourites sets outright - for backup restore, where the backup is the
      *  truth and anything currently stored must go. Updates the in-memory mirror like every

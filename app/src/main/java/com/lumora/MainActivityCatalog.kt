@@ -10,6 +10,9 @@ import com.lumora.data.IptvProviderStore
 import com.lumora.data.LiveChannelHideStore
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
+import com.lumora.model.playbackSourceIdentity
+import com.lumora.model.browseMemberKey
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.model.ContentShelf
 import com.lumora.model.MediaType
 import com.lumora.model.catalogIdentityKey
@@ -344,9 +347,9 @@ internal fun MainActivity.renderLivePartial() {
             val matchIds = selectedCategoryIds
             val filtered = withContext(Dispatchers.Default) {
                 when {
-                    isFavourites -> source.filter { it.id in favoriteIds }
-                    brandIds != null && matchIds != null -> source.filter { it.id in brandIds || it.filterKey() in matchIds }
-                    brandIds != null -> source.filter { it.id in brandIds }
+                    isFavourites -> source.filter { it.matchesLiveFavourite(favoriteIds) }
+                    brandIds != null && matchIds != null -> source.filter { it.browseMemberKey() in brandIds || it.filterKey() in matchIds }
+                    brandIds != null -> source.filter { it.browseMemberKey() in brandIds }
                     matchIds == null -> source
                     else -> source.filter { it.filterKey() in matchIds }
                 }
@@ -438,7 +441,7 @@ internal fun MainActivity.liveDerivedFingerprint(
     useClassic: Boolean,
     groupChannels: Boolean,
     hiddenLiveKeys: Set<String>
-): String = DerivedCache.catalogFingerprint(list, "live:verified-import-merge-v1:$hideAdult:$useClassic:$groupChannels:hidden:${hiddenLiveKeys.sorted().joinToString(",")}")
+): String = DerivedCache.catalogFingerprint(list, "live:scoped-v2:$hideAdult:$useClassic:$groupChannels:hidden:${hiddenLiveKeys.sorted().joinToString(",")}:${backupSourceIds().sorted().joinToString(",")}")
 
 /** Cache key for the films/series derive - see [liveDerivedFingerprint]. */
 internal fun MainActivity.vodDerivedFingerprint(
@@ -628,12 +631,12 @@ internal fun MainActivity.shelvesFromCategoryRows(
     // key: categoryId ?: title, merge same-name rows
     val merged = LinkedHashMap<String, ContentShelf>()
     // One pass to index the catalogue, instead of one pass per category row below.
-    val byId = HashMap<String, Channel>(list.size)
+    val byId = HashMap<String, MutableList<Channel>>(list.size)
     val byFilterKey = HashMap<String, MutableList<Channel>>()
-    val orderInList = HashMap<String, Int>(list.size)
+    val orderInList = HashMap<Any, Int>(list.size)
     for ((i, ch) in list.withIndex()) {
-        byId[ch.id] = ch
-        orderInList.putIfAbsent(ch.id, i)
+        byId.getOrPut(ch.browseMemberKey()) { mutableListOf() }.add(ch)
+        orderInList.putIfAbsent(ch.playbackSourceIdentity(), i)
         ch.filterKey()?.let { byFilterKey.getOrPut(it) { mutableListOf() }.add(ch) }
     }
     for (row in rows) {
@@ -648,12 +651,10 @@ internal fun MainActivity.shelvesFromCategoryRows(
         // the old `list.filter` per row was ~10M predicate evaluations (seconds on a TV
         // stick). Both branches re-sort by the item's position in `list` so the shelf
         // order is byte-for-byte what the scan produced.
-        val items = when {
-            row.channelIds.isNotEmpty() ->
-                row.channelIds.mapNotNull { byId[it] }.sortedBy { orderInList[it.id] ?: 0 }
-            else ->
-                row.matchIds.flatMap { byFilterKey[it].orEmpty() }.sortedBy { orderInList[it.id] ?: 0 }
-        }
+        val items = (row.channelIds.flatMap { byId[it].orEmpty() } +
+            row.matchIds.flatMap { byFilterKey[it].orEmpty() })
+            .distinctBy { it.playbackSourceIdentity() }
+            .sortedBy { orderInList[it.playbackSourceIdentity()] ?: 0 }
         if (items.isEmpty()) continue
         val shelf = ContentShelf(title = row.name, items = items, pinned = row.pinned, categoryId = row.id)
         // Non-null: rows with a null id were skipped at the top of the loop.

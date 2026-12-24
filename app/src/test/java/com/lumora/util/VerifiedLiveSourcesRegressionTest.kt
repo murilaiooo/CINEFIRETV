@@ -2,6 +2,7 @@ package com.lumora.util
 
 import com.lumora.data.LiveChannelHideStore
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
 import com.lumora.model.MediaType
 import com.lumora.parser.M3uParser
 import org.junit.Assert.*
@@ -16,8 +17,8 @@ class VerifiedLiveSourcesRegressionTest {
         val imported = source("owner-sportsbite-list1-20261108", "https://example.net/247/a")
         val (cards, versions) = groupLiveQualityVersions(listOf(old, imported))
         assertEquals(1, cards.size)
-        assertEquals(2, versions[cards.single().id]?.size)
-        assertEquals(setOf(old.url, imported.url), versions[cards.single().id]?.map { it.url }?.toSet())
+        assertEquals(2, versions[cards.single().liveSourceKey()]?.size)
+        assertEquals(setOf(old.url, imported.url), versions[cards.single().liveSourceKey()]?.map { it.url }?.toSet())
     }
 
     @Test fun `source-specific hide identity never overwrites prior provider`() {

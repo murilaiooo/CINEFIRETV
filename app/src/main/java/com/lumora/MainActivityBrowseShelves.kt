@@ -8,6 +8,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.ShelfAdapter
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
+import com.lumora.model.isLiveEvent
+import com.lumora.model.matchesLiveFavourite
+import kotlinx.coroutines.launch
 import com.lumora.model.ContentShelf
 import com.lumora.model.catalogIdentityKey
 import com.lumora.model.playbackSourceIdentity
@@ -253,12 +257,16 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
     val favouritesTitle = getString(R.string.category_favourite_channels)
     val allTitle = getString(R.string.shelf_all_channels)
     val shelves = withContext(Dispatchers.Default) {
-        val favourites = live.filter { it.id in favouriteIds }
+        val favourites = live.filter { it.matchesLiveFavourite(favouriteIds) }
+        val linear = live.filterNot { it.isLiveEvent() }
+        val events = live.filter { it.isLiveEvent() }
+        val categories = shelvesFromCategoryRows(rows, linear, includeLibraryRows = true) +
+            ContentShelf(getString(R.string.live_events_shelf), events, categoryId = "__live_events__")
         assembleBrowseShelves(
             lead = listOf(ContentShelf(favouritesTitle, favourites, categoryId = FAVOURITES_CATEGORY_ID)),
-            categories = shelvesFromCategoryRows(rows, live, includeLibraryRows = true),
+            categories = categories,
             allTitle = allTitle,
-            all = live
+            all = linear
         )
     }
     if (!isShelfBrowse() || activeTab != 0) return
@@ -267,9 +275,16 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
         val opened = liveSeeAllShelf
         if (opened != null && binding.liveShelves.adapter === liveGridAdapter) {
             // Keep the opened category in sync with updated visibility and source lists.
-            shelves.firstOrNull { it.title == opened.title }?.let { refreshed ->
+            val refreshed = shelves.firstOrNull { it.title == opened.title }
+            if (refreshed != null) {
                 liveSeeAllShelf = refreshed
                 liveGridAdapter.show(refreshed.title, refreshed.items, liveGridAdapter.spanCount)
+            } else {
+                liveSeeAllShelf = null
+                binding.liveShelves.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+                binding.liveShelves.adapter = liveShelfAdapter
+                if (!returnToSeeAllOrigin(binding.liveShelves, liveShelfAdapter))
+                    focusFirstShelfCard(binding.liveShelves)
             }
         } else {
             liveShelfAdapter.refreshVisibleCards()
@@ -308,13 +323,33 @@ internal fun MainActivity.focusFirstShelfCard(list: RecyclerView, attempts: Int 
 /** Hold OK on a channel card: only the actions this channel really has. */
 internal fun MainActivity.showLiveChannelActions(channel: Channel) {
     rememberBrowseFocus()
-    val isFavourite = FavoritesStore.getFavoriteChannelIds(this).contains(channel.id)
-    val versions = liveVersions[channel.id].orEmpty()
+    val isFavourite = channel.matchesLiveFavourite(FavoritesStore.getFavoriteChannelIds(this))
+    val versions = com.lumora.util.versionGroupContaining(liveVersions, channel).orEmpty()
     val canCatchUp = channel.tvArchive && channel.tvArchiveDays > 0 && !channel.isOwnLibrary
     val labels = mutableListOf<String>()
     val actions = mutableListOf<() -> Unit>()
     labels += getString(if (isFavourite) R.string.unfavourite else R.string.favourite)
     actions += { toggleFavoriteChannel(channel) }
+    if (com.lumora.data.LiveChannelHideStore.key(channel) != null) {
+        labels += getString(R.string.live_hide_exact)
+        actions += {
+            AlertDialog.Builder(this).setTitle(channel.name)
+                .setMessage(getString(R.string.live_hide_exact_confirm))
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    com.lumora.data.LiveChannelHideStore.hide(prefs, channel)
+                    scope.launch { classifyAndShow(preserveUi = true) }
+                }
+                .setNegativeButton(android.R.string.cancel, null).show()
+        }
+    }
+    if (!channel.isLiveEvent()) {
+        labels += getString(R.string.live_program_guide)
+        actions += { showLiveProgramGuide(channel) }
+    }
+    if (isMultiviewEnabled()) {
+        labels += getString(R.string.mv_multiview)
+        actions += { openMultiview(channel) }
+    }
     if (versions.size > 1) {
         labels += getString(R.string.live_choose_source, versions.size)
         actions += { showLiveSourceChooser(channel, versions) }
@@ -341,9 +376,10 @@ private fun MainActivity.showLiveSourceChooser(channel: Channel, versions: List<
     val labels = versions.mapIndexed { i, v ->
         val provider = v.sourceProviderId?.let(providerNames::get)
             ?.takeIf { it.isNotBlank() }
+        val status = StreamSourceHealth(this).channelStatus(v)
         val origin = provider?.let { " · $it" }.orEmpty()
         val dead = if (isStreamDead(v)) " ✕" else ""
-        "${i + 1}. ${v.name}$origin$dead"
+        "$status ${i + 1}. ${v.name}$origin$dead"
     }
     AlertDialog.Builder(this)
         .setTitle(getString(R.string.live_choose_source, versions.size))
@@ -351,9 +387,13 @@ private fun MainActivity.showLiveSourceChooser(channel: Channel, versions: List<
             val version = versions.getOrNull(which) ?: return@setItems
             val index = liveChannels.indexOfChannel(channel)
             // Not in the browse list (a stale card mid-refresh): the plain play path decides.
-            if (index < 0) { playItem(channel); return@setItems }
+            if (index < 0) return@setItems
+            val current = liveChannels[index]
+            val currentVersions = com.lumora.util.versionGroupContaining(liveVersions, current).orEmpty()
+            if (currentVersions.none { it.liveSourceKey() == version.liveSourceKey() }) return@setItems
             currentIndex = index
-            showPlayerFor(channel, preferredVersionId = version.id)
+            liveTuneQueue = liveTuneItems(current).map { it.playbackSourceIdentity() }
+            showPlayerFor(current, preferredLiveSourceKey = version.liveSourceKey())
         }
         .show()
 }
@@ -403,4 +443,16 @@ internal fun MainActivity.focusFirstShelfCardFromTab(): Boolean {
     val holder = list.findViewHolderForAdapterPosition(0) as? com.lumora.adapter.ShelfAdapter.ShelfViewHolder
         ?: return false
     return holder.focusCardNear(0)
+}
+
+/** Resolve the actual shelf containing the focused card, not an earlier duplicate shelf. */
+internal fun MainActivity.liveTuneItems(channel: Channel): List<Channel> {
+    if (activeTab != 0 || !isShelfBrowse()) return liveChannels
+    val grid = binding.liveShelves
+    val focused = browseReturnFocus?.get() ?: currentFocus
+    if (focused == null || focused.tag != channel.playbackSourceIdentity()) return liveChannels
+    val holder = grid.findContainingViewHolder(focused) ?: return liveChannels
+    val shelf = if (grid.adapter === liveGridAdapter) liveSeeAllShelf
+        else liveShelfAdapter.currentList.getOrNull(holder.bindingAdapterPosition)
+    return shelf?.items?.takeIf { items -> items.any { it.playbackSourceIdentity() == channel.playbackSourceIdentity() } } ?: liveChannels
 }

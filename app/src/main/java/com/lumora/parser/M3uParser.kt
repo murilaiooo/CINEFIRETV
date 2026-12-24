@@ -48,7 +48,8 @@ object M3uParser {
     /** Explicit `tvg-type` values, which say outright what the entry is. */
     private val MOVIE_TVG_TYPES = setOf("movie", "movies", "vod", "film")
     private val SERIES_TVG_TYPES = setOf("series", "serie", "tv", "show", "tvshow", "tv-show")
-    private val LIVE_TVG_TYPES = setOf("live", "channel", "tv channel")
+    private val EVENT_TVG_TYPES = setOf("event", "live_event", "live-event", "live event", "ppv")
+    private val LIVE_TVG_TYPES = setOf("live", "channel", "tv channel") + EVENT_TVG_TYPES
     /** Finite media files. HLS (.m3u8), MPEG-TS, DASH and extensionless URLs prove nothing
      *  either way - live and VOD both use them - so only these can make an entry VOD without
      *  an explicit tvg-type or Xtream path. No .flv: HTTP-FLV is a live streaming format
@@ -401,13 +402,13 @@ object M3uParser {
             url = urlWithoutSuffix,
             logoUrl = logoUrl,
             posterUrl = if (mediaType != MediaType.LIVE) logoUrl else null,
-            group = group,
+            group = if (tvgType?.trim()?.lowercase() in EVENT_TVG_TYPES) "Live Events" else group,
             tvgId = tvgId,
             tvgName = tvgName,
             tvgChno = tvgChno,
             mediaType = mediaType,
             categoryId = parentShowId,
-            categoryName = group,
+            categoryName = if (tvgType?.trim()?.lowercase() in EVENT_TVG_TYPES) "Live Events" else group,
             description = null,
             episodeNum = episodeNum,
             year = year,

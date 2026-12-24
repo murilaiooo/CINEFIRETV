@@ -11,6 +11,11 @@ import com.lumora.adapter.LiveGuideAdapter
 import com.lumora.cache.EpgListCache
 import com.lumora.model.CategoryFilter
 import com.lumora.model.Channel
+import com.lumora.model.liveSourceKey
+import com.lumora.model.browseMemberKey
+import com.lumora.model.liveGuideIdentity
+import com.lumora.model.isLiveEvent
+import com.lumora.model.playbackSourceIdentity
 import com.lumora.parser.XtreamClient
 import com.lumora.player.PlayerManager
 import com.lumora.data.local.entity.EpgProgramEntity
@@ -36,7 +41,7 @@ import java.util.Locale
  *  "Sky Sports" is not where the channel was picked from. */
 internal fun MainActivity.dynamicCategoryFor(channel: Channel): CategoryFilter? =
     (categoryAdapter.currentList + categoryChildrenCache.values.flatten())
-        .filter { it.isDynamic && channel.id in it.channelIds }
+        .filter { it.isDynamic && channel.browseMemberKey() in it.channelIds }
         .minWithOrNull(compareBy({ if (it.isParent) 1 else 0 }, { it.channelIds.size }))
 
 /** The bucket a (possibly hidden) child row lives under, so it can be expanded into view. */
@@ -56,9 +61,13 @@ internal fun MainActivity.scrollLiveListTo(channel: Channel) {
  *  the provider just didn't attach guide data to every feed. Each carries its own
  *  sourceProviderId, since siblings can come from a different Xtream provider entirely. */
 internal fun MainActivity.epgCandidateChannels(channelId: String): List<Channel> {
-    val versions = liveVersions[channelId]
-    if (versions != null) return versions
-    return listOfNotNull(liveChannels.find { it.id == channelId })
+    val target = liveChannels.filter { it.id == channelId }.singleOrNull() ?: return emptyList()
+    return epgCandidateChannels(target)
+}
+
+internal fun MainActivity.epgCandidateChannels(channel: Channel): List<Channel> {
+    val siblings = com.lumora.util.versionGroupContaining(liveVersions, channel).orEmpty()
+    return (listOf(channel) + siblings).distinctBy { it.playbackSourceIdentity() }
 }
 
 /** Goes through [resolveEpgPrograms] rather than calling the provider itself, so the
@@ -93,9 +102,16 @@ internal suspend fun MainActivity.resolveCurrentProgram(channelId: String): Xtre
  *  would leave a channel that does have a schedule blank for the rest of the session).
  */
 internal suspend fun MainActivity.resolveEpgPrograms(channelId: String): List<XtreamClient.EpgProgram>? {
-    if (channelId.isBlank()) return null
+    val target = liveChannels.filter { it.id == channelId }.singleOrNull() ?: return null
+    return resolveEpgPrograms(target)
+}
+
+internal suspend fun MainActivity.resolveEpgPrograms(target: Channel): List<XtreamClient.EpgProgram>? {
+    val channelId = target.id
+    if (channelId.isBlank() || target.isLiveEvent()) return emptyList()
+    val providerScope = target.sourceProviderId ?: EPG_NO_PROVIDER_SCOPE
     val nowSeconds = System.currentTimeMillis() / 1000
-    val prefix = epgGuideKeyPrefix(channelId, epgProviderScope(channelId))
+    val prefix = epgGuideKeyPrefix(channelId, providerScope)
     val cached = withContext(Dispatchers.IO) {
         runCatching {
             val dao = database.epgProgramDao()
@@ -117,7 +133,7 @@ internal suspend fun MainActivity.resolveEpgPrograms(channelId: String): List<Xt
     // guide" - the two facts that turn a round of failed questions into a definite answer.
     var sawProvider = false
     var sawEmpty = false
-    for (ch in epgCandidateChannels(channelId)) {
+    for (ch in epgCandidateChannels(target).take(4)) {
         val chProvider = xtreamProviderFor(ch) ?: continue
         sawProvider = true
         val programs = fetchGuidePrograms(client, chProvider, ch.id)
@@ -126,7 +142,7 @@ internal suspend fun MainActivity.resolveEpgPrograms(channelId: String): List<Xt
             sawEmpty = true
             continue
         }
-        persistEpgPrograms(channelId, programs)
+        persistEpgPrograms(channelId, programs, providerScope)
         return programs
     }
     // Nothing answered for this stream id or its quality variants. A panel attaches its guide to
@@ -135,7 +151,7 @@ internal suspend fun MainActivity.resolveEpgPrograms(channelId: String): List<Xt
     // listings, and both are the same channel by name. So the same channel *by name* is tried
     // next - the join the XMLTV path already uses for catalogues with no tvg-ids to match on -
     // and the answer is stored under the id the guide actually asked for.
-    for (alt in sameNameGuideCandidates(channelId)) {
+    for (alt in sameNameGuideCandidates(target)) {
         val chProvider = xtreamProviderFor(alt) ?: continue
         sawProvider = true
         val programs = fetchGuidePrograms(client, chProvider, alt.id)
@@ -144,7 +160,7 @@ internal suspend fun MainActivity.resolveEpgPrograms(channelId: String): List<Xt
             sawEmpty = true
             continue
         }
-        persistEpgPrograms(channelId, programs)
+        persistEpgPrograms(channelId, programs, providerScope)
         return programs
     }
     return when {
@@ -197,13 +213,15 @@ private const val MAX_EPG_FALLBACK_CHANNELS = 3
  * name normalisation - the ids the merged quality variants of a channel did not already cover.
  */
 internal fun MainActivity.sameNameGuideCandidates(channelId: String): List<Channel> {
-    val target = liveChannels.firstOrNull { it.id == channelId } ?: return emptyList()
-    val key = com.lumora.util.normalizeLiveChannelKey(target.name)
-    if (key.isBlank()) return emptyList()
-    val alreadyTried = epgCandidateChannels(channelId).map { it.id }.toHashSet()
-    val byName = com.lumora.data.sync.EpgChannelMapping.byName(liveChannels)
-    val ids = byName[key]?.map { it.channelId }?.toHashSet() ?: return emptyList()
-    return liveChannels.filter { it.id in ids && it.id !in alreadyTried }.take(MAX_EPG_FALLBACK_CHANNELS)
+    val target = liveChannels.filter { it.id == channelId }.singleOrNull() ?: return emptyList()
+    return sameNameGuideCandidates(target)
+}
+
+internal fun MainActivity.sameNameGuideCandidates(target: Channel): List<Channel> {
+    val guide = target.liveGuideIdentity() ?: return emptyList()
+    val tried = epgCandidateChannels(target).map { it.playbackSourceIdentity() }.toHashSet()
+    return liveChannels.asSequence().filter { !it.isLiveEvent() && it.liveGuideIdentity() == guide &&
+        it.playbackSourceIdentity() !in tried }.take(MAX_EPG_FALLBACK_CHANNELS).toList()
 }
 
 /**
@@ -254,8 +272,8 @@ private fun mergeGuideRows(rows: List<com.lumora.data.local.entity.EpgProgramEnt
 /** Writes a freshly fetched guide to disk under the id the guide asked for - not the
  *  provider-specific id it was fetched with, since a quality-merged channel resolves
  *  through whichever of its versions answered (see epgCandidateChannels). */
-internal fun MainActivity.persistEpgPrograms(channelId: String, programs: List<XtreamClient.EpgProgram>) {
-    val guideKey = epgGuideKey(channelId, epgProviderScope(channelId), EPG_SOURCE_XTREAM)
+internal fun MainActivity.persistEpgPrograms(channelId: String, programs: List<XtreamClient.EpgProgram>, providerScope: String = epgProviderScope(channelId)) {
+    val guideKey = epgGuideKey(channelId, providerScope, EPG_SOURCE_XTREAM)
     val rows = programs.map {
         EpgProgramEntity(
             channelId = channelId,
@@ -727,7 +745,7 @@ internal fun MainActivity.loadPreview(channel: Channel) {
     previewChannelId = channel.id
     binding.previewChannelName.text = channel.name
     binding.previewBuffering.visibility = View.VISIBLE
-    previewVersionGroup = liveVersions[channel.id] ?: listOf(channel)
+    previewVersionGroup = com.lumora.util.versionGroupContaining(liveVersions, channel) ?: listOf(channel)
     previewVersionIndex = previewVersionGroup.indexOfFirst { !isStreamDead(it) }.takeIf { it >= 0 } ?: 0
     val startVersion = previewVersionGroup.getOrNull(previewVersionIndex) ?: channel
     ensurePreviewPlayer().playUrl(
@@ -759,9 +777,18 @@ internal fun MainActivity.navigateChannel(dir: Int) {
         }
         return
     }
-    val list = when (activeTab) { 0 -> liveChannels; 1 -> seriesList; 2 -> filmList; else -> liveChannels }
-    val idx = currentIndex + dir
-    if (idx in list.indices) { currentIndex = idx; showPlayerFor(list[idx]) }
+    val playing = nowPlayingChannel
+    val list = if (playing?.mediaType == com.lumora.model.MediaType.LIVE) {
+        // Search/Home can open a live channel while a VOD tab is active. Use the
+        // original live category and exact current identity, never that tab index.
+        val visible = liveChannels
+        val byIdentity = visible.associateBy { it.playbackSourceIdentity() }
+        val members = liveTuneQueue.mapNotNull(byIdentity::get)
+        members.takeIf { it.any { ch -> ch.playbackSourceIdentity() == playing.playbackSourceIdentity() } } ?: visible
+    } else when (activeTab) { 0 -> liveChannels; 1 -> seriesList; 2 -> filmList; else -> liveChannels }
+    val from = playing?.let { list.indexOfChannel(it) }?.takeIf { it >= 0 } ?: currentIndex
+    val idx = from + dir
+    if (idx in list.indices) { currentIndex = liveChannels.indexOfChannel(list[idx]).takeIf { it >= 0 } ?: idx; showPlayerFor(list[idx]) }
     else { com.lumora.ui.LumoraToast.makeText(this, if (dir < 0) getString(R.string.play_first) else getString(R.string.play_last), Toast.LENGTH_SHORT).show() }
 }
 
@@ -836,4 +863,42 @@ internal fun MainActivity.hideControls() {
 
 internal fun MainActivity.toggleControls() {
     if (binding.controlsOverlay.visibility == View.VISIBLE) hideControls() else showControls()
+}
+
+/** Explicit guide only: no decoder or network fetch while browsing channel cards. */
+internal fun MainActivity.showLiveProgramGuide(channel: Channel) {
+    val dialog = android.app.AlertDialog.Builder(this)
+        .setTitle(channel.name)
+        .setMessage(getString(R.string.live_guide_loading))
+        .setPositiveButton(android.R.string.ok, null)
+        .create()
+    dialog.show()
+    val job = scope.launch {
+        val programs = withTimeoutOrNull(18_000) { resolveEpgPrograms(channel) }
+        if (!dialog.isShowing) return@launch
+        val now = System.currentTimeMillis() / 1000
+        val rows = programs.orEmpty().filter { it.stopTimestamp > now }.take(24)
+        dialog.setMessage(when {
+            programs == null -> getString(R.string.live_guide_unavailable)
+            rows.isEmpty() -> getString(R.string.live_guide_empty)
+            else -> rows.joinToString("\n\n") {
+                formatEpgTimeRange(it.startTimestamp, it.stopTimestamp) + "  " + it.title
+            }
+        })
+    }
+    dialog.setOnDismissListener { job.cancel() }
+}
+
+internal fun MainActivity.tuneLastLiveChannel() {
+    val previous = lastLiveTune ?: return
+    val visible = liveChannels.firstOrNull { it.playbackSourceIdentity() == previous.playbackSourceIdentity() } ?: return
+    playItem(visible)
+}
+
+/** Held remote keys are rate limited; deliberate taps still change channels immediately. */
+internal fun MainActivity.allowLiveZap(repeat: Int): Boolean {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (repeat > 0 && now - lastLiveZapAtMs < 350L) return false
+    lastLiveZapAtMs = now
+    return true
 }

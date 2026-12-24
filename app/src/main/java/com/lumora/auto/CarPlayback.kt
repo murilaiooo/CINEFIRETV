@@ -8,6 +8,7 @@ import com.lumora.cache.ChannelCache
 import com.lumora.cache.FavoritesStore
 import com.lumora.cache.RecentlyPlayedStore
 import com.lumora.model.Channel
+import com.lumora.model.matchesLiveFavourite
 import com.lumora.model.MediaType
 import com.lumora.player.ClearKeyDrm
 import com.lumora.player.PlayerManager
@@ -56,7 +57,7 @@ class CarPlayback(private val context: Context) {
 
     fun favourites(): List<Channel> {
         val ids = FavoritesStore.getFavoriteChannelIds(context)
-        return channels.filter { it.id in ids }
+        return channels.filter { it.matchesLiveFavourite(ids) }
     }
 
     /** Recently played, in the order they were played, limited to what the car list shows. */
