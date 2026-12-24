@@ -480,12 +480,15 @@ internal fun MainActivity.showSportsDetails(requested: SportsMatchItem) {
     }
     dialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.sx_details))
-        .setView(android.widget.ScrollView(this).apply { addView(body) })
+        .setView(android.widget.ScrollView(this).apply { isFocusable = false; addView(body) })
         .setNegativeButton(getString(R.string.sx_close), null)
         .create()
     dialog.setOnShowListener {
         val firstSource = (0 until body.childCount).map(body::getChildAt).firstOrNull { it.isFocusable }
-        if (firstSource?.requestFocus() != true) dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+        if (firstSource?.requestFocus() != true) dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+            isFocusableInTouchMode = true
+            post { requestFocus() }
+        }
     }
     dialog.setOnDismissListener {
         sportsChannelDialog = null

@@ -17,6 +17,7 @@
 ### Fixes
 - Sources found by a plugin just before its script ended could be lost. They now always reach the screen.
 - Search keeps the viewer's own titles and the better-known ones ahead of obscure titles with a similar name, and ignores accents, spaces and hyphens.
+- Sports: a game in play whose score got old is updated at once instead of staying unconfirmed for up to ten minutes, and the details window is readable and closes with OK.
 - Portuguese texts reviewed; readable names for audio and subtitle tracks.
 
 ### Public builds

@@ -68,6 +68,13 @@ class SportsScreenModelTest {
     }
 
     @Test
+    fun aGameWhoseScoreGotOldIsAskedForAgainAsQuicklyAsALiveOne() {
+        val live = data(SportsMatchItem(fixture("l", Sport.FOOTBALL, SportsStatus.LIVE, now), emptyList()))
+        val old = data(SportsMatchItem(fixture("l", Sport.FOOTBALL, SportsStatus.UNCONFIRMED, now - 3_600_000), emptyList()))
+        assertEquals(SportsScreenModel.refreshIntervalMs(live, now), SportsScreenModel.refreshIntervalMs(old, now))
+    }
+
+    @Test
     fun heroRotationMixesLiveNextAndOnAir() {
         val lives = (1..6).map { SportsMatchItem(fixture("l$it", Sport.FOOTBALL, SportsStatus.LIVE, now - it * 60_000L), emptyList()) }
         val next = SportsMatchItem(fixture("n", Sport.FOOTBALL, SportsStatus.SCHEDULED, now + 3_600_000), emptyList())

@@ -653,7 +653,7 @@
     <string name="sx_select_competition">Competition</string>
     <string name="sx_all_competitions">All competitions</string>
     <string name="sx_unconfirmed">Unconfirmed matches</string>
-    <string name="sx_unconfirmed_status">Status unconfirmed</string>
+    <string name="sx_unconfirmed_status">Unconfirmed</string>
     <string name="search_status_provider_pending">Catalog is loading. Results will update.</string>
     <string name="search_status_offline">Offline. No matching cached titles.</string>
     <string name="search_status_remote_unavailable">Online results unavailable.</string>

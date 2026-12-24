@@ -734,6 +734,7 @@ internal class SportsScreenView(
             leagueIcon.setImageResource(R.drawable.ic_sports)
             leagueIcon.imageTintList = ColorStateList.valueOf(context.color(R.color.text_secondary))
             title.text = context.getString(if (loading.visibility == View.VISIBLE) R.string.sx_loading else R.string.sx_empty_title)
+            meta.maxLines = 2
             meta.text = if (loading.visibility == View.VISIBLE) null else context.getString(R.string.sx_empty_caption)
             actions.visibility = View.GONE
             (board.parent.parent as View).visibility = View.INVISIBLE
@@ -755,6 +756,7 @@ internal class SportsScreenView(
             bindCrest(leagueIcon, f.leagueLogo, f.sport)
             league.text = competition(f)
             title.text = context.getString(R.string.sx_versus, f.home, f.away)
+            meta.maxLines = 1
             meta.text = listOfNotNull(
                 f.country?.takeIf { it.isNotBlank() },
                 context.getString(f.sport.labelRes),
@@ -817,6 +819,7 @@ internal class SportsScreenView(
             leagueIcon.imageTintList = ColorStateList.valueOf(context.color(R.color.text_secondary))
             league.text = item.sport?.let { context.getString(it.labelRes) } ?: context.getString(R.string.sx_featured_tv)
             title.text = item.title
+            meta.maxLines = 1
             meta.text = item.description
             // A listing has no sides: the channel stands on both, with the airing window between.
             homeCrest.bind(item.channel.logoUrl, item.channel.name)

@@ -144,7 +144,9 @@ object SportsScreenModel {
     /** Refresh cadence while the screen is open: tight while games are in play, relaxed otherwise. */
     fun refreshIntervalMs(data: SportsScreenData?, nowMillis: Long): Long {
         if (data == null) return 5 * 60_000L
-        if (data.matches.any { it.fixture.status.isLive }) return 2 * 60_000L
+        // A game whose last known score got old reads as unconfirmed. It is the one that most needs
+        // a new answer, so it must not fall into the relaxed cadence.
+        if (data.matches.any { it.fixture.status.isLive || it.fixture.status == SportsStatus.UNCONFIRMED }) return 2 * 60_000L
         val nextKickoff = data.matches.filter { it.fixture.status == SportsStatus.SCHEDULED }
             .minOfOrNull { it.fixture.kickoff - nowMillis }
         return if (nextKickoff != null && nextKickoff in 0..20 * 60_000L) 3 * 60_000L else 10 * 60_000L
