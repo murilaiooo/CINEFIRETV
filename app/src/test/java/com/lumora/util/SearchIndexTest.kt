@@ -110,4 +110,19 @@ class SearchIndexTest {
         println("ISSUE33 keystroke ms new p50=%.1f p95=%.1f | old pipeline p50=%.1f p95=%.1f".format(
             newTimes[newTimes.size / 2], newTimes[(newTimes.size * 95) / 100], oldTimes[oldTimes.size / 2], oldTimes[(oldTimes.size * 95) / 100]))
     }
+
+    @Test fun punctuationAndSpacesDoNotHideATitle() {
+        org.junit.Assert.assertTrue(looselyContains(searchKey("Homem-Aranha: Sem Volta"), "homemaranha"))
+        org.junit.Assert.assertTrue(looselyContains(searchKey("CazéTV"), "cazetv"))
+        org.junit.Assert.assertTrue(looselyContains(searchKey("Caze TV HD"), "cazetv"))
+        org.junit.Assert.assertFalse(looselyContains("batman", "bam"))
+        org.junit.Assert.assertFalse(looselyContains("a b", "ab"))
+    }
+
+    @Test fun anUndatedCardTakesTheYearInsteadOfAppearingTwice() {
+        fun show(id: String, year: String?) = com.lumora.model.Channel(id = id, name = "Seinfeld", url = "",
+            mediaType = com.lumora.model.MediaType.SERIES, year = year)
+        val merged = mergeTmdbSearchTitles(listOf(show("addon", null)), listOf(show("a", "1989"), show("b", "2020")), null)
+        org.junit.Assert.assertEquals(listOf("addon" to "1989", "b" to "2020"), merged.map { it.id to it.year })
+    }
 }

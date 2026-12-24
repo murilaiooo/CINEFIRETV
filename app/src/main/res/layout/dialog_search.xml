@@ -49,7 +49,7 @@
                     android:hint="@string/search_overlay_hint"
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
-                    android:inputType="text"
+                    android:inputType="textNoSuggestions"
                     android:minHeight="@dimen/search_input_height"
                     android:paddingHorizontal="18dp"
                     android:paddingVertical="12dp"

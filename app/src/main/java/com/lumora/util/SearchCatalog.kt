@@ -25,6 +25,9 @@ fun mergeTmdbSearchTitles(
     result.addAll(local)
     val ids = HashSet<String>()
     val names = HashSet<String>()
+    // Add-on cards often state no year; the first (most popular) remote title of that name is
+    // the same show, and lends the card its year instead of appearing beside it.
+    val undated = HashMap<String, Int>()
     fun titleKey(channel: Channel): String {
         // One pass, one builder: the old map/joinToString/Regex chain allocated a String
         // per character of every local result on every keystroke (issue #33).
@@ -45,7 +48,10 @@ fun mergeTmdbSearchTitles(
             ?.let { ids.add("${channel.mediaType}:$it") }
         names.add(titleKey(channel))
     }
-    local.forEach(::remember)
+    local.forEachIndexed { index, channel ->
+        remember(channel)
+        if (channel.mediaType != MediaType.LIVE && channel.year.isNullOrBlank()) undated.putIfAbsent(titleKey(channel), index)
+    }
     for (channel in remote) {
         if (channel.mediaType == MediaType.LIVE ||
             (filter != null && channel.mediaType != filter)) continue
@@ -53,6 +59,12 @@ fun mergeTmdbSearchTitles(
             ?.let { "${channel.mediaType}:$it" }
         val nameKey = titleKey(channel)
         if ((id != null && id in ids) || nameKey in names) continue
+        val twin = channel.year?.takeIf { it.isNotBlank() }?.let { undated.remove(nameKey.removeSuffix(it)) }
+        if (twin != null) {
+            result[twin] = result[twin].copy(year = channel.year)
+            remember(channel)
+            continue
+        }
         result.add(channel)
         remember(channel)
     }
@@ -121,6 +133,27 @@ internal fun searchRankKey(key: String, query: String): Int = when {
     else -> 3
 }
 
+/**
+ * True when [query] (letters and digits only) appears in [key] once its spaces and punctuation
+ * are skipped: "homem aranha" finds "Homem-Aranha" and "cazetv" finds "Caze TV". Walks the key
+ * in place, because this runs over the whole catalog on every keystroke.
+ */
+internal fun looselyContains(key: String, query: String): Boolean {
+    if (query.length < 3) return false
+    for (start in key.indices) {
+        if (key[start] != query[0]) continue
+        var i = start
+        var matched = 0
+        while (i < key.length) {
+            val c = key[i++]
+            if (!c.isLetterOrDigit()) continue
+            if (c != query[matched]) break
+            if (++matched == query.length) return true
+        }
+    }
+    return false
+}
+
 private fun wordBoundaryHit(key: String, query: String): Boolean {
     var from = key.indexOf(query, 1)
     while (from > 0) {
@@ -170,6 +203,7 @@ fun searchCatalog(
 ): List<Channel> {
     val q = searchKey(query.trim())
     if (q.isEmpty()) return emptyList()
+    val looseQuery = q.filter(Char::isLetterOrDigit)
     val lists = ArrayList<List<Channel>>()
     if (filter == null || filter == MediaType.LIVE) lists += live
     if (filter == null || filter == MediaType.MOVIE) { lists += films; pluginFilmShelves.forEach { lists += it.items } }
@@ -181,10 +215,11 @@ fun searchCatalog(
         val keys = cache.keysFor(list)
         for (i in keys.indices) {
             val key = keys[i]
-            if (!key.contains(q)) continue
+            val direct = key.contains(q)
+            if (!direct && !looselyContains(key, looseQuery)) continue
             val channel = list[i]
             if (seen.add(channel.catalogIdentityKey() ?: channel)) {
-                hits += Hit(channel, key, searchRankKey(key, q))
+                hits += Hit(channel, key, if (direct) searchRankKey(key, q) else 4)
             }
         }
     }
