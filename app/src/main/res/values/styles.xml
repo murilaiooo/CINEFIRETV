@@ -37,13 +37,11 @@
         <item name="android:textColor">@color/text_tertiary</item>
         <item name="android:textSize">@dimen/text_caption</item>
     </style>
-    <!-- Small upper-case section label ("OVERVIEW", "CAST"): lumen, tracked out. -->
+    <!-- Section heading inside a page ("Cast", "Episodes"). -->
     <style name="TextAppearance.Lumora.Eyebrow">
         <item name="android:fontFamily">@font/inter_semibold</item>
-        <item name="android:textColor">@color/primary_light</item>
-        <item name="android:textSize">@dimen/text_tiny</item>
-        <item name="android:letterSpacing">0.12</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">@dimen/text_body_l</item>
     </style>
     <style name="TextAppearance.Lumora.DialogTitle" parent="TextAppearance.Lumora">
         <item name="android:fontFamily">@font/inter_semibold</item>

@@ -1239,7 +1239,10 @@ internal fun MainActivity.showContentDetail(
         if (!details.releaseDate.isNullOrBlank()) {
             val label = if ((com.lumora.util.daysUntilAirDate(details.releaseDate) ?: 0) > 0)
                 R.string.catalog_expected_release else R.string.list_released
-            releaseDateText.text = getString(label, details.releaseDate)
+            releaseDateText.text = getString(label, runCatching {
+                java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG)
+                    .format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(details.releaseDate)!!)
+            }.getOrDefault(details.releaseDate))
             releaseDateText.visibility = View.VISIBLE
         }
         val hasPlot = !details.plot.isNullOrBlank()
@@ -1257,7 +1260,8 @@ internal fun MainActivity.showContentDetail(
         }
         // Genre/director live with the synopsis in the top-right Overview column; show the
         // heading if either one exists, even when the source omitted the plot itself.
-        plotLabel.visibility = if (hasPlot || overviewMeta.isNotBlank()) View.VISIBLE else View.GONE
+        // The synopsis under the title needs no heading of its own.
+        plotLabel.visibility = View.GONE
         // Faces, when TMDB supplied them: the row *is* the cast section then, so the
         // provider's name-only line is dropped rather than repeating every name under the
         // photos. It stays for the cases TMDB has nothing for a title (no key, unresolved

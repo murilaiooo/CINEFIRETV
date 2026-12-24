@@ -2785,12 +2785,18 @@ class MainActivity : AppCompatActivity() {
         }
         if (event.keyCode == android.view.KeyEvent.KEYCODE_SEARCH) {
             // Many TV/Fire remotes carry a magnifier key; map it straight to search. Not
-            // while the player is up (a stray press mid-playback shouldn't drop the video)
-            // or with a detail open (search hides contentRow, and the stale isContentDetailVisible
-            // would corrupt the Back stack).
-            if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled &&
-                !isPlayerVisible && !isContentDetailVisible && !isPersonDetailVisible
-            ) {
+            // while the player is up (a stray press mid-playback shouldn't drop the video).
+            // An open title or person page closes first, with its return trail: a new search
+            // starts clean, so Back can never lead into a page it no longer belongs to.
+            if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled && !isPlayerVisible) {
+                if (isPersonDetailVisible || isContentDetailVisible) {
+                    if (isPersonDetailVisible) hidePersonDetail(keepState = true)
+                    openPerson = null
+                    personReturnItem = null
+                    personReturnGroup = null
+                    abandonSearchReturn()
+                    hideContentDetail()
+                }
                 val browser = catalogBrowser
                 if (browser?.isShown == true) browser.openSearch() else showSearchDialog()
             }

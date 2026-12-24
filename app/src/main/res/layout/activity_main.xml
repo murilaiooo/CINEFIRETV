@@ -1855,7 +1855,7 @@
                                     android:layout_width="@dimen/detail_action_height"
                                     android:layout_height="@dimen/detail_action_height"
                                     android:layout_marginStart="14dp"
-                                    android:background="@drawable/bg_toolbar_button"
+                                    android:background="@drawable/bg_dialog_button"
                                     android:clickable="true"
                                     android:focusable="true"
                                     android:gravity="center"
@@ -1867,7 +1867,8 @@
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="☆"
-                                        android:textColor="@color/primary"
+                                        android:duplicateParentState="true"
+                                        android:textColor="@color/control_text"
                                         android:textSize="@dimen/text_title" />
                                 </LinearLayout>
                             </LinearLayout>
@@ -1877,14 +1878,11 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="10dp"
-                                android:background="@drawable/bg_section_label"
                                 android:ellipsize="end"
                                 android:fontFamily="@font/inter_semibold"
                                 android:maxLines="1"
-                                android:paddingHorizontal="14dp"
-                                android:paddingVertical="5dp"
-                                android:textColor="@color/primary_light"
-                                android:textSize="@dimen/text_caption" />
+                                android:textColor="@color/text_secondary"
+                                android:textSize="@dimen/text_body" />
 
                             <TextView
                                 android:id="@+id/detailReleaseDate"
@@ -1988,7 +1986,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="@dimen/detail_action_height"
                                 android:layout_marginStart="12dp"
-                                android:background="@drawable/bg_focus_item"
+                                android:background="@drawable/bg_dialog_button"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
@@ -2002,7 +2000,8 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/inter_semibold"
                                     android:text="@string/search_sources"
-                                    android:textColor="@color/text_primary"
+                                    android:duplicateParentState="true"
+                                    android:textColor="@color/control_text"
                                     android:textSize="@dimen/text_body" />
                             </LinearLayout>
 
@@ -2012,7 +2011,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="@dimen/detail_action_height"
                                 android:layout_marginStart="12dp"
-                                android:background="@drawable/bg_focus_item"
+                                android:background="@drawable/bg_dialog_button"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
@@ -2026,7 +2025,8 @@
                                     android:layout_height="wrap_content"
                                     android:fontFamily="@font/inter_semibold"
                                     android:text="@string/trailer"
-                                    android:textColor="@color/text_primary"
+                                    android:duplicateParentState="true"
+                                    android:textColor="@color/control_text"
                                     android:textSize="@dimen/text_body" />
                             </LinearLayout>
 
@@ -2035,7 +2035,7 @@
                                 android:layout_width="@dimen/detail_action_height"
                                 android:layout_height="@dimen/detail_action_height"
                                 android:layout_marginStart="12dp"
-                                android:background="@drawable/bg_focus_item"
+                                android:background="@drawable/bg_dialog_button"
                                 android:clickable="true"
                                 android:contentDescription="@string/download"
                                 android:focusable="true"

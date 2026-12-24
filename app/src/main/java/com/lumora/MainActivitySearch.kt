@@ -67,6 +67,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         if (isContentDetailVisible) hideContentDetail()
         leaveNativeDiscovery()
     }
+    // Sports is drawn above the slot search opens in; closing search brings it back.
+    sportsScreen?.visibility = View.GONE
     val searchView = layoutInflater.inflate(R.layout.dialog_search, null)
     val input = searchView.findViewById<EditText>(R.id.searchInput)
     val touchDevice = isTouchDevice()

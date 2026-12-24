@@ -227,10 +227,20 @@ internal class SportsScreenView(
 
     /** Row/tile focus treatment: the app's focus outline, a quieter outline when merely selected. */
     private fun tileBackground(radius: Int, fill: Int = R.color.surface): Drawable = StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), rounded(radius, R.color.surface_elevated, R.color.focus, 2))
-        addState(intArrayOf(android.R.attr.state_selected), rounded(radius, R.color.surface_elevated, R.color.primary, 2))
-        addState(intArrayOf(), rounded(radius, fill, R.color.color_border_faint))
+        addState(intArrayOf(android.R.attr.state_focused), rounded(radius, R.color.surface_elevated, R.color.focus, 3))
+        addState(intArrayOf(android.R.attr.state_selected), rounded(radius, R.color.surface_elevated))
+        addState(intArrayOf(), rounded(radius, fill))
     }
+
+    /** Filters follow the app's chips: solid light when focused, tinted when selected. */
+    private fun chipBackground(): Drawable = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), rounded(8, R.color.focus))
+        addState(intArrayOf(android.R.attr.state_selected), rounded(8, R.color.primary_surface))
+        addState(intArrayOf(), rounded(8, R.color.control_rest))
+    }
+
+    private val chipText get() = androidx.core.content.ContextCompat.getColorStateList(context, R.color.season_chip_text)
+    private val controlTint get() = androidx.core.content.ContextCompat.getColorStateList(context, R.color.control_text)
 
     private fun icon(res: Int, size: Int, tint: Int) = ImageView(context).apply {
         setImageResource(res)
@@ -406,19 +416,19 @@ internal class SportsScreenView(
         private val day = context.control("") { callbacks.chooseDay() }
         private val competition = context.control("") { callbacks.chooseCompetition() }
         private val title = context.label("", 25f, true)
-        private val subtitle = oneLine(context.label("", 14f).apply { setTextColor(context.color(R.color.text_secondary)) })
 
         init {
             (itemView as LinearLayout).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = rowParams(bottom = context.dp(12))
-                addView(title)
-                addView(subtitle, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(6) })
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    addView(day, LinearLayout.LayoutParams(-2, -2))
-                    addView(competition, LinearLayout.LayoutParams(-2, -2).apply { marginStart = context.dp(12) })
-                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(10) })
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = rowParams(top = context.dp(8), bottom = context.dp(14))
+                addView(oneLine(title), LinearLayout.LayoutParams(0, -2, 1f))
+                listOf(day, competition).forEach {
+                    it.background = chipBackground()
+                    it.setTextColor(controlTint)
+                    it.setPadding(context.dp(16), 0, context.dp(16), 0)
+                    addView(it, LinearLayout.LayoutParams(-2, context.dp(38)).apply { marginStart = context.dp(10) })
+                }
             }
             day.id = View.generateViewId()
             competition.id = View.generateViewId()
@@ -442,8 +452,8 @@ internal class SportsScreenView(
         fun focusPrimary(): Boolean = if (competitionControlFocused) competition.requestFocus() else day.requestFocus()
         fun bind(row: Row.Title) {
             title.text = row.title
-            subtitle.text = row.subtitle
-            day.text = context.getString(R.string.sx_select_day) + ": " + row.day
+            day.text = row.day
+            day.contentDescription = context.getString(R.string.sx_select_day) + ": " + row.day
             competition.text = row.competition
         }
     }
@@ -555,19 +565,10 @@ internal class SportsScreenView(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(context.color(R.color.canvas_elevated), context.color(R.color.surface), context.color(R.color.primary_surface))
             ).apply {
-                cornerRadius = context.dp(16).toFloat()
-                setStroke(context.dp(1), context.color(R.color.color_border_faint))
+                cornerRadius = context.dp(12).toFloat()
             }
             root.clipToOutline = true
             root.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            // A soft stadium-light glow behind the scoreboard.
-            root.addView(View(context).apply {
-                background = GradientDrawable().apply {
-                    gradientType = GradientDrawable.RADIAL_GRADIENT
-                    gradientRadius = context.dp(300).toFloat()
-                    colors = intArrayOf(0x50748BE5, 0x00748BE5)
-                }
-            }, LayoutParams(context.dp(560), -1, Gravity.END))
 
             // Left: editorial column.
             val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -582,18 +583,16 @@ internal class SportsScreenView(
                 leftMargin = context.dp(24); topMargin = context.dp(18)
             })
 
-            watch.background = context.focusBackground(10, R.color.primary)
+            watch.background = context.focusBackground(8, R.color.primary)
             watch.setTextColor(context.color(R.color.text_on_primary))
             watch.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_play, 0, 0, 0)
             watch.compoundDrawableTintList = ColorStateList.valueOf(context.color(R.color.text_on_primary))
             watch.compoundDrawablePadding = context.dp(8)
             watch.setPadding(context.dp(22), 0, context.dp(26), 0)
-            details.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), rounded(10, R.color.surface_elevated, R.color.focus, 2))
-                addState(intArrayOf(), rounded(10, R.color.canvas_elevated, R.color.text_tertiary))
-            }
+            details.background = chipBackground()
+            details.setTextColor(controlTint)
             details.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_sx_info, 0, 0, 0)
-            details.compoundDrawableTintList = ColorStateList.valueOf(context.color(R.color.text_primary))
+            details.compoundDrawableTintList = controlTint
             details.compoundDrawablePadding = context.dp(8)
             details.setPadding(context.dp(20), 0, context.dp(24), 0)
             actions.addView(watch, LinearLayout.LayoutParams(-2, context.dp(38)).apply { rightMargin = context.dp(10) })
@@ -606,7 +605,6 @@ internal class SportsScreenView(
             // Right: scoreboard panel - both sides, always.
             val panel = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                background = rounded(14, R.color.canvas_elevated, R.color.color_border).apply { alpha = 0xC8 }
                 setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(10))
             }
             val sides = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -871,13 +869,18 @@ internal class SportsScreenView(
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER
                         isFocusable = true; isFocusableInTouchMode = true; isClickable = true
-                        background = tileBackground(10)
+                        background = chipBackground()
                         setPadding(context.dp(16), 0, context.dp(18), 0)
-                        minimumWidth = context.dp(112)
                         contentDescription = label
                         setOnClickListener { callbacks.selectCategory(sport) }
-                        addView(icon(sport?.iconRes ?: R.drawable.ic_sx_grid, 20, R.color.text_primary))
-                        addView(oneLine(context.label(label, 14f, true)), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(10) })
+                        addView(icon(sport?.iconRes ?: R.drawable.ic_sx_grid, 18, R.color.text_primary).apply {
+                            imageTintList = chipText
+                            isDuplicateParentStateEnabled = true
+                        })
+                        addView(oneLine(context.label(label, 14f, true)).apply {
+                            setTextColor(chipText)
+                            isDuplicateParentStateEnabled = true
+                        }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(8) })
                     }
                     tile.trackFocus { focusedCategory = sport; "categories" }
                     tile.setOnKeyListener { _, code, event ->
@@ -888,7 +891,7 @@ internal class SportsScreenView(
                             else -> false
                         }
                     }
-                    row.addView(tile, LinearLayout.LayoutParams(-2, context.dp(42), 1f).apply {
+                    row.addView(tile, LinearLayout.LayoutParams(-2, context.dp(38)).apply {
                         if (index < wanted.lastIndex) rightMargin = context.dp(10)
                     })
                 }
