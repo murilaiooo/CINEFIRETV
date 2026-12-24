@@ -223,12 +223,16 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
             root.addView(header);root.addView(subtitle);root.addView(rail);root.addView(empty);rail.adapter=tiles
             all.setOnKeyListener{_,key,event->if(event.action!=KeyEvent.ACTION_DOWN)false else when(key){
                 KeyEvent.KEYCODE_DPAD_DOWN->{focusCard();true}
-                KeyEvent.KEYCODE_DPAD_UP->{move(bindingAdapterPosition,-1);true}
+                KeyEvent.KEYCODE_DPAD_UP->{
+                    if(railSelection[boundKey]==-1)boundKey?.let{railSelection.remove(it)}
+                    move(bindingAdapterPosition,-1);true
+                }
                 else->false
             }}
             all.onFocusChangeListener = View.OnFocusChangeListener { v, has ->
                 if (has) boundKey?.let { key ->
-                    railSelection[key] = -1
+                    // Passing over the button does not make it the row's stop: only opening it
+                    // does (see bind). Otherwise every row cost two presses on the way down.
                     actions.focused(v, key, -1)
                     revealHeading()
                 }
@@ -245,9 +249,9 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
             title.text=section?.title?:c.getString(R.string.catalog_providers)
             subtitle.text=section?.subtitle.orEmpty();subtitle.visibility=if(subtitle.text.isNullOrBlank())View.GONE else View.VISIBLE
             all.text=if(row is CatalogFeedRow.Providers)c.getString(if(row.failed)R.string.catalog_retry else R.string.catalog_region,*if(row.failed)emptyArray()else arrayOf(row.region)) else c.getString(R.string.catalog_see_all)
-            all.setOnClickListener {if(row is CatalogFeedRow.Providers){if(row.failed)actions.filter("retryProviders")else actions.region()} else section?.let(actions::browse)}
+            all.setOnClickListener {railSelection[row.key]=-1;if(row is CatalogFeedRow.Providers){if(row.failed)actions.filter("retryProviders")else actions.region()} else section?.let(actions::browse)}
             tiles.bind(row.key, items, providers, section?.landscape == true, section?.resumeProgress.orEmpty(),
-                { all.requestFocus() }, { move(bindingAdapterPosition, 1) }, ::revealHeading)
+                { all.requestFocus() }, { move(bindingAdapterPosition, 1) }, { move(bindingAdapterPosition, -1) }, ::revealHeading)
             root.minimumHeight=c.dp(if(row is CatalogFeedRow.Providers)160 else if(section?.landscape==true)226 else 268)
             val populated=items.isNotEmpty()||providers.isNotEmpty()
             rail.visibility=if(populated)View.VISIBLE else View.GONE
@@ -288,11 +292,12 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
     private inner class RailTiles(private val rail:RecyclerView):RecyclerView.Adapter<RailTiles.TileHolder>() {
         private var key="";private var items:List<Channel> = emptyList();private var providers:List<CatalogProvider> = emptyList()
         private var landscape=false;private var up:()->Unit={};private var down:()->Unit={}
+        private var previous:()->Unit={}
         private var progress: Map<String, ResumeProgress> = emptyMap()
         private var artworkCleared = false
         private var revealHeading: () -> Unit = {}
-        fun bind(key:String,items:List<Channel>,providers:List<CatalogProvider>,landscape:Boolean,progress:Map<String,ResumeProgress>,up:()->Unit,down:()->Unit,revealHeading:()->Unit){
-            this.key=key;this.up=up;this.down=down;this.revealHeading=revealHeading
+        fun bind(key:String,items:List<Channel>,providers:List<CatalogProvider>,landscape:Boolean,progress:Map<String,ResumeProgress>,up:()->Unit,down:()->Unit,previous:()->Unit,revealHeading:()->Unit){
+            this.key=key;this.previous=previous;this.up=up;this.down=down;this.revealHeading=revealHeading
             if(!artworkCleared&&this.items==items&&this.providers==providers&&this.landscape==landscape&&this.progress==progress)return
             artworkCleared = false
             this.items=items;this.providers=providers;this.landscape=landscape;this.progress=progress;notifyDataSetChanged()
@@ -317,10 +322,11 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
             holder.tile.setOnKeyListener{_,code,event->
                 if(event.action!=KeyEvent.ACTION_DOWN)return@setOnKeyListener false
                 when(code){
-                    KeyEvent.KEYCODE_DPAD_UP->{up();true}
+                    // One press reaches the row's own "see all"; holding UP travels row by row.
+                    KeyEvent.KEYCODE_DPAD_UP->{if(event.repeatCount>0)previous()else up();true}
                     KeyEvent.KEYCODE_DPAD_DOWN->{down();true}
                     KeyEvent.KEYCODE_DPAD_LEFT->holder.bindingAdapterPosition==0
-                    KeyEvent.KEYCODE_DPAD_RIGHT->holder.bindingAdapterPosition==itemCount-1
+                    KeyEvent.KEYCODE_DPAD_RIGHT->if(holder.bindingAdapterPosition==itemCount-1){if(event.repeatCount==0)up();true}else false
                     else->false
                 }
             }
