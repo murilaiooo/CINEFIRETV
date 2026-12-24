@@ -57,6 +57,68 @@ class TmdbClient {
         parse(body, forcedType = "tv")
     }
 
+    /** Metadata page for the unified Search surface. Null is a failed request, not an empty page. */
+    internal data class SearchPage(val items: List<Channel>, val nextPage: Int?)
+
+    internal suspend fun searchPage(query: String, isSeries: Boolean?, page: Int): SearchPage? =
+        withContext(Dispatchers.IO) {
+            require(page in 1..500)
+            val q = java.net.URLEncoder.encode(query, "UTF-8")
+            val type = isSeries?.let { if (it) "tv" else "movie" }
+            val path = "/search/" + (type ?: "multi")
+            val params = "include_adult=false&language=$languageTag&query=$q&page=$page"
+            val body = fetchSearchBody(path, params) ?: return@withContext null
+            try {
+                val total = JSONObject(body).optInt("total_pages", page).coerceIn(0, 500)
+                SearchPage(parse(body, forcedType = type), (page + 1).takeIf { it <= total })
+            } catch (e: org.json.JSONException) {
+                null
+            }
+        }
+
+    private data class SearchHttpResponse(val code: Int, val body: String?, val retryAfter: Long?)
+
+    /** Cancel the actual socket when the query changes, not just the stale result publication. */
+    private suspend fun awaitSearchResponse(url: String): SearchHttpResponse? =
+        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+            val call = http.newCall(Request.Builder().url(url).build())
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    if (continuation.isActive) continuation.resumeWith(Result.success(null))
+                }
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val result = try {
+                        response.use {
+                            SearchHttpResponse(it.code,
+                                if (it.isSuccessful) it.body?.string() else null,
+                                it.header("Retry-After")?.toLongOrNull())
+                        }
+                    } catch (e: java.io.IOException) {
+                        null
+                    }
+                    if (continuation.isActive) continuation.resumeWith(Result.success(result))
+                }
+            })
+        }
+
+    private suspend fun fetchSearchBody(path: String, params: String): String? {
+        for (key in KEYS) {
+            val url = "$BASE$path?api_key=$key&$params"
+            val response = awaitSearchResponse(url) ?: return null
+            when (response.code) {
+                in 200..299 -> return response.body?.takeIf { it.isNotBlank() }
+                401, 403 -> continue
+                429 -> {
+                    kotlinx.coroutines.delay((response.retryAfter ?: 1L).coerceIn(1L, MAX_RETRY_AFTER_SEC) * 1000)
+                    return awaitSearchResponse(url)?.takeIf { it.code in 200..299 }?.body
+                }
+                else -> return null
+            }
+        }
+        return null
+    }
+
     /** Multi-search across movies and TV; people/other media_types are dropped. */
     suspend fun search(query: String): List<Channel> {
         if (query.isBlank()) return emptyList()

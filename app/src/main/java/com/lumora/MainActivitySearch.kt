@@ -11,6 +11,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.SearchEpgResult
 import com.lumora.adapter.SearchResultItem
 import com.lumora.adapter.SearchResultsAdapter
+import com.lumora.adapter.SearchReturnState
+import com.lumora.adapter.searchResultKey
+import com.lumora.adapter.stableSearchOrder
 import com.lumora.cache.EpgListCache
 import com.lumora.model.Channel
 import com.lumora.model.MediaType
@@ -42,6 +45,9 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // MainActivity.FullScreenOverlay in the same container (double focus trees, overwritten
     // searchKeyHandler) - especially easy to hit with a phone tap.
     if (activeSearchOverlay != null) return
+    val restored = searchReturnState?.takeIf { initialQuery != null && it.query == initialQuery }
+    searchReturnState = null
+    if (restored != null) searchFilter = MainActivity.SearchFilter.valueOf(restored.filter)
     if (initialQuery == null) {
         // An explicitly new Search is not a return from playback. Never let an older
         // delayed adapter callback drag focus to an unrelated result in this session.
@@ -91,7 +97,10 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         input.isFocusableInTouchMode = true
         input.isCursorVisible = true
     }
-    fun replaceQuery(text: String) = input.setText(text)
+    fun replaceQuery(text: String) {
+        input.setText(text)
+        input.setSelection(input.length())
+    }
     keyboard.onKey = { ch -> replaceQuery(input.text.toString() + ch) }
     keyboard.onBackspace = { replaceQuery(input.text.toString().dropLast(1)) }
     keyboard.onClear = { replaceQuery("") }
@@ -113,13 +122,21 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         // results (the session survives picking a result). This is also the moment a
         // search is "committed", so a search is only saved to recents when the user
         // actually picks a result - typing pauses alone shouldn't pollute the list.
+        if (searchCommittedRunId != searchRunId || !resultsList.isShown) return@SearchResultsAdapter
+        val layout = resultsList.layoutManager as GridLayoutManager
+        val first = layout.findFirstVisibleItemPosition()
+        val visibleItems = (resultsList.adapter as? SearchResultsAdapter)?.currentList.orEmpty()
+        val anchorItem = visibleItems.getOrNull(first)
+        if (searchAllResults.none { it.searchResultKey() == item.searchResultKey() }) return@SearchResultsAdapter
+        searchReturnState = SearchReturnState(input.text.toString(), searchFilter.name,
+            input.selectionStart.coerceAtLeast(0), searchAllResults, searchDisplayedCount,
+            item.searchResultKey(), anchorItem?.searchResultKey(),
+            layout.findViewByPosition(first)?.top?.minus(resultsList.paddingTop) ?: 0,
+            searchResultsComplete, searchNextMetadataPage, searchMetadataUnavailable)
         addSearchRecent(input.text.toString().trim())
         pendingSearchRestore = input.text.toString()
         pendingSearchResultFocusQuery = pendingSearchRestore
-        pendingSearchResultFocusKey = when (item) {
-            is SearchResultItem.Media -> item.channel.playbackSourceIdentity()
-            is SearchResultItem.Epg -> item.program.channel.playbackSourceIdentity()
-        }
+        pendingSearchResultFocusKey = item.searchResultKey()
         activeSearchOverlay?.dismiss()
         when (item) {
             is SearchResultItem.Media -> when {
@@ -165,11 +182,36 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     var runningSearch: Job? = null
     // One scheduling path for both typing and filter-chip presses: debounce, and stamp
     // the run with an id so a slower old run can't overwrite a newer query's results.
+    var scheduledQuery: String? = null
+    var scheduledFilter: MainActivity.SearchFilter? = null
+    var restoreOnFirstQuery = restored
     fun scheduleSearch(query: String) {
         searchRunnable?.let { mainHandler.removeCallbacks(it) }
         runningSearch?.cancel()
+        requestMoreSearchMetadata = null
+        val sameQuery = scheduledQuery == query && scheduledFilter == searchFilter
+        val seed = restoreOnFirstQuery?.takeIf { it.query.trim() == query && it.filter == searchFilter.name }
+        scheduledQuery = query
+        scheduledFilter = searchFilter
+        val previous = if (sameQuery && seed == null) searchAllResults else emptyList()
+        val wasCommitted = searchCommittedRunId == searchRunId
         val runId = ++searchRunId
-        val runnable = Runnable { runningSearch = runSearch(query, runId, resultsAdapter, statusText, resultsList) }
+        searchCommittedRunId = if (sameQuery && seed == null && wasCommitted) runId else -1
+        if (!sameQuery && seed == null) {
+            if (resultsList.hasFocus()) keyboard.requestFocus()
+            resultsList.visibility = View.GONE
+            resultsAdapter.submitList(emptyList())
+            searchAllResults = emptyList()
+            searchDisplayedCount = 0
+            searchResultsComplete = false
+            searchNextMetadataPage = null
+            searchMetadataUnavailable = false
+        }
+        statusText.text = getString(R.string.search_status_searching)
+        val runnable = Runnable {
+            restoreOnFirstQuery = null
+            runningSearch = runSearch(query, runId, resultsAdapter, statusText, resultsList, seed, previous)
+        }
         searchRunnable = runnable
         mainHandler.postDelayed(runnable, 200)
     }
@@ -224,6 +266,10 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         MainActivity.SearchFilter.SERIES to R.id.searchFilterSeries
     )) {
         searchView.findViewById<TextView>(id).setOnClickListener {
+            if (searchFilter != filter) {
+                pendingSearchResultFocusKey = null
+                pendingSearchResultFocusQuery = null
+            }
             searchFilter = filter
             applyFilterChip(it)
             val q = input.text.toString().trim()
@@ -319,11 +365,15 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // Incremental scroll: load more results as user scrolls near the bottom.
     resultsList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            if (dy <= 0 || searchDisplayedCount >= searchAllResults.size) return
+            if (dy < 0 || searchCommittedRunId != searchRunId) return
             val lm = recyclerView.layoutManager as GridLayoutManager
             val lastVisible = lm.findLastVisibleItemPosition()
-            if (lastVisible >= lm.itemCount - 6) {
-                loadMoreSearchResults(resultsAdapter, statusText)
+            if (lastVisible >= 0 && lastVisible >= lm.itemCount - 6) {
+                if (searchDisplayedCount < searchAllResults.size && dy > 0) {
+                    loadMoreSearchResults(resultsAdapter, statusText)
+                } else if (searchDisplayedCount >= searchAllResults.size) {
+                    requestMoreSearchMetadata?.invoke()
+                }
             }
         }
     })
@@ -343,9 +393,16 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 pendingSearchResultFocusQuery = null
             }
             if (query.length < 2) {
+                if (resultsList.hasFocus()) keyboard.requestFocus()
                 // Invalidate any in-flight async search so it can't publish for the old query.
                 searchRunId++
+                searchCommittedRunId = -1
+                scheduledQuery = null
+                scheduledFilter = null
                 runningSearch?.cancel()
+                requestMoreSearchMetadata = null
+                searchNextMetadataPage = null
+                searchMetadataUnavailable = false
                 statusText.text = getString(if (prompt != null) R.string.search_landing_hint else R.string.type_to_search)
                 statusText.visibility = View.VISIBLE
                 prompt?.visibility = View.VISIBLE
@@ -355,6 +412,8 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
                 buildRecents()
                 searchAllResults = emptyList()
                 searchDisplayedCount = 0
+                searchResultsComplete = false
+                resultsAdapter.submitList(emptyList())
                 return
             }
             filtersRow.visibility = View.VISIBLE
@@ -375,6 +434,9 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         runningSearch?.cancel()
         // Invalidate in-flight async search (EPG fetches can outlive the overlay).
         searchRunId++
+        searchCommittedRunId = -1
+        resultsAdapter.cancelPendingWork()
+        requestMoreSearchMetadata = null
         searchKeyHandler = null
         refreshSearchCatalog = null
         focusFirstResultOnNextPublish = false
@@ -402,7 +464,10 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     }
     activeSearchOverlay = overlay
     applyStatus()
-    if (initialQuery != null) input.setText(initialQuery)
+    if (initialQuery != null) {
+        input.setText(initialQuery)
+        restored?.let { input.setSelection(it.cursor.coerceIn(0, input.length())) }
+    }
     overlay.show()
     if (touchDevice) {
         // On touch the device's own keyboard is the point of this split, so raising it is
@@ -428,30 +493,36 @@ internal fun MainActivity.searchRankLower(lowerName: String, query: String, boun
 internal fun MainActivity.searchRank(name: String, query: String, boundaryRegex: Regex): Int =
     searchRankLower(name.lowercase(), query, boundaryRegex)
 
-internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchResultsAdapter, statusText: TextView, resultsList: RecyclerView): Job {
+internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchResultsAdapter, statusText: TextView,
+    resultsList: RecyclerView, restored: SearchReturnState? = null, previous: List<SearchResultItem> = emptyList()): Job {
     statusText.text = getString(R.string.search_status_searching)
     statusText.visibility = View.VISIBLE
-    resultsList.visibility = View.GONE
-    searchAllResults = emptyList()
-    searchDisplayedCount = 0
+    searchResultsComplete = false
     return scope.launch {
         val filter = searchFilter
         // TMDB search runs alongside the local IPTV/plugin scan and EPG lookups.
         // Film/series filters use typed endpoints, which do not lose low-popularity
         // series behind unrelated movie results from the combined endpoint.
-        val remoteJob = async {
-            if (filter == MainActivity.SearchFilter.LIVE || !tmdbClient.hasKey()) emptyList()
-            else when (filter) {
-                MainActivity.SearchFilter.MOVIE -> tmdbClient.searchTyped(query, isSeries = false)
-                MainActivity.SearchFilter.SERIES -> tmdbClient.searchTyped(query, isSeries = true)
-                else -> tmdbClient.search(query)
-            }
+        val remoteEnabled = filter != MainActivity.SearchFilter.LIVE && tmdbClient.hasKey()
+        val remoteType = when (filter) {
+            MainActivity.SearchFilter.MOVIE -> false
+            MainActivity.SearchFilter.SERIES -> true
+            else -> null
         }
-        val epgJob = async {
+        val mediaType = when (filter) {
+            MainActivity.SearchFilter.ALL -> null
+            MainActivity.SearchFilter.LIVE -> MediaType.LIVE
+            MainActivity.SearchFilter.MOVIE -> MediaType.MOVIE
+            MainActivity.SearchFilter.SERIES -> MediaType.SERIES
+        }
+        val remoteJob = async(start = CoroutineStart.LAZY) {
+            if (remoteEnabled) tmdbClient.searchPage(query, remoteType, 1) else null
+        }
+        val epgJob = async(start = CoroutineStart.LAZY) {
             if (filter == MainActivity.SearchFilter.MOVIE || filter == MainActivity.SearchFilter.SERIES) emptyList()
             else buildEpgSearchResults(query, filter)
         }
-        val mediaResults = withContext(Dispatchers.Default) {
+        suspend fun localResults() = withContext(Dispatchers.Default) {
             // Issue #33: titles are case/accent-folded once per catalog snapshot (cached by
             // list identity), so a keystroke is a substring scan over prepared keys instead
             // of lower-casing every title of a six-figure catalog again.
@@ -481,7 +552,9 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
         // unreliable after many Search -> Details -> Back loops. Defer the reset until
         // a REAL list commit; later results may normalize while the keyboard has focus,
         // but must never steal scroll/focus from someone already exploring the grid.
-        var firstListCommitPending = true
+        var firstListCommitPending = previous.isEmpty()
+        var ordered = restored?.results ?: previous
+        var restoreAnchorPending = restored != null
         // On returning from player, focus the exact poster/channel that was opened.
         // The keyboard is the correct initial focus for a new query, but not when the
         // user pressed Back to select the adjacent search result. RecyclerView lays out
@@ -492,11 +565,7 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                 !resultsList.isShown || isTouchDevice()
             ) return
             val position = adapter.currentList.indexOfFirst { item ->
-                val candidate = when (item) {
-                    is SearchResultItem.Media -> item.channel.playbackSourceIdentity()
-                    is SearchResultItem.Epg -> item.program.channel.playbackSourceIdentity()
-                }
-                candidate == key
+                item.searchResultKey() == key
             }
             if (position < 0) return
             val layout = resultsList.layoutManager as? GridLayoutManager ?: return
@@ -513,13 +582,31 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                 restoreSelectedSearchResultFocus(key, attempt + 1)
             }, 40L + attempt * 35L)
         }
-        fun publish(all: List<SearchResultItem>) {
+        suspend fun publish(incoming: List<SearchResultItem>, complete: Boolean = false,
+            nextPage: Int? = null, unavailable: Boolean = false) {
+            val prior = ordered
+            val all = if (prior === incoming) incoming else withContext(Dispatchers.Default) {
+                stableSearchOrder(prior, incoming, complete)
+            }
+            if (runId != searchRunId) return
+            ordered = all
+            searchNextMetadataPage = nextPage
+            searchMetadataUnavailable = unavailable
             if (all.isEmpty()) {
                 searchAllResults = emptyList()
                 searchDisplayedCount = 0
-                statusText.text = getString(R.string.search_status_no_results, query) + "\n" +
-                    getString(R.string.search_status_no_results_hint)
+                searchResultsComplete = complete
+                searchCommittedRunId = -1
+                statusText.text = when {
+                    !complete || nextPage != null -> getString(R.string.search_status_searching)
+                    providerLoadJob?.isActive == true -> getString(R.string.search_status_provider_pending)
+                    !hasValidatedNetwork() && (unavailable || !remoteEnabled) -> getString(R.string.search_status_offline)
+                    unavailable -> getString(R.string.search_status_remote_unavailable)
+                    else -> getString(R.string.search_status_no_results, query) + "\n" +
+                        getString(R.string.search_status_no_results_hint)
+                }
                 statusText.visibility = View.VISIBLE
+                if (resultsList.hasFocus()) adapter.leftFocusTarget?.requestFocus()
                 resultsList.visibility = View.GONE
                 adapter.submitList(emptyList())
                 // Nothing to hand focus to, and leaving the request armed would let it fire
@@ -531,19 +618,28 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                     resultsList.layoutManager?.scrollToPosition(0)
                 }
                 searchAllResults = all
-                val batchSize = 50
+                val restoreIndex = pendingSearchResultFocusKey?.let { key ->
+                    all.indexOfFirst { it.searchResultKey() == key }
+                } ?: -1
+                val batchSize = maxOf(50, searchDisplayedCount.takeIf { !firstListCommitPending } ?: 0,
+                    restored?.visibleCount() ?: 0, restoreIndex + 1)
                 val firstBatch = all.take(batchSize)
                 searchDisplayedCount = firstBatch.size
-                statusText.text = getString(R.string.search_status_count, searchDisplayedCount, all.size)
+                updateSearchCountStatus(statusText)
                 statusText.visibility = View.VISIBLE
                 resultsList.visibility = View.VISIBLE
                 adapter.submitList(firstBatch) {
                     if (runId != searchRunId) return@submitList
+                    searchCommittedRunId = runId
+                    searchResultsComplete = complete
                     resultsList.post {
                         if (runId != searchRunId || !resultsList.isShown) return@post
                         val lm = resultsList.layoutManager as? GridLayoutManager
-                        val firstVisible = lm?.findFirstVisibleItemPosition() ?: 0
-                        if (firstListCommitPending || (!resultsList.hasFocus() && firstVisible > 0)) {
+                        if (restoreAnchorPending && restored != null) {
+                            val anchor = adapter.currentList.indexOfFirst { it.searchResultKey() == restored.anchor }
+                            if (anchor >= 0) lm?.scrollToPositionWithOffset(anchor, restored.anchorOffset)
+                            restoreAnchorPending = false
+                        } else if (firstListCommitPending) {
                             // scrollToPositionWithOffset resets both anchor index and the
                             // retained pixel offset after a recycled grid layout.
                             lm?.scrollToPositionWithOffset(0, 0)
@@ -569,8 +665,56 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
         // media matches, wait for EPG before declaring "no results" - it may still match.
         // Provider/plugin matches are shown immediately. TMDB runs concurrently,
         // so titles absent from the provider catalog still appear in global search.
+        suspend fun continueMetadataPages() {
+            val requests = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+            requestMoreSearchMetadata = { requests.trySend(Unit) }
+            try {
+                while (runId == searchRunId) {
+                    val page = searchNextMetadataPage ?: break
+                    // Small/empty batches may have no scrollable row yet; otherwise wait for
+                    // the viewer to reach the end, instead of fetching hundreds of pages.
+                    if (ordered.size > 12) requests.receive()
+                    ensureActive()
+                    if (runId != searchRunId) break
+                    val next = tmdbClient.searchPage(query, remoteType, page)
+                    if (runId != searchRunId) break
+                    if (next == null) {
+                        publish(ordered, complete = true, unavailable = true)
+                        break
+                    }
+                    val previousRows = ordered
+                    val expanded = withContext(Dispatchers.Default) {
+                        val media = previousRows.filterIsInstance<SearchResultItem.Media>().map { it.channel }
+                        val merged = mergeTmdbSearchTitles(media, next.items, mediaType)
+                        com.lumora.util.rankSearchResults(merged, query).map { SearchResultItem.Media(it) } +
+                            previousRows.filterIsInstance<SearchResultItem.Epg>()
+                    }
+                    publish(expanded, complete = true, nextPage = next.nextPage)
+                    // If a page adds no new visible rows, a single user demand continues
+                    // through it; otherwise the new layout/scroll signals the next request.
+                    if (ordered.size == previousRows.size && next.nextPage != null) requests.trySend(Unit)
+                }
+            } finally {
+                requests.close()
+                if (runId == searchRunId) requestMoreSearchMetadata = null
+            }
+        }
+        if (restored != null) {
+            publish(restored.results, restored.complete, restored.nextMetadataPage, restored.metadataUnavailable)
+            if (restored.complete) {
+                remoteJob.cancel()
+                epgJob.cancel()
+                continueMetadataPages()
+                return@launch
+            }
+        }
+        remoteJob.start()
+        epgJob.start()
+        val mediaResults = localResults()
+        if (runId != searchRunId) return@launch
         if (mediaResults.isNotEmpty()) publish(mediaResults)
-        val remoteResults = remoteJob.await()
+        val remotePage = remoteJob.await()
+        val remoteResults = remotePage?.items.orEmpty()
         if (runId != searchRunId) return@launch
         val merged = withContext(Dispatchers.Default) {
             val type = when (filter) {
@@ -583,10 +727,13 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
             com.lumora.util.rankSearchResults(all, query).map { SearchResultItem.Media(it) }
         }
         if (runId != searchRunId) return@launch
-        if (merged.isNotEmpty()) publish(merged)
+        if (merged.isNotEmpty()) publish(merged, nextPage = remotePage?.nextPage,
+            unavailable = remoteEnabled && remotePage == null)
         val epgResults = epgJob.await()
         if (runId != searchRunId) return@launch
-        publish(merged + epgResults)
+        publish(merged + epgResults, complete = true, nextPage = remotePage?.nextPage,
+            unavailable = remoteEnabled && remotePage == null)
+        continueMetadataPages()
     }
 }
 
@@ -602,14 +749,15 @@ internal suspend fun MainActivity.buildEpgSearchResults(query: String, filter: M
     if (filter == MainActivity.SearchFilter.MOVIE || filter == MainActivity.SearchFilter.SERIES) return emptyList()
     val lower = query.lowercase()
     val nowSeconds = System.currentTimeMillis() / 1000
-    val results = linkedMapOf<String, SearchResultItem.Epg>()
+    val results = linkedMapOf<Pair<Any, Long>, SearchResultItem.Epg>()
 
     fun add(channel: Channel, program: XtreamClient.EpgProgram) {
-        results["${channel.id}:${program.startTimestamp}"] = SearchResultItem.Epg(
+        results[channel.playbackSourceIdentity() to program.startTimestamp] = SearchResultItem.Epg(
             SearchEpgResult(
                 programTitle = program.title,
                 metaLine = "${channel.name} · ${formatEpgTimeRange(program.startTimestamp, program.stopTimestamp)}",
-                channel = channel
+                channel = channel,
+                startTimestamp = program.startTimestamp
             )
         )
     }
@@ -642,12 +790,16 @@ internal suspend fun MainActivity.buildEpgSearchResults(query: String, filter: M
     // back into the cache from here.
     val toFetch = withContext(Dispatchers.Default) {
         // Already-loaded EPG (channels the guide has visited).
-        for (ch in liveChannels) {
+        val unambiguous = liveChannels.groupBy { it.id }.values.mapNotNull { channels ->
+            channels.first().takeIf { first -> first.id.isNotBlank() &&
+                channels.all { it.playbackSourceIdentity() == first.playbackSourceIdentity() } }
+        }
+        for (ch in unambiguous) {
             EpgListCache.get(ch.id)?.let { addPrograms(ch, it) }
             if (results.size >= MAX_EPG_SEARCH_RESULTS) break
         }
         // On-demand: name-matching channels that have no guide data cached yet.
-        liveChannels.asSequence()
+        unambiguous.asSequence()
             .filter { it.name.lowercase().contains(lower) && !EpgListCache.has(it.id) }
             .distinctBy { it.id }
             .take(MAX_EPG_SEARCH_FETCHES)
@@ -676,7 +828,16 @@ internal fun MainActivity.loadMoreSearchResults(adapter: SearchResultsAdapter, s
     // already-shown result on every scroll page, which on a six-figure series result set
     // was an O(n^2) pile-up behind the grid.
     adapter.submitList(searchAllResults.subList(0, searchDisplayedCount))
-    statusText.text = getString(R.string.search_status_count, searchDisplayedCount, searchAllResults.size)
+    updateSearchCountStatus(statusText)
+}
+
+private fun MainActivity.updateSearchCountStatus(statusText: TextView) {
+    val count = getString(R.string.search_status_count, searchDisplayedCount, searchAllResults.size)
+    statusText.text = when {
+        searchMetadataUnavailable -> count + "  " + getString(R.string.search_status_remote_unavailable)
+        searchNextMetadataPage != null -> count + "  " + getString(R.string.search_status_more_online)
+        else -> count
+    }
 }
 
 // ── Search recents ──────────────────────────────

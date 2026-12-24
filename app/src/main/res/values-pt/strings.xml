@@ -580,4 +580,8 @@
     <string name="sx_all_competitions">Todas as competições</string>
     <string name="sx_unconfirmed">Partidas não confirmadas</string>
     <string name="sx_unconfirmed_status">Status não confirmado</string>
+    <string name="search_status_provider_pending">Carregando catálogo. Os resultados serão atualizados.</string>
+    <string name="search_status_offline">Sem conexão. Nenhum título encontrado no cache.</string>
+    <string name="search_status_remote_unavailable">Resultados online indisponíveis.</string>
+    <string name="search_status_more_online">Mais resultados online abaixo</string>
 </resources>

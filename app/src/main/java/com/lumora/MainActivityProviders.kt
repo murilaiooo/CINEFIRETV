@@ -1290,7 +1290,7 @@ internal fun MainActivity.checkRedditDiscoveredProviders() {
 
 /** True when Android currently sees a validated internet connection. A missing service or
  *  network both read as false - the probe pass is skipped rather than risked. */
-private fun MainActivity.hasValidatedNetwork(): Boolean {
+internal fun MainActivity.hasValidatedNetwork(): Boolean {
     val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
     val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
     return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&

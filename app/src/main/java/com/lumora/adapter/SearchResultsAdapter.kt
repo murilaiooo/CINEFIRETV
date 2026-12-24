@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
 data class SearchEpgResult(
     val programTitle: String,
     val metaLine: String,
-    val channel: Channel
+    val channel: Channel,
+    val startTimestamp: Long = 0L
 )
 
 /** One cell in the search results grid: either a catalog [Media] item (poster tile) or
@@ -193,7 +194,14 @@ class SearchResultsAdapter(
         private var imageJob: Job? = null
 
         init {
-            itemView.setOnClickListener { current?.let { onItemClick(SearchResultItem.Media(it)) } }
+            itemView.setOnClickListener {
+                val position = bindingAdapterPosition
+                val bound = current
+                val item = currentList.getOrNull(position) as? SearchResultItem.Media
+                if (bound != null && item != null && item.channel.playbackSourceIdentity() == bound.playbackSourceIdentity()) {
+                    onItemClick(item)
+                }
+            }
             onItemLongClick?.let { handler ->
                 itemView.setOnLongClickListener { current?.let(handler); true }
             }
@@ -255,7 +263,14 @@ class SearchResultsAdapter(
         private var imageJob: Job? = null
 
         init {
-            itemView.setOnClickListener { current?.let { onItemClick(SearchResultItem.Epg(it)) } }
+            itemView.setOnClickListener {
+                val position = bindingAdapterPosition
+                val bound = current
+                val item = currentList.getOrNull(position) as? SearchResultItem.Epg
+                if (bound != null && item != null && item.searchResultKey() == SearchResultItem.Epg(bound).searchResultKey()) {
+                    onItemClick(item)
+                }
+            }
             setupFocus(itemView) { bindingAdapterPosition }
         }
 
@@ -291,8 +306,7 @@ class SearchResultsAdapter(
             old is SearchResultItem.Media && new is SearchResultItem.Media ->
                 old.channel.sameCatalogIdentity(new.channel)
             old is SearchResultItem.Epg && new is SearchResultItem.Epg ->
-                old.program.channel.id == new.program.channel.id &&
-                    old.program.programTitle == new.program.programTitle
+                old.searchResultKey() == new.searchResultKey()
             else -> false
         }
         override fun areContentsTheSame(old: SearchResultItem, new: SearchResultItem): Boolean = old == new
