@@ -10,7 +10,7 @@ import java.io.File
 
 /** Exercises the user's actual 1,000-title manifest, not generated or synthetic streams. */
 class ImportedMovieSourcesTest {
-    private fun realIndex() = File("src/main/assets/cinejoy_movie_sources.txt")
+    private fun realIndex() = com.lumora.catalog.personalListForTest("cinejoy_movie_sources.txt")
         .bufferedReader(Charsets.UTF_8).use(ImportedMovieSources::parse)
 
     @Test fun realManifestHas814DistinctMovieLinks() {

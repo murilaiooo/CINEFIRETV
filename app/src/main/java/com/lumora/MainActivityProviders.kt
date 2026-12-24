@@ -818,16 +818,14 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
                         "xtream" -> fetchXtreamChannels(config) { expiryText = it }
                         "stalker" -> fetchStalkerChannels(config) { live ->
                             partialMergedIds += config.id
-                            mergeProviderPartial(config.id, live)
-                            renderLivePartial()
+                            if (mergeProviderPartial(config.id, live)) renderLivePartial()
                         }
                         else -> fetchM3uChannels(config)
                     }
                 } ?: FetchResult.Failure("timed out")
                 if (result is FetchResult.Success) {
                     partialMergedIds += config.id
-                    mergeProviderPartial(config.id, result.channels)
-                    renderLivePartial()
+                    if (mergeProviderPartial(config.id, result.channels)) renderLivePartial()
                 }
                 config to result
             }

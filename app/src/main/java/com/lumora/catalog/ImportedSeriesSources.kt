@@ -54,7 +54,7 @@ internal class ImportedSeriesSources private constructor(
     }
 
     companion object {
-        private const val ASSET_NAME = "cinejoy_series_sources.txt"
+        private const val FILE_NAME = "cinejoy_series_sources.txt"
         private const val TAG = "ImportedSeriesSources"
         private val showRow = Regex("""^(.+?) \((\d{4})\)\s+[—-]\s+TMDB\s+(\d+)\s+[—-]\s+\d+ links /.*$""")
         private val seasonRow = Regex("""^\s*Temporada\s+(\d+)(?:\s+\(especiais\))?:\s*$""")
@@ -70,12 +70,11 @@ internal class ImportedSeriesSources private constructor(
             return synchronized(this) {
                 cached ?: run {
                     val result = try {
-                        context.applicationContext.assets.open(ASSET_NAME)
-                            .bufferedReader(Charsets.UTF_8).use(::parse)
+                        personalSourceList(context, FILE_NAME)?.bufferedReader(Charsets.UTF_8)?.use(::parse)
                     } catch (e: Exception) {
-                        Log.e(TAG, "Could not load supplied series index", e)
-                        ImportedSeriesSources(emptyMap(), emptyMap(), 0, 0)
-                    }
+                        Log.e(TAG, "Could not load the personal series list", e)
+                        null
+                    } ?: ImportedSeriesSources(emptyMap(), emptyMap(), 0, 0)
                     cached = result
                     result
                 }

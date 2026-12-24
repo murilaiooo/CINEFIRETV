@@ -9,7 +9,7 @@ import java.io.File
 /** Real supplied inventory: exact TMDB ID + season + episode; no guessed links. */
 class ImportedSeriesSourcesTest {
     private val catalog by lazy {
-        File("src/main/assets/cinejoy_series_sources.txt")
+        com.lumora.catalog.personalListForTest("cinejoy_series_sources.txt")
             .bufferedReader(Charsets.UTF_8).use(ImportedSeriesSources::parse)
     }
 

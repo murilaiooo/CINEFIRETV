@@ -1295,6 +1295,8 @@ class MainActivity : AppCompatActivity() {
     /** The in-flight surgical live re-render launched by renderLivePartial(), if any -
      *  coalesces the near-simultaneous provider-completion re-renders into one pass. */
     internal var liveRenderJob: Job? = null
+    /** Catalogue and settings the current live lists were derived from. */
+    @Volatile internal var lastLiveDerive: Pair<List<Channel>, String>? = null
 
     companion object {
         internal const val REQUEST_EXPORT_BACKUP = 2001

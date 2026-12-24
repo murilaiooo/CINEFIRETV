@@ -63,7 +63,7 @@ internal class ImportedMovieSources private constructor(
     }
 
     companion object {
-        private const val ASSET_NAME = "cinejoy_movie_sources.txt"
+        private const val FILE_NAME = "cinejoy_movie_sources.txt"
         private const val TAG = "ImportedMovieSources"
         // Only accept real file entries with an explicit year AND a numeric TMDB movie ID.
         private val movieEntry = Regex("""^\s*\d+\.\s+(.+)\s+\((\d{4})\)\s+[-–—]\s+TMDB\s+(\d+)\s*$""")
@@ -79,28 +79,13 @@ internal class ImportedMovieSources private constructor(
             cached?.let { return it }
             return synchronized(this) {
                 cached ?: run {
+                    // The owner's own list, if this device has one. The app ships without any.
                     val parsed = try {
-                        val packaged = context.applicationContext.assets.open(ASSET_NAME)
-                            .bufferedReader(Charsets.UTF_8).use(::parse)
-                        // Additional user-supplied links stay in the app's private on-device files,
-                        // never in the public repository or baked into a release APK.
-                        val privateIndex = context.applicationContext.getExternalFilesDir(null)
-                            ?.let { File(it, "imports/cinejoy_movie_sources.txt") }
-                        if (privateIndex?.isFile == true) {
-                            try {
-                                val additional = privateIndex.bufferedReader(Charsets.UTF_8).use(::parse)
-                                val merged = packaged.withAdditionalSources(additional)
-                                Log.i(TAG, "Loaded ${additional.size} additional links; total ${merged.size}")
-                                merged
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Optional private index failed; keeping packaged sources", e)
-                                packaged
-                            }
-                        } else packaged
+                        personalSourceList(context, FILE_NAME)?.bufferedReader(Charsets.UTF_8)?.use(::parse)
                     } catch (e: Exception) {
-                        Log.e(TAG, "Unable to load the supplied movie link index", e)
-                        ImportedMovieSources(emptyMap(), emptyMap())
-                    }
+                        Log.e(TAG, "Unable to load the personal film list", e)
+                        null
+                    } ?: ImportedMovieSources(emptyMap(), emptyMap())
                     cached = parsed
                     parsed
                 }
@@ -174,3 +159,7 @@ internal class ImportedMovieSources private constructor(
         }
     }
 }
+
+/** A personal source list copied to this device, never part of the project or of an APK. */
+internal fun personalSourceList(context: Context, name: String): File? =
+    context.applicationContext.getExternalFilesDir(null)?.let { File(it, "imports/$name") }?.takeIf { it.isFile }

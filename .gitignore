@@ -49,3 +49,6 @@ CLAUDE.md
 __pycache__/
 *.pyc
 docs/screenshots/
+
+# Personal source lists never belong to the project or to an APK.
+cinejoy_*_sources.txt

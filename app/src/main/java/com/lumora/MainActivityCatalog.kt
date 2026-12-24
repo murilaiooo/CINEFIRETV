@@ -310,10 +310,16 @@ internal fun MainActivity.deriveFilmsSeries() {
  *  final catalog replace uses (see loadAllConfiguredProviders). Without it, a provider
  *  toggled off mid-load would have its channels merged here and rendered, only to be
  *  wiped by that final replace a moment later. */
-internal fun MainActivity.mergeProviderPartial(configId: String?, channels: List<Channel>) {
+internal fun MainActivity.mergeProviderPartial(configId: String?, channels: List<Channel>): Boolean {
     val enabledIds = IptvProviderStore.load(prefs).filter { it.enabled }.map { it.id }.toSet()
     val filtered = channels.filter { it.sourceProviderId == null || it.sourceProviderId in enabledIds }
-    allChannels = allChannels.filterNot { it.sourceProviderId == configId } + filtered
+    // A routine refresh returns what is already on screen: nothing to merge or re-render then.
+    // Otherwise the provider keeps its place in the list, so the grouping cache stays valid.
+    if (allChannels.filter { it.sourceProviderId == configId } == filtered) return false
+    val at = allChannels.indexOfFirst { it.sourceProviderId == configId }
+    val others = allChannels.filterNot { it.sourceProviderId == configId }
+    allChannels = if (at < 0) others + filtered else others.take(at) + filtered + others.drop(at)
+    return true
 }
 
 /** Live-only re-render, coalesced: the first call paints the Live tab ASAP (live half +
@@ -389,7 +395,15 @@ internal fun MainActivity.computeDerivedContent(allChannels: List<Channel>): Mai
 /** Live half of the derive pass: filter + adult-drop + quality-version grouping into
  *  liveChannels/liveVersions. Cheap relative to the films/series half (no shelves), so
  *  it's extracted first and reused by the paint-Live-ASAP path. */
-internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
+internal fun MainActivity.deriveLiveHalf(list: List<Channel>) = synchronized(liveDeriveLock) {
+    deriveLiveHalfLocked(list)
+}
+
+/** One pass at a time: a cold start asks for the same answer from several places at once, and
+ *  the later ones take the result of the first instead of competing with it for the CPU. */
+private val liveDeriveLock = Any()
+
+private fun MainActivity.deriveLiveHalfLocked(list: List<Channel>) {
     val startedAt = System.currentTimeMillis()
     val hideAdult = prefs.getBoolean(PREF_HIDE_ADULT, true)
     val useClassic = prefs.getBoolean(PREF_CLASSIC_CATEGORY_LAYOUT, false)
@@ -401,7 +415,9 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
     // Same catalogue, same prefs, same answer - restore last time's grouping instead of
     // re-running it (see DerivedCache).
     val fingerprint = liveDerivedFingerprint(list, hideAdult, useClassic, groupChannels, hiddenLiveKeys)
+    if (lastLiveDerive?.let { it.first === list && it.second == fingerprint } == true) return
     DerivedCache.loadLive(this, fingerprint, list)?.let { snapshot ->
+        lastLiveDerive = list to fingerprint
         liveChannels = snapshot.channels
         liveVersions = snapshot.versions
         perf("deriveLiveHalf(cached)", startedAt, "${liveChannels.size} live out")
@@ -429,7 +445,14 @@ internal fun MainActivity.deriveLiveHalf(list: List<Channel>) {
         liveVersions = vers
     }
     perf("deriveLiveHalf", startedAt, "${list.size} in / ${liveChannels.size} live out")
-    DerivedCache.saveLive(this, fingerprint, DerivedCache.LiveSnapshot(liveChannels, liveVersions))
+    lastLiveDerive = list to fingerprint
+    val snapshot = DerivedCache.LiveSnapshot(liveChannels, liveVersions)
+    // Written after the content is on its way to the screen, in order with other saves.
+    scope.launch(Dispatchers.IO) {
+        synchronized(DerivedCache) {
+            if (lastLiveDerive?.second == fingerprint) DerivedCache.saveLive(this@deriveLiveHalfLocked, fingerprint, snapshot)
+        }
+    }
 }
 
 /** Cache key for the live derive: the catalogue itself, plus every pref that changes what

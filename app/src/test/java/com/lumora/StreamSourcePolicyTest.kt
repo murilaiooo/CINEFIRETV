@@ -74,7 +74,7 @@ class StreamSourcePolicyTest {
             id = "tmdb:movie:155", name = "The Dark Knight", url = "",
             mediaType = MediaType.MOVIE, tmdbId = "155", year = "2008",
         )
-        val imported = File("src/main/assets/cinejoy_movie_sources.txt")
+        val imported = com.lumora.catalog.personalListForTest("cinejoy_movie_sources.txt")
             .bufferedReader(Charsets.UTF_8).use(ImportedMovieSources::parse)
             .sourceFor(movie) ?: error("Actual Cinejoy source for TMDB 155 missing")
         val source = FoundSource.FromImported(imported)
@@ -92,7 +92,7 @@ class StreamSourcePolicyTest {
     }
 
     @Test fun cinejoyIsFirstUnlessTheMovieHasRecentlyFailed() {
-        val actual = File("src/main/assets/cinejoy_movie_sources.txt")
+        val actual = com.lumora.catalog.personalListForTest("cinejoy_movie_sources.txt")
             .bufferedReader(Charsets.UTF_8).use(ImportedMovieSources::parse)
             .sourceFor(Channel(
                 id = "tmdb:movie:155", name = "The Dark Knight", url = "",
