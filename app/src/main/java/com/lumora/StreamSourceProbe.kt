@@ -38,6 +38,28 @@ internal object StreamSourceProbe {
             }
         } ?: Result.UNKNOWN
 
+    /** What an address really serves, for a source the player could not recognise. */
+    internal enum class Kind { HLS, DASH, WEB_PAGE, OTHER }
+
+    suspend fun kindOf(url: String, headers: Map<String, String>): Kind = withTimeoutOrNull(4_000L) {
+        withContext(Dispatchers.IO) {
+            val head = try {
+                if (safeHttpUrl(url)) fetch(url, headers, maxBytes = 512) as? Response.Success else null
+            } catch (_: Exception) { null } ?: return@withContext Kind.OTHER
+            kindOf(head.contentType, head.data.toString(Charsets.UTF_8))
+        }
+    } ?: Kind.OTHER
+
+    internal fun kindOf(contentType: String, head: String): Kind {
+        val text = head.trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+        return when {
+            text.startsWith("#EXTM3U") -> Kind.HLS
+            text.contains("<MPD") -> Kind.DASH
+            text.startsWith("<") || text.startsWith("{") || contentType.contains("text/html", true) -> Kind.WEB_PAGE
+            else -> Kind.OTHER
+        }
+    }
+
     /** Probe a provider/library version without playing it. */
     suspend fun checkChannel(channel: Channel): Result = withTimeoutOrNull(5_000L) {
         probeUrl(channel.url, channel.streamHeaders.orEmpty())

@@ -313,7 +313,7 @@ internal class StreamResolver(
                         prefs.edit().putString(KEY_LAST_GOOD, source.key()).apply()
                     }
                 } else if (current.currentMediaItem === media && activity.sourceAttemptGeneration == generation &&
-                    current.playWhenReady && watchdog != null) confirmPlayback()
+                    watchdog != null) confirmPlayback()
             }
             validation = check
             activity.mainHandler.postDelayed(check, 2_500L)
@@ -426,6 +426,33 @@ internal class StreamResolver(
                  */
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                     if (!activity.isPlayerVisible || !ownsSession()) { clearWatch(); return }
+                    // Playlists are often served from an address without ".m3u8", which the player
+                    // then reads as a film file. Ask what it is once before giving up on it.
+                    if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED &&
+                        mimeType == null) {
+                        clearWatch()
+                        resolveJob = activity.scope.launch {
+                            val kind = StreamSourceProbe.kindOf(url, headers)
+                            com.lumora.diagnostics.SessionLog.event("play", "unrecognised source is ${kind.name}")
+                            if (!ownsSession() || !activity.isPlayerVisible) return@launch
+                            val realType = when (kind) {
+                                StreamSourceProbe.Kind.HLS -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                                StreamSourceProbe.Kind.DASH -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+                                else -> null
+                            }
+                            if (realType != null) {
+                                startPlayback(source, url, headers, subtitles, audio, realType, maintainTokenQuery)
+                            } else {
+                                budget.forgive()
+                                health.failed(source)
+                                health.failureClass(source.key(), CandidateFailure.MEDIA)
+                                playbackStarted = false
+                                trying = false
+                                advance?.invoke()
+                            }
+                        }
+                        return
+                    }
                     health.failed(source)
                     val http = generateSequence(error.cause) { it.cause }.take(10)
                         .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
@@ -447,7 +474,8 @@ internal class StreamResolver(
             }
             activity.sourceTrialActive = true
             activity.playerManager.getExoPlayer().addListener(listener)
-            val timeout = Runnable {
+            lateinit var timeout: Runnable
+            timeout = Runnable {
                 if (!ownsSession()) { clearWatch(); return@Runnable }
                 // Left the player, or it recovered on its own - either way this is not ours to act on.
                 if (!activity.isPlayerVisible) { clearWatch(); return@Runnable }
@@ -455,6 +483,13 @@ internal class StreamResolver(
                 // from READY alone when the user has intentionally stopped playback.
                 val current = activity.playerManager.getExoPlayer()
                 if (!current.playWhenReady) { clearWatch(); return@Runnable }
+                // The resume question pauses a working film for as long as the viewer thinks about
+                // it. A source that has shown a picture and is ready is not a stalled one.
+                if (activity.sourceAttemptHasFrame && current.playbackState == androidx.media3.common.Player.STATE_READY) {
+                    if (validation == null) confirmPlayback()
+                    if (watchdog != null) activity.mainHandler.postDelayed(timeout, STALL_TIMEOUT_MS)
+                    return@Runnable
+                }
                 health.failed(source)
                 health.failureClass(source.key(),CandidateFailure.TIMEOUT)
                 clearWatch()

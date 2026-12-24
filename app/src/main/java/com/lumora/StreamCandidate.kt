@@ -105,7 +105,10 @@ internal object SourceEvidencePolicy {
 
 internal class SourceAttemptBudget(private val maximum: Int = 8) {
     private val tried = HashSet<String>()
-    val exhausted get() = tried.size >= maximum
+    private var forgiven = 0
+    val exhausted get() = tried.size - forgiven >= maximum
+    /** A web page or empty answer costs half a second, not an attempt; still bounded overall. */
+    fun forgive() { if (forgiven < maximum) forgiven++ }
     fun hasTried(id: String) = id in tried
     fun take(id: String): Boolean = !exhausted && tried.add(id)
 }

@@ -85,6 +85,7 @@ internal fun MainActivity.showHealthVersionDialog(
     val dialog = AlertDialog.Builder(this)
         .setTitle(title)
         .setSingleChoiceItems(adapter, checkedIndex) { whichDialog, which ->
+            versionPickerFailureReason = null
             whichDialog.dismiss()
             onPick(which)
         }
@@ -92,7 +93,12 @@ internal fun MainActivity.showHealthVersionDialog(
         .create()
     mainHandler.removeCallbacks(hideControlsRunnable)
     val probeJobs = mutableListOf<kotlinx.coroutines.Job>()
-    dialog.setOnDismissListener { probeJobs.forEach { it.cancel() }; if (isPlayerVisible) showControls() }
+    dialog.setOnDismissListener { probeJobs.forEach { it.cancel() }; if (isPlayerVisible) {
+        // Leaving the list without choosing must not strand the viewer on a dead black player.
+        val failure = versionPickerFailureReason
+        versionPickerFailureReason = null
+        if (failure != null) showPlaybackFailureChoices(failure) else showControls()
+    } }
     dialog.show()
 
     // Small bounded asynchronous checks: the menu is always immediately usable.

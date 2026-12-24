@@ -78,6 +78,8 @@
         <item name="android:stateListAnimator">@animator/focus_scale_flat</item>
     </style>
     <style name="Widget.Lumora.DialogButton.Positive">
+        <!-- Room for the focused button to grow without the bar cutting its corners. -->
+        <item name="android:layout_marginEnd">6dp</item>
     </style>
     <style name="Widget.Lumora.EditText" parent="Widget.AppCompat.EditText">
         <item name="android:background">@drawable/bg_input</item>

@@ -605,4 +605,6 @@
     <string name="live_last_channel">Último canal: %1$s</string>
     <string name="play_source_other_film">As fontes encontradas para este título entregam outro filme.</string>
     <string name="player_trying_source">%1$s\nTentando a fonte %2$d</string>
+    <string name="play_other_source">Outra fonte</string>
+    <string name="play_back_short">Voltar</string>
 </resources>

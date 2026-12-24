@@ -1694,6 +1694,7 @@ internal fun MainActivity.describePlaybackError(error: PlaybackException): Strin
 internal fun MainActivity.showPlaybackFailed(reason: String) {
     if (!isPlayerVisible) return
     binding.bufferingSpinner.visibility = View.GONE
+    binding.btnSkipSegment.visibility = View.GONE
     if (playbackFailureDialog?.isShowing == true) return
     // A separate audio-decoder warning can already own the external-player dialog.
     // A hard terminal playback error supersedes that earlier warning: dismiss it and
@@ -1719,19 +1720,32 @@ internal fun MainActivity.showPlaybackFailed(reason: String) {
  *  is unavailable during player transitions. */
 internal fun MainActivity.showPlaybackFailureChoices(reason: String) {
     if (!isPlayerVisible || playbackFailureDialog?.isShowing == true) return
-    playbackFailureDialog = AlertDialog.Builder(this)
+    val hasAlternatives = lastFindSources.size > 1 || currentVersionGroup.size > 1
+    val dialog = AlertDialog.Builder(this)
         .setTitle(getString(R.string.play_playback_error))
         .setMessage(reason)
+        .apply {
+            if (hasAlternatives) setNeutralButton(R.string.play_other_source) { _, _ ->
+                if (isPlayerVisible) {
+                    versionPickerFailureReason = reason
+                    showVersionPicker()
+                }
+            }
+        }
         .setPositiveButton(getString(R.string.play_retry_failed_stream)) { _, _ ->
             val channel = nowPlayingChannel
             if (isPlayerVisible && channel != null) showPlayerFor(channel, sameContentSubtitleRetry = true)
         }
-        .setNegativeButton(getString(R.string.play_return_to_browse)) { _, _ ->
+        .setNegativeButton(getString(R.string.play_back_short)) { _, _ ->
             if (isPlayerVisible) closePlayerToOrigin()
         }
         .setOnCancelListener { if (isPlayerVisible) closePlayerToOrigin() }
         .setOnDismissListener { playbackFailureDialog = null }
         .show()
+    playbackFailureDialog = dialog
+    dialog.window?.setLayout((560 * resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+    // The window can open without any focused button, which leaves the remote with nothing to press.
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { it.post { it.requestFocus() } }
 }
 
 /** Swaps playback to an arbitrary version within the current channel's merged quality/source
@@ -2701,7 +2715,8 @@ internal fun MainActivity.maybeShowResumePrompt() {
     if (channel.mediaType == MediaType.LIVE) return
     val key = streamKey(channel)
     val saved = PlaybackPositionStore.get(this, key) ?: return
-    if (saved.isNearComplete || saved.positionMs < 5000) return
+    // Under a minute in there is nothing worth asking about: just start it.
+    if (saved.isNearComplete || saved.positionMs < 60_000) return
 
     playerManager.pause()
     // Stored so hidePlayer()/beginStreamAttempt() can take it down with the playback it
@@ -2731,6 +2746,7 @@ internal fun MainActivity.maybeShowResumePrompt() {
             }
         }
         .show()
+        .also { shown -> shown.getButton(AlertDialog.BUTTON_POSITIVE)?.let { it.post { it.requestFocus() } } }
 }
 
 /**

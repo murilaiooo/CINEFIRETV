@@ -997,6 +997,8 @@ class MainActivity : AppCompatActivity() {
     /** Terminal failure choices are owned by the current playback attempt. Never leave a
      *  non-playing player behind a vanished toast when no external player is installed. */
     internal var playbackFailureDialog: AlertDialog? = null
+    /** Set while the source list is open because playback failed - see showPlaybackFailureChoices. */
+    internal var versionPickerFailureReason: String? = null
     /** The projected-display disclaimer window, if it owns input right now. */
     private var carDisclaimerDialog: AlertDialog? = null
     /** Center-button release after a down event that already dismissed the disclaimer. */
