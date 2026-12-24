@@ -2,7 +2,7 @@
 
 This runbook records a conservative process for the authorized Windows computer and Hisense 58U6HF Fire TV. It does not contain a live ADB IP, signing secret or private user configuration. Always confirm the real on-device state and user's explicit requested action before installing/changing anything.
 
-> The latest release is 10.1.0 and the television runs 10.0.3. See [current baseline](CURRENT_TV_BASELINE.md). The section below is the November 9 record, kept for recovery.
+> The latest release is 10.1.1 and the television runs 10.0.3. See [current baseline](CURRENT_TV_BASELINE.md). The section below is the November 9 record, kept for recovery.
 
 ## Recorded Windows workspace and TV state (2026-11-09)
 
