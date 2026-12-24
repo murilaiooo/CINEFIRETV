@@ -605,6 +605,8 @@ class MainActivity : AppCompatActivity() {
     // When the current stream was handed to the player, and whether it ever reached READY -
     // the two things every automatic failover has to know before it condemns a stream.
     internal var currentStreamStartMs = 0L
+    internal var playbackAttemptGeneration = 0L
+    internal val playbackRecoveryBudget = com.lumora.player.PlaybackRecoveryBudget()
     internal var currentStreamPlayed = false
     internal val stallTimestamps = mutableListOf<Long>()
     internal val longStallCheckRunnable = Runnable { attemptBufferFailover() }

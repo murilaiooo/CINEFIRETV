@@ -68,12 +68,18 @@ internal fun MainActivity.wireScraperSettingsPane(root: View) {
     )
 
     host.addView(
-        scraperToggleRow(
-            title = getString(R.string.scraper_extra_buffering_title),
-            subtitle = getString(R.string.scraper_extra_buffering_subtitle),
-            checked = PlayerManager.isExtraBufferingEnabled(this),
-        ) { checked ->
-            prefs.edit().putBoolean(PlayerManager.PREF_EXTRA_BUFFERING, checked).apply()
+        scraperChoiceRow(
+            title = getString(R.string.player_buffer_profile),
+            subtitle = getString(R.string.player_buffer_profile_hint),
+            options = listOf(
+                getString(R.string.player_buffer_fast) to "FAST",
+                getString(R.string.player_buffer_balanced) to "BALANCED",
+                getString(R.string.player_buffer_stable) to "STABLE"
+            ),
+            currentValue = PlayerManager.bufferProfile(this).name
+        ) { profile ->
+            prefs.edit().putString(PlayerManager.PREF_BUFFER_PROFILE, profile)
+                .putBoolean(PlayerManager.PREF_EXTRA_BUFFERING, profile == "STABLE").apply()
         }
     )
 

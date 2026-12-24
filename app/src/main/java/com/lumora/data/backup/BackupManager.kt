@@ -232,6 +232,7 @@ internal val BACKED_UP_SETTINGS: Map<String, SettingType> = mapOf(
     SessionLog.PREF_SESSION_LOG to SettingType.BOOLEAN,
     // Streaming sites
     PlayerManager.PREF_EXTRA_BUFFERING to SettingType.BOOLEAN,
+    PlayerManager.PREF_BUFFER_PROFILE to SettingType.STRING,
     // Updates
     PREF_UPDATE_CHECKS to SettingType.BOOLEAN
 )
