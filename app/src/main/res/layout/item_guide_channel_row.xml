@@ -44,7 +44,7 @@
             android:paddingVertical="1dp"
             android:stateListAnimator="@animator/focus_scale_flat"
             android:text="☆"
-            android:textColor="@color/text_secondary"
+            android:textColor="@color/dialog_row_caption"
             android:textSize="@dimen/guide_channel_number_text" />
 
         <!-- Hidden (not just blank) by the adapter when the channel has no number: at

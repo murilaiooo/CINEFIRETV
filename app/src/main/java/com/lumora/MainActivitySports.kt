@@ -409,10 +409,15 @@ private fun MainActivity.sourceRow(channel: Channel, evidence: String?, onPick: 
         setOnClickListener { onPick() }
         contentDescription = listOfNotNull(channel.name, evidence).joinToString(", ")
     }
-    row.addView(label(channel.name, 16f, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+    // The focused row turns light, so its texts turn dark with it.
+    row.addView(label(channel.name, 16f, true).apply {
+        setTextColor(getColorStateList(R.color.dialog_row_text)); isDuplicateParentStateEnabled = true
+        maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+    })
     evidence?.takeIf { it.isNotBlank() }?.let {
         row.addView(label(it, 13f).apply {
-            setTextColor(color(R.color.text_secondary)); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(getColorStateList(R.color.dialog_row_caption)); isDuplicateParentStateEnabled = true
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         })
     }
     return row

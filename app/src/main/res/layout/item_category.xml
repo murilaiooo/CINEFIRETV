@@ -55,7 +55,7 @@
             android:paddingVertical="1dp"
             android:stateListAnimator="@animator/focus_scale_flat"
             android:text="☆"
-            android:textColor="@color/text_secondary"
+            android:textColor="@color/dialog_row_caption"
             android:textSize="@dimen/category_row_text" />
 
         <TextView
