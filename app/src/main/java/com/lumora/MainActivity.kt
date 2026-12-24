@@ -1029,6 +1029,10 @@ class MainActivity : AppCompatActivity() {
      *  maybeShowResumePrompt, and cleared again by every user-initiated play entry point so a
      *  stale value (playback errored before STATE_READY) never suppresses a real prompt. */
     internal var skipResumePrompt = false
+        set(value) { field = value; resumeDirectly = false }
+    /** Set by a press on Continue Watching: that press already answered the resume question.
+     *  Every other way of starting a title goes through [skipResumePrompt] and clears it. */
+    internal var resumeDirectly = false
     internal var progressTickCount = 0
 
     // ── Jellyfin server-side state ──────────────

@@ -90,7 +90,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
         CatalogBrowserView(this,repository,scope,
             openTitle = { onDiscoverItemClick(it) },
             playTitle = { onDiscoverItemClick(it, playWhenReady = true) },
-            resumeTitle = { onHomeItemClick(it) },
+            resumeTitle = { onHomeItemClick(it, resume = true) },
             favoriteTitle={toggleFavoriteVodItem(it)},
             search={showSearchDialog()},
             live={

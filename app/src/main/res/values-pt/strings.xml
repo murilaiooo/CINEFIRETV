@@ -593,7 +593,7 @@
     <string name="play_source_http_missing">Esta transmissão ou segmento não está mais disponível.</string>
     <string name="play_source_tls">Não foi possível estabelecer uma conexão segura com a fonte.</string>
     <string name="play_source_codec">O dispositivo não conseguiu decodificar esta fonte.</string>
-    <string name="play_source_invalid_media">A fonte retornou mídia inválida ou incompatível.</string>
+    <string name="play_source_invalid_media">Essa fonte não entregou um vídeo que o app consiga abrir.</string>
     <string name="play_source_window_expired">A janela ao vivo expirou e não foi possível recuperar a transmissão.</string>
     <string name="live_events_shelf">Eventos ao vivo</string>
     <string name="live_hide_exact">Ocultar esta fonte</string>

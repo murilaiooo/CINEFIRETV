@@ -1750,7 +1750,9 @@ internal fun MainActivity.showPlaybackFailureChoices(reason: String) {
     playbackFailureDialog = dialog
     dialog.window?.setLayout((560 * resources.displayMetrics.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
     // The window can open without any focused button, which leaves the remote with nothing to press.
-    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { it.post { it.requestFocus() } }
+    // Another source comes first when there is one: the same address rarely opens on a second try.
+    dialog.getButton(if (hasAlternatives) AlertDialog.BUTTON_NEUTRAL else AlertDialog.BUTTON_POSITIVE)
+        ?.let { it.post { it.requestFocus() } }
 }
 
 /** Swaps playback to an arbitrary version within the current channel's merged quality/source
@@ -2722,6 +2724,11 @@ internal fun MainActivity.maybeShowResumePrompt() {
     val saved = PlaybackPositionStore.get(this, key) ?: return
     // Under a minute in there is nothing worth asking about: just start it.
     if (saved.isNearComplete || saved.positionMs < 60_000) return
+    if (resumeDirectly) {
+        resumeDirectly = false
+        playerManager.seekTo(saved.positionMs)
+        return
+    }
 
     playerManager.pause()
     // Stored so hidePlayer()/beginStreamAttempt() can take it down with the playback it

@@ -509,9 +509,10 @@ internal fun MainActivity.showSeriesEpisodePicker(
     }
 }
 
-internal fun MainActivity.onHomeItemClick(channel: Channel) {
+internal fun MainActivity.onHomeItemClick(channel: Channel, resume: Boolean = false) {
     // User-initiated play - see playItem for why the suppression flag is cleared here.
     skipResumePrompt = false
+    resumeDirectly = resume
     when (channel.mediaType) {
         MediaType.LIVE -> playItem(channel)
         MediaType.MOVIE -> {
