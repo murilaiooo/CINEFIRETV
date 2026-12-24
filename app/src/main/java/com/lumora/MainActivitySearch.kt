@@ -3,6 +3,7 @@ package com.lumora
 
 import android.content.Context
 import android.animation.AnimatorInflater
+import androidx.core.view.doOnNextLayout
 import androidx.core.content.res.ResourcesCompat
 import android.view.View
 import android.widget.*
@@ -129,7 +130,10 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         searchReturnState = SearchReturnState(input.text.toString(), searchFilter.name,
             input.selectionStart.coerceAtLeast(0), searchAllResults, searchDisplayedCount,
             item.searchResultKey(), anchorItem?.searchResultKey(),
-            layout.findViewByPosition(first)?.top?.minus(resultsList.paddingTop) ?: 0,
+            // scrollToPositionWithOffset measures from the item's margin edge, not its top.
+            layout.findViewByPosition(first)?.let {
+                it.top - ((it.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin ?: 0) - resultsList.paddingTop
+            } ?: 0,
             searchResultsComplete, searchNextMetadataPage, searchMetadataUnavailable)
         addSearchRecent(input.text.toString().trim())
         pendingSearchRestore = input.text.toString()
@@ -632,6 +636,7 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                     resultsList.post {
                         if (runId != searchRunId || !resultsList.isShown) return@post
                         val lm = resultsList.layoutManager as? GridLayoutManager
+                        val anchored = restoreAnchorPending && restored != null
                         if (restoreAnchorPending && restored != null) {
                             val anchor = adapter.currentList.indexOfFirst { it.searchResultKey() == restored.anchor }
                             if (anchor >= 0) lm?.scrollToPositionWithOffset(anchor, restored.anchorOffset)
@@ -646,7 +651,14 @@ internal fun MainActivity.runSearch(query: String, runId: Int, adapter: SearchRe
                             pendingSearchResultFocusQuery?.trim()
                                 ?.equals(query, ignoreCase = true) == true
                         }
-                        if (returnKey != null) {
+                        if (returnKey != null && anchored) {
+                            // Focusing before the saved position is laid out starts a smooth
+                            // scroll from the old one, and the grid drifts on every return.
+                            resultsList.requestLayout()
+                            resultsList.doOnNextLayout {
+                                resultsList.post { restoreSelectedSearchResultFocus(returnKey) }
+                            }
+                        } else if (returnKey != null) {
                             restoreSelectedSearchResultFocus(returnKey)
                         } else if (focusFirstResultOnNextPublish) {
                             val focused = lm?.findViewByPosition(0)?.requestFocus() == true
