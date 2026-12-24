@@ -1168,7 +1168,7 @@ internal fun MainActivity.showContentDetail(
         onEpisodeClick = { chosen ->
             // User-initiated play - see playItem for why the suppression flag is cleared here.
             skipResumePrompt = false
-            hideContentDetail()
+            // The source list opens over this page: cancelling it has to land back here.
             // Anime items have no direct stream URL — route through plugin.
             if (item.id.startsWith(AnimeCatalogClient.ID_PREFIX)) {
                 val plugin = enabledStreamSearchPlugin(item)
@@ -1183,6 +1183,7 @@ internal fun MainActivity.showContentDetail(
                 val season = chosen.id.substringAfterLast(":s").substringBefore("e").toIntOrNull()
                 showFindStreamDialog(item, season, chosen.episodeNum)
             } else {
+                hideContentDetail()
                 currentIndex = if (isSeries) -1 else filmList.indexOfChannel(item)
                 // Auto-advance walks this queue on its own, with no user press to check - an
                 // episode that hasn't aired would end the run in a Find Stream dialog for
@@ -1537,7 +1538,7 @@ internal fun MainActivity.showContentDetail(
         playButton.setOnClickListener {
             // User-initiated play - see playItem for why the suppression flag is cleared here.
             skipResumePrompt = false
-            hideContentDetail()
+            // The source list opens over this page: cancelling it has to land back here.
             // Anime items route through the plugin instead of direct playback.
             if (item.id.startsWith(AnimeCatalogClient.ID_PREFIX)) {
                 val plugin = enabledStreamSearchPlugin(item)
@@ -1549,6 +1550,7 @@ internal fun MainActivity.showContentDetail(
                 // series name with the season/episode pair, never the episode's own title.
                 showFindStreamDialog(item, seasonNum?.toIntOrNull(), target.episodeNum)
             } else {
+                hideContentDetail()
                 currentIndex = -1
                 // Full cross-season chain behind the chosen episode, so it keeps
                 // auto-advancing through the whole show, not just the current season.
@@ -1742,7 +1744,6 @@ internal fun MainActivity.showContentDetail(
                 playButton.setOnClickListener {
                     // User-initiated play - see playItem for why the suppression flag is cleared here.
                     skipResumePrompt = false
-                    hideContentDetail()
                     val hasCinejoy = com.lumora.catalog.ImportedMovieSources.get(this@showContentDetail)
                         .sourceFor(item) != null
                     if (mustFind || opened.id.startsWith("importedvod:movie:") ||
@@ -1753,6 +1754,7 @@ internal fun MainActivity.showContentDetail(
                         showFindStreamDialog(item)
                         return@setOnClickListener
                     }
+                    hideContentDetail()
                     currentIndex = filmList.indexOfChannel(item)
                     showPlayerFor(opened)
                     detailReturnItem = item
