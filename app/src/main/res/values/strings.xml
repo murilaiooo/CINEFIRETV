@@ -177,7 +177,7 @@
     <string name="overview">Overview</string>
     <string name="cast">Cast</string>
     <string name="play">Play</string>
-    <string name="find_stream">Find &amp; Play</string>
+    <string name="find_stream">Watch</string>
     <string name="search_sources">Search sources</string>
     <string name="trailer">Trailer</string>
     <!-- Image-only detail-screen action (detailDownloadButton) - the glyph alone gives
@@ -682,4 +682,5 @@
     <string name="play_other_source">Other source</string>
     <string name="play_back_short">Back</string>
     <string name="list_track">Track</string>
+    <string name="episode_tag">S%1$s E%2$s</string>
 </resources>

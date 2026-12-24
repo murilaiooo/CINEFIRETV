@@ -34,8 +34,16 @@ class BoundedHeightRecyclerView @JvmOverloads constructor(
         super.onMeasure(widthSpec, cappedHeightSpec)
     }
 
+    /** Rows may lift past the sides on focus, but must not draw over what follows the list. */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val lift = (LIFT_DP * resources.displayMetrics.density).toInt()
+        clipBounds = android.graphics.Rect(-4 * lift, -lift, w + 4 * lift, h + lift)
+    }
+
     private companion object {
-        const val MAX_SCREEN_HEIGHT_FRACTION = 0.68f
+        const val LIFT_DP = 6
+        const val MAX_SCREEN_HEIGHT_FRACTION = 0.78f
         const val MAX_HEIGHT_DP = 480
     }
 }

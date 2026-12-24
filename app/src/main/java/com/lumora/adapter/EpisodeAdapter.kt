@@ -359,7 +359,8 @@ private val ISO_DATE_PREFIX_REGEX = Regex("""^(\d{4})-(\d{2})-(\d{2})""")
 internal fun formatAirDate(raw: String?): String? {
     val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val (year, month, day) = (ISO_DATE_PREFIX_REGEX.find(value) ?: return null).destructured
-    return "$day-$month-${year.takeLast(2)}"
+    val date = java.util.GregorianCalendar(year.toInt(), month.toInt() - 1, day.toInt()).time
+    return java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(date)
 }
 
 /** How long until an unreleased [episode] airs: a countdown inside a week ("In 3 days"), the

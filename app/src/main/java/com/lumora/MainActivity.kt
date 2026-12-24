@@ -443,7 +443,7 @@ class MainActivity : AppCompatActivity() {
         // Real region per language - the naive xx-XX scheme mints invalid regions (ja-JA,
         // zh-ZH, ko-KO, uk-UK, cs-CS, da-DA, hi-HI, ur-UR) that TMDB rejects or misroutes.
         "en" -> "en-US"; "fr" -> "fr-FR"; "de" -> "de-DE"; "es" -> "es-ES"; "it" -> "it-IT"
-        "sv" -> "sv-SE"; "fi" -> "fi-FI"; "pt" -> "pt-PT"; "tr" -> "tr-TR"; "hr" -> "hr-HR"
+        "sv" -> "sv-SE"; "fi" -> "fi-FI"; "pt" -> "pt-BR"; "tr" -> "tr-TR"; "hr" -> "hr-HR"
         "el" -> "el-GR"; "ru" -> "ru-RU"; "ar" -> "ar-SA"; "ur" -> "ur-PK"; "zh" -> "zh-CN"
         "ja" -> "ja-JP"; "hi" -> "hi-IN"; "nl" -> "nl-NL"; "pl" -> "pl-PL"; "ko" -> "ko-KR"
         "ro" -> "ro-RO"; "no" -> "no-NO"; "da" -> "da-DK"; "cs" -> "cs-CZ"; "hu" -> "hu-HU"
@@ -2855,6 +2855,7 @@ class MainActivity : AppCompatActivity() {
                             it.requestFocus()
                             return true
                         }
+                        target >= count && castFollowsEpisodes() && focusFirstCast() -> return true
                         target < count -> {
                             val targetView = list.layoutManager?.findViewByPosition(target)
                             if (targetView != null) {

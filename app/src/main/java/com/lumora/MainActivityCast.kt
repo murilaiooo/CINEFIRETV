@@ -27,6 +27,23 @@ import kotlinx.coroutines.launch
  *  Scrolling before focusing is safe - the actions live at the top, so focusing them
  *  right after never scrolls back down on any normal viewport. Plain
  *  [firstDetailAction] stays for hops already at the top (Back DOWN). */
+internal fun MainActivity.placeCast(afterEpisodes: Boolean) {
+    val column = binding.detailCastColumn
+    val header = column.getTag(R.id.detailCastColumn) as? ViewGroup
+        ?: (column.parent as ViewGroup).also { column.setTag(R.id.detailCastColumn, it) }
+    // Choosing an episode is what a series page is for, so the faces follow the list there.
+    val target = if (afterEpisodes) binding.detailEpisodesColumn else header
+    if (column.parent === target) return
+    (column.parent as ViewGroup).removeView(column)
+    target.addView(column)
+}
+
+internal fun MainActivity.castFollowsEpisodes(): Boolean =
+    binding.detailCastColumn.parent === binding.detailEpisodesColumn
+
+internal fun MainActivity.focusFirstCast(): Boolean = binding.detailCastRow.getChildAt(0)
+    ?.takeIf { binding.detailCastScroll.isShown && it.isShown }?.requestFocus() ?: false
+
 internal fun MainActivity.focusFirstDetailActionFromBelow(): Boolean {
     val target = firstDetailAction() ?: return false
     binding.detailScroll.scrollTo(0, 0)
@@ -50,9 +67,11 @@ internal fun MainActivity.focusDetailEpisode(position: Int = 0): Boolean {
     if (!list.isShown || position !in 0 until adapter.itemCount) return false
     list.post {
         if (!list.isShown || list.adapter !== adapter) return@post
+        // The season stays on screen above the episodes it belongs to.
+        val top = if (binding.detailSeasonScroll.isShown) binding.detailSeasonScroll else list
         val bounds = android.graphics.Rect()
-        list.getDrawingRect(bounds)
-        binding.detailScroll.offsetDescendantRectToMyCoords(list, bounds)
+        top.getDrawingRect(bounds)
+        binding.detailScroll.offsetDescendantRectToMyCoords(top, bounds)
         binding.detailScroll.scrollTo(0, bounds.top)
         list.doOnNextLayout {
             if (list.isShown && list.adapter === adapter) {
@@ -130,8 +149,14 @@ internal fun MainActivity.populateCastRow(
         cell.setOnKeyListener { _, keyCode, event ->
             if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
-                android.view.KeyEvent.KEYCODE_DPAD_UP -> focusFirstDetailActionFromBelow()
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> focusBelowDetailHeader()
+                android.view.KeyEvent.KEYCODE_DPAD_UP ->
+                    if (castFollowsEpisodes()) {
+                        focusDetailEpisode((binding.detailItemsList.adapter?.itemCount ?: 0) - 1) ||
+                            selectedSeasonChip?.takeIf { it.isShown }?.requestFocus() == true ||
+                            focusFirstDetailActionFromBelow()
+                    } else focusFirstDetailActionFromBelow()
+                // Nothing sits below the faces on a series page.
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> castFollowsEpisodes() || focusBelowDetailHeader()
                 else -> false
             }
         }

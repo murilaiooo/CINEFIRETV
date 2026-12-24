@@ -85,7 +85,7 @@
     <string name="overview">Visão geral</string>
     <string name="cast">Elenco</string>
     <string name="play">Reproduzir</string>
-    <string name="find_stream">Encontrar &amp; reproduzir</string>
+    <string name="find_stream">Assistir</string>
     <string name="search_sources">Procurar fontes</string>
     <string name="trailer">Trailer</string>
     <string name="speed_default">1.0x</string>
@@ -608,4 +608,5 @@
     <string name="play_other_source">Outra fonte</string>
     <string name="play_back_short">Voltar</string>
     <string name="list_track">Faixa</string>
+    <string name="episode_tag">T%1$s E%2$s</string>
 </resources>

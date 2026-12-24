@@ -931,12 +931,10 @@ internal fun MainActivity.showContentDetail(
     }
 
     fun focusActionBelow(): Boolean {
-        val firstCast = binding.detailCastRow.getChildAt(0)
-            ?.takeIf { binding.detailCastScroll.isShown && it.isShown }
-        if (firstCast?.requestFocus() == true) return true
+        if (!castFollowsEpisodes() && focusFirstCast()) return true
         val target = versionsRow.getChildAt(0)?.takeIf { versionsScroll.isShown && it.isShown }
             ?: selectedSeasonChip?.takeIf { it.isShown }
-        return target?.requestFocus() ?: false
+        return target?.requestFocus() ?: focusFirstCast()
     }
 
     // The star sits beside the title, above the Play row: DOWN lands on Play
@@ -990,6 +988,11 @@ internal fun MainActivity.showContentDetail(
     versionsRow.removeAllViews()
     castScroll.visibility = View.GONE
     castRow.removeAllViews()
+    placeCast(afterEpisodes = item.mediaType == MediaType.SERIES)
+    // The button is pinned over the page: once the page scrolls it would sit on the text.
+    binding.detailScroll.setOnScrollChangeListener { _, _, y, _, _ ->
+        binding.detailBackButton.alpha = if (y > 0 && !binding.detailBackButton.isFocused) 0f else 1f
+    }
     playButton.nextFocusDownId = View.NO_ID
     // Static UP backup for the wireVerticalFocus listeners above: the Back button sits
     // outside the ScrollView, where geometric focus search cannot reliably reach it from
@@ -1128,7 +1131,9 @@ internal fun MainActivity.showContentDetail(
                 check.visibility = View.GONE
                 continue
             }
-            check.visibility = View.VISIBLE
+            // One check, beside the season on screen: a check per season doubled the presses
+            // needed to cross the row.
+            check.visibility = if (cell.findViewById<View>(R.id.seasonChipLabel)?.isSelected == true) View.VISIBLE else View.GONE
             val watched = episodes.all { isItemWatched(it) }
             check.isSelected = watched
             check.contentDescription = getString(
@@ -1383,7 +1388,9 @@ internal fun MainActivity.showContentDetail(
         val token = ++seasonEnrichToken
         if (!tmdbClient.hasKey()) return
         val (label, episodes) = seasons.getOrNull(index) ?: return
-        if (episodes.none { needsEpisodeMetadata(it, item.name) }) return
+        // Add-ons describe episodes in English; the viewer's language wins when TMDB has it.
+        val translate = java.util.Locale.getDefault().language != "en"
+        if (!translate && episodes.none { needsEpisodeMetadata(it, item.name) }) return
         // Bumped per season switch: a slow response for the season the user has already
         // chipped away from must not overwrite the one now on screen.
         scope.launch {
@@ -1410,7 +1417,8 @@ internal fun MainActivity.showContentDetail(
                 } else {
                     ep.name
                 }
-                val description = ep.description?.takeIf { it.isNotBlank() } ?: m.overview
+                val translated = m.overview?.takeIf { translate && it.isNotBlank() }
+                val description = translated ?: ep.description?.takeIf { it.isNotBlank() } ?: m.overview
                 val poster = ep.posterUrl?.takeIf { it.isNotBlank() } ?: m.stillUrl
                 // Most Xtream panels state no air date on an episode at all, so TMDB's is
                 // what puts a date on those rows; a date the provider did send wins, since
@@ -1454,6 +1462,7 @@ internal fun MainActivity.showContentDetail(
         // The chip is the focusable label inside the cell, not the cell itself.
         selectedSeasonChip = (seasonRow.getChildAt(index) as? ViewGroup)
             ?.findViewById<View>(R.id.seasonChipLabel)
+        refreshSeasonChipStates(seasons)
         itemAdapter.submitList(seasons[index].second) {
             if (returnRow != null && itemsList.adapter === itemAdapter && !isPersonDetailVisible) {
                 focusDetailEpisode(returnRow)
@@ -1504,7 +1513,7 @@ internal fun MainActivity.showContentDetail(
         val seasonNum = seasonPair?.first?.let { Regex("""\d+""").find(it)?.value }
         // "Play"/"Resume" alone didn't say *which* episode - with several seasons in
         // play this was a guessing game before committing to it.
-        val tag = if (seasonNum != null && target.episodeNum != null) "S${seasonNum}E${target.episodeNum}" else null
+        val tag = if (seasonNum != null && target.episodeNum != null) getString(R.string.episode_tag, seasonNum, target.episodeNum.toString()) else null
         // A TMDB-built placeholder (see tmdbSeasonsFor / mergeMissingEpisodesFromTmdb) has no
         // stream behind it. Saying "Play" there promises something the button cannot do - it
         // opened the player on a blank URL and failed - so it says what it will actually do:
