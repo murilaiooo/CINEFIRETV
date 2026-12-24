@@ -39,6 +39,13 @@ class LiveChannelHideStoreTest {
     private fun live(provider: String?, url: String, id: String = url, type: MediaType = MediaType.LIVE) =
         Channel(id = id, name = "Same title", url = url, sourceProviderId = provider, mediaType = type)
 
+    /** Keys already stored on installed devices: a different spelling would bring hidden channels back. */
+    @Test fun keyKeepsTheStoredSha256Spelling() {
+        val expected = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("p\u0000id:42".toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        assertEquals(expected, LiveChannelHideStore.key(live("p", "https://example.com/x", id = "42")))
+    }
+
     @Test fun hidingOneVersionDoesNotHideOtherProvidersOrVersions() {
         val prefs = InMemoryLiveAuditPrefs()
         val a = live("provider-a", "https://example.com/live/1.m3u8?id=1")

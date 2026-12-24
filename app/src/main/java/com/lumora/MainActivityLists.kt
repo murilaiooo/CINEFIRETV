@@ -291,6 +291,9 @@ internal fun MainActivity.takeStartScreen(): String? {
 internal fun MainActivity.canApplyStartScreen(screen: String?): Boolean =
     screen != null && activeTab == 0 && !showingHome && !showingDiscover && !showingSports
 
+/** A load that dies without a result must not hold Live TV on its loading note forever. */
+private const val LIVE_READY_TIMEOUT_MS = 30_000L
+
 internal fun MainActivity.selectTab(index: Int) {
     if (index != 0 && usesNativeDiscovery()) { showNativeDiscovery(if (index == 2) com.lumora.catalog.CatalogKind.MOVIE else com.lumora.catalog.CatalogKind.SERIES); return }
     leaveNativeDiscovery()
@@ -383,7 +386,7 @@ internal fun MainActivity.selectTab(index: Int) {
         // A tab switch away from Live must not race the films/series derive: categories
         // for the Films/Series tabs read filmList/seriesList, so wait for any in-flight
         // derive to land before building them against possibly-stale lists.
-        if (index != 0) filmsSeriesDeriveJob?.join()
+        if (index != 0) filmsSeriesDeriveJob?.join() else withTimeoutOrNull(LIVE_READY_TIMEOUT_MS) { liveReady?.await() }
         // Pre-expand the Sports bucket so its children are visible when the user
         // scrolls down to it, regardless of what's selected at the top.
         if (index == 0) expandedGroupKeys.add("${DYNAMIC_BUCKET_ID_PREFIX}Sports")

@@ -1,3 +1,9 @@
+## CINEFIRETV 10.1.2 (10102) — 2026-12-24
+
+- Home opens before the channel lists are read and grouped. On a television with thousands of channels and some of them hidden it used to wait for that work, 12 to 19 seconds. Live TV shows its loading note until the lists are ready.
+- Recognising hidden channels no longer formats text byte by byte for every channel on every pass.
+- The grouping kept on disk survives a refresh that moves only a few channels.
+
 ## CINEFIRETV 10.1.1 (10101) — 2026-12-24
 
 - The update downloads inside the app with its percentage on screen and continues after a dropped connection. In 10.1.0 a dropped connection left the download waiting with nothing shown.

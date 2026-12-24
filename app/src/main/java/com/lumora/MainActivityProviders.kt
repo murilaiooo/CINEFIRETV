@@ -719,6 +719,8 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
         // away when the user changes a provider, which force-refreshes.
         var cached: List<Channel>? = null
         if (!forceRefresh) {
+            // Only where a catalogue has landed before: a first load still has its own screens.
+            if (prefs.getLong(PREF_CATALOG_REFRESHED_AT, 0L) > 0L) paintHomeEarly()
             cached = withContext(Dispatchers.IO) { ChannelCache.load(this@loadAllConfiguredProviders) }
             if (!cached.isNullOrEmpty()) {
                 // The content-type gates apply to a cached cold start too - the cache

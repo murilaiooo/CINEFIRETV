@@ -54,6 +54,7 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
     lastLiveDerive = null
     liveChannels = derived.liveChannels
     liveVersions = derived.liveVersions
+    liveReady?.complete(Unit)
     filmList = derived.filmList
     filmVersions = derived.filmVersions
     filmShelves = derived.filmShelves
@@ -203,6 +204,44 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
     }
 }
 
+/** Home draws from the title catalogue and the watch history, not from the channel lists, so on
+ *  a cold start it goes up before those are read and grouped. Only when it is where the app
+ *  opens and nothing else has taken the screen. */
+internal fun MainActivity.paintHomeEarly() {
+    if (!usesNativeDiscovery() || pendingStartScreen != START_SCREEN_HOME || !canApplyStartScreen(pendingStartScreen)) return
+    if (activeSettingsOverlay != null || activeSearchOverlay != null) return
+    takeStartScreen()
+    binding.liveContent.adapter = liveAdapter
+    binding.seriesContent.adapter = seriesShelfAdapter
+    binding.filmsContent.adapter = filmsShelfAdapter
+    binding.categorySidebar.adapter = categoryAdapter
+    binding.homeContent.adapter = homeShelfAdapter
+    binding.emptyState.visibility = View.GONE
+    binding.contentRow.visibility = View.VISIBLE
+    updateTopChromeVisibility()
+    selectHome()
+    homePaintedEarly = true
+    liveReady = CompletableDeferred()
+    perf("FIRST CONTENT", BaseApplication.instance.processStartedAt)
+}
+
+/** The channel lists have landed under a Home that is already up. Whatever the user opened in
+ *  the meantime keeps the screen and its focus; only what reads those lists is refreshed.
+ *  Live TV needs nothing here: selectTab waits for liveReady itself. */
+private suspend fun MainActivity.showLiveDataBehindHome() {
+    perf("LIVE READY", BaseApplication.instance.processStartedAt)
+    liveCatalogTopBar?.setLiveMenuAvailable(isMultiviewEnabled() || catchupChannels().isNotEmpty())
+    catalogBrowser?.takeIf { it.visibility == View.VISIBLE }?.let {
+        it.setSportsAvailable(sportsNavigationAvailable())
+        it.refreshPersonalization()
+    }
+    if (showingSports) {
+        // A board opened before the channels existed matched none of them.
+        sportsLoadJob?.join()
+        if (showingSports) refreshSportsBoard()
+    }
+}
+
 /** Paint-the-Live-ASAP path: derive only the live half off the main thread, then run the
  *  same first-paint sequence classifyAndShow() uses for the Live tab. If the user has
  *  already left for another tab, only the live side is filled in - selectTab and other
@@ -210,7 +249,13 @@ internal suspend fun MainActivity.classifyAndShow(preserveUi: Boolean = false) {
 internal fun MainActivity.classifyAndShowLiveFirst() {
     scope.launch {
         withContext(Dispatchers.Default) { deriveLiveHalf(allChannels) }
+        liveReady?.complete(Unit)
         refreshSearchCatalog?.invoke()
+        if (homePaintedEarly) {
+            homePaintedEarly = false
+            showLiveDataBehindHome()
+            return@launch
+        }
         // Mirror of classifyAndShow()'s first-paint bind block, live side only - the
         // other tabs' adapters and shelves belong to their own render path.
         val hasContent = allChannels.isNotEmpty() || hasProviderlessSource()

@@ -15,6 +15,7 @@ import java.util.Locale
  */
 object LiveChannelHideStore {
     private const val PREF_HIDDEN_LIVE_STREAMS = "hidden_live_streams_v1"
+    private const val HEX_DIGITS = "0123456789abcdef"
     private val VOLATILE_QUERY = setOf(
         "token", "auth", "auth_token", "access_token", "signature", "sig",
         "expires", "expiry", "exp", "session", "session_id"
@@ -37,7 +38,19 @@ object LiveChannelHideStore {
         val bytes = MessageDigest.getInstance("SHA-256").digest(
             "$provider\u0000$identity".toByteArray(StandardCharsets.UTF_8)
         )
-        return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return hex(bytes)
+    }
+
+    /** Same text as "%02x" per byte. String.format cost most of a cold start on a TV: 32 calls
+     *  for every live channel, on every pass, as soon as one channel was hidden. */
+    private fun hex(bytes: ByteArray): String {
+        val out = CharArray(bytes.size * 2)
+        for (i in bytes.indices) {
+            val value = bytes[i].toInt() and 0xff
+            out[i * 2] = HEX_DIGITS[value ushr 4]
+            out[i * 2 + 1] = HEX_DIGITS[value and 0x0f]
+        }
+        return String(out)
     }
 
     private fun normalizeStreamUrl(raw: String): String {

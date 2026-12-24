@@ -876,6 +876,11 @@ class MainActivity : AppCompatActivity() {
      * not send the user back to where the app happened to open. Null once taken.
      */
     internal var pendingStartScreen: String? = null
+    /** Home went on screen before the live catalogue was grouped - see paintHomeEarly. */
+    internal var homePaintedEarly = false
+    /** Open from an early Home until the first channel lists are ready; Live TV waits on it
+     *  instead of opening empty. Null when Home was not painted early. */
+    internal var liveReady: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     internal var showingDownloads = false
     internal var showingDiscover = false
     /** Sports is a pane of its own rather than a fourth catalogue tab, for the same reason

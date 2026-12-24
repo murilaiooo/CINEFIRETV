@@ -38,6 +38,9 @@ object DerivedCache {
 
     private const val TAG = "DerivedCache"
     private const val LIVE_FILE = "derived_live.txt"
+    /** The live file before the current one. A refresh often moves a handful of channels and the
+     *  next start opens the earlier catalogue again; with one file each of them evicted the other. */
+    private const val LIVE_FILE_PREVIOUS = "derived_live_previous.txt"
     private const val VOD_FILE = "derived_vod.txt"
     private const val SEP = ''
     private fun rowsFile(tab: Int) = "derived_rows_$tab.txt"
@@ -99,6 +102,7 @@ object DerivedCache {
         // A blank id can't be looked up again on the way back in, and silently dropping a
         // channel is worse than re-deriving - skip writing the file at all.
         if (snapshot.channels.any { it.id.isBlank() }) return
+        keepPreviousLive(context, fingerprint)
         write(context, LIVE_FILE, fingerprint) { out ->
             for (ch in snapshot.channels) {
                 out.append("C").append(SEP).append(ch.liveSourceKey()).append(SEP).append(clean(ch.name)).append('\n')
@@ -111,8 +115,20 @@ object DerivedCache {
         }
     }
 
+    private fun keepPreviousLive(context: Context, fingerprint: String) {
+        val current = File(context.filesDir, LIVE_FILE)
+        if (!current.exists()) return
+        runCatching {
+            if (current.bufferedReader().use { it.readLine() } != fingerprint) {
+                current.renameTo(File(context.filesDir, LIVE_FILE_PREVIOUS))
+            }
+        }
+    }
+
     fun loadLive(context: Context, fingerprint: String, raw: List<Channel>): LiveSnapshot? {
-        val lines = read(context, LIVE_FILE, fingerprint) ?: return null
+        val lines = read(context, LIVE_FILE, fingerprint)
+            ?: read(context, LIVE_FILE_PREVIOUS, fingerprint)
+            ?: return null
         val byId = raw.filter { it.mediaType == com.lumora.model.MediaType.LIVE }.associateBy { it.liveSourceKey() }
         val channels = ArrayList<Channel>(lines.size)
         val versions = HashMap<String, List<Channel>>()
@@ -253,6 +269,7 @@ object DerivedCache {
 
     fun clear(context: Context) {
         runCatching { File(context.filesDir, LIVE_FILE).delete() }
+        runCatching { File(context.filesDir, LIVE_FILE_PREVIOUS).delete() }
         runCatching { File(context.filesDir, VOD_FILE).delete() }
         for (tab in 0..2) runCatching { File(context.filesDir, rowsFile(tab)).delete() }
     }
