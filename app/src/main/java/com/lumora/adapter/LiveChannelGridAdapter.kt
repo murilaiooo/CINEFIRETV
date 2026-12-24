@@ -150,7 +150,7 @@ class LiveChannelGridAdapter(
             itemView.resetFocusTransform()
             itemView.tag = channel.playbackSourceIdentity()
             itemView.contentDescription = channel.name
-            label.text = channel.name
+            label.text = com.lumora.util.LiveLabels.channel(channel.name)
             star.visibility = if (isFavourite(channel)) View.VISIBLE else View.GONE
             val padding = (14 * itemView.resources.displayMetrics.density).toInt()
             logo.scaleType = ImageView.ScaleType.FIT_CENTER

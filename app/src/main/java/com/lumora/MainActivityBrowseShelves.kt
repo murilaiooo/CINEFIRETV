@@ -256,15 +256,24 @@ internal suspend fun MainActivity.submitLiveShelves(focusFirst: Boolean) {
     val favouriteIds = FavoritesStore.getFavoriteChannelIds(this)
     val favouritesTitle = getString(R.string.category_favourite_channels)
     val allTitle = getString(R.string.shelf_all_channels)
+    val recentTitle = getString(R.string.category_recently_played)
+    val recent = com.lumora.cache.RecentlyPlayedStore.getRecentIds(this).mapNotNull { liveChannelsById()[it] }
+        .filterNot(::isAdultHomeItem)
+    val locale = resources.configuration.locales[0]
     val shelves = withContext(Dispatchers.Default) {
         val favourites = live.filter { it.matchesLiveFavourite(favouriteIds) }
         val linear = live.filterNot { it.isLiveEvent() }
         val events = live.filter { it.isLiveEvent() }
         val categories = shelvesFromCategoryRows(rows, linear, includeLibraryRows = true) +
             ContentShelf(getString(R.string.live_events_shelf), events, categoryId = "__live_events__")
+        // Two playlists calling the same thing "Sports" and "Esportes" share one row.
+        val named = categories.map { it.copy(title = com.lumora.util.LiveLabels.category(it.title, locale)) }
         assembleBrowseShelves(
-            lead = listOf(ContentShelf(favouritesTitle, favourites, categoryId = FAVOURITES_CATEGORY_ID)),
-            categories = categories,
+            lead = listOf(
+                ContentShelf(recentTitle, recent, categoryId = "__recent__"),
+                ContentShelf(favouritesTitle, favourites, categoryId = FAVOURITES_CATEGORY_ID)
+            ),
+            categories = named,
             allTitle = allTitle,
             all = linear
         )

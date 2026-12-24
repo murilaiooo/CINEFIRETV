@@ -213,7 +213,7 @@
     <string name="add">Adicionar</string>
 
     <!-- item_shelf.xml -->
-    <string name="see_all">Ver tudo</string>
+    <string name="see_all">Ver todos</string>
     <string name="live_category_grid_count">%1$s · %2$d canais</string>
 
     <!-- item_episode.xml / item_season_chip.xml - alternâncias do estado assistido -->

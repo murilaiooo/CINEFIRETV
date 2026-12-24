@@ -456,7 +456,7 @@ private class ShelfPosterAdapter(
             // as noise on a poster - strip it for display; live names keep their country tag.
             titleText.text = if (channel.mediaType == MediaType.MOVIE || channel.mediaType == MediaType.SERIES) {
                 cleanVodTitle(channel.name)
-            } else channel.name
+            } else com.lumora.util.LiveLabels.channel(channel.name)
 
             if (cardStyle == ShelfAdapter.CardStyle.CHANNEL) {
                 favouriteMark?.visibility = if (isFavourite?.invoke(channel) == true) View.VISIBLE else View.GONE
@@ -515,6 +515,6 @@ private class ShelfPosterAdapter(
  *  row tells the viewer nothing about where they are. */
 internal fun showChannelPlate(logo: ImageView, name: TextView?, channel: Channel, bitmap: android.graphics.Bitmap?) {
     logo.setImageBitmap(bitmap)
-    name?.text = channel.name
+    name?.text = com.lumora.util.LiveLabels.channel(channel.name)
     name?.visibility = if (bitmap == null) View.VISIBLE else View.GONE
 }

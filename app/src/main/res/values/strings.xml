@@ -351,7 +351,7 @@
     <string name="add">Add</string>
 
     <!-- item_shelf.xml -->
-    <string name="see_all">See All</string>
+    <string name="see_all">See all</string>
     <string name="live_category_grid_count">%1$s · %2$d channels</string>
 
     <!-- item_episode.xml - episodes no source carries yet, whose air date is still ahead.

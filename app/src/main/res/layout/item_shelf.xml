@@ -34,7 +34,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:background="@drawable/bg_dialog_button"
+            android:background="@drawable/bg_shelf_action"
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="@font/inter_semibold"
@@ -44,7 +44,7 @@
             android:paddingVertical="@dimen/shelf_action_padding_v"
             android:stateListAnimator="@animator/focus_scale_flat"
             android:text="@string/see_all"
-            android:textColor="@color/control_text"
+            android:textColor="@color/nav_text"
             android:textSize="@dimen/shelf_action_text" />
 
         <TextView
