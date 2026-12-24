@@ -126,6 +126,12 @@ class SearchIndexTest {
         org.junit.Assert.assertEquals(listOf("addon" to "1989", "b" to "2020"), merged.map { it.id to it.year })
     }
 
+    @Test fun theBetterKnownTitleStaysAheadOfAnAlphabeticalNeighbour() {
+        val found = listOf("Pulp Fiction: Tempo de Violência", "Pulp Fiction Art", "Fiction Pulp Fiction", "Pulp Fiction")
+        assertEquals(listOf("Pulp Fiction", "Pulp Fiction: Tempo de Violência", "Pulp Fiction Art", "Fiction Pulp Fiction"),
+            rankSearchResults(found.map { ch(it, MediaType.MOVIE) }, "pulp fiction").map { it.name })
+    }
+
     @Test fun undatedTwinCardsAreDroppedButProviderCopiesStay() {
         fun entry(id: String, year: String?, url: String = "") = com.lumora.model.Channel(id = id, name = "Breaking Bad",
             url = url, mediaType = com.lumora.model.MediaType.SERIES, year = year)

@@ -227,11 +227,15 @@ fun searchCatalog(
     return dropUndatedTwins(hits.map { it.channel })
 }
 
-/** Ranks an already-merged result list (local + TMDB) without re-folding per comparison. */
+/**
+ * Ranks an already-merged result list (local + TMDB) without re-folding per comparison. Equal
+ * ranks keep the order they arrived in: the viewer's own titles, then TMDB from the most to the
+ * least known, so "Pulp Fiction" is not listed after an obscure "Pulp Fiction Art".
+ */
 fun rankSearchResults(items: List<Channel>, query: String): List<Channel> {
     val q = searchKey(query.trim())
-    val keyed = items.map { channel -> searchKey(channel.name).let { key -> Triple(channel, key, searchRankKey(key, q)) } }
-    return dropUndatedTwins(keyed.sortedWith(compareBy({ it.third }, { it.second })).map { it.first })
+    val ranked = items.map { channel -> channel to searchRankKey(searchKey(channel.name), q) }
+    return dropUndatedTwins(ranked.sortedBy { it.second }.map { it.first })
 }
 
 /**

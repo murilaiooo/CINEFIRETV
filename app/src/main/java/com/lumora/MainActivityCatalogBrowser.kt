@@ -96,9 +96,14 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
             live={
                 if(!hasLiveIptvProvider())AlertDialog.Builder(this).setTitle(R.string.catalog_live).setMessage(R.string.catalog_live_empty)
                     .setPositiveButton(R.string.catalog_settings){_,_->showProviderSettings()}.setNegativeButton(R.string.catalog_cancel,null).show()
-                else {leaveNativeDiscovery();selectTab(0)}
+                else {
+                    // The viewer chose where to be: a catalogue that finishes loading a moment
+                    // later must not take them back to the start screen.
+                    pendingStartScreen = null
+                    leaveNativeDiscovery();selectTab(0)
+                }
             },
-            sports = { leaveNativeDiscovery(); selectSports() },
+            sports = { pendingStartScreen = null; leaveNativeDiscovery(); selectSports() },
             settings = { showProviderSettings() }, library = { showProviderLibrary(it) },
             routeChanged={selected->showingHome=selected==null;activeTab=when(selected){CatalogKind.MOVIE->2;CatalogKind.SERIES->1;null->activeTab}},
             configure={saved->showTmdbKeyDialog(saved)},
