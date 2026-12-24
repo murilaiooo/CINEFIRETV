@@ -365,7 +365,8 @@ internal class StreamResolver(
             dialog.dismiss()
 
             val resolved = item.copy(
-                id = item.id + epTag,
+                id = if (isSeries && season != null && episode != null) searchedEpisodeId(item.id, season, episode)
+                    else item.id + epTag,
                 name = item.name + epTag,
                 url = url,
                 streamHeaders = headers.ifEmpty { null },

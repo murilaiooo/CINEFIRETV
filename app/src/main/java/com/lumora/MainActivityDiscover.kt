@@ -515,6 +515,7 @@ internal fun MainActivity.onHomeItemClick(channel: Channel) {
     when (channel.mediaType) {
         MediaType.LIVE -> playItem(channel)
         MediaType.MOVIE -> {
+            if (resumeBySearch(channel)) return
             currentIndex = filmList.indexOfChannel(channel)
             showPlayerFor(channel)
             // Back out to the film's own poster, same as playing it from its detail page.
@@ -534,7 +535,7 @@ internal fun MainActivity.onHomeItemClick(channel: Channel) {
             // discriminator - catalog series items can carry one. If the episode's series
             // can't be resolved there is no poster to open, so it plays directly.
             if (channel.episodeNum != null) {
-                val series = resolveHomeTileSeries(channel)
+                val series = resolveHomeTileSeries(channel) ?: searchedSeriesOf(channel)
                 if (series != null) {
                     showContentDetail(series)
                     return
@@ -551,6 +552,7 @@ internal fun MainActivity.onHomeItemClick(channel: Channel) {
  *  behind it - the direct-play path [onHomeItemClick] falls back to, and what the Home hero's
  *  Play/Resume does for an episode it is showing. */
 internal fun MainActivity.playHomeEpisodeTile(channel: Channel) {
+    if (resumeBySearch(channel)) return
     showPlayerFor(channel)
     // A lone episode has no queue behind it - nothing would auto-advance when it ends. An
     // up-next tile already had its cross-season chain built during the fetch that resolved

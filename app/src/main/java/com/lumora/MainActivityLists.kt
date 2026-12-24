@@ -1186,7 +1186,7 @@ internal fun MainActivity.showContentDetail(
                 // command is not a placeholder: the stream lives in the cmd and the player
                 // resolves it via create_link, so it falls through to the play branch.
                 val season = chosen.id.substringAfterLast(":s").substringBefore("e").toIntOrNull()
-                searchedEpisodes = SearchedEpisodes(item, episodeChain(detailSeasons))
+                rememberSearchedSeries(item, episodeChain(detailSeasons))
                 showFindStreamDialog(item, season, chosen.episodeNum)
             } else {
                 hideContentDetail()
@@ -1558,7 +1558,7 @@ internal fun MainActivity.showContentDetail(
             } else if (mustFind) {
                 // Same route the episode rows take for a placeholder - searched under the
                 // series name with the season/episode pair, never the episode's own title.
-                searchedEpisodes = SearchedEpisodes(item, ordered)
+                rememberSearchedSeries(item, ordered)
                 showFindStreamDialog(item, seasonNum?.toIntOrNull(), target.episodeNum)
             } else {
                 hideContentDetail()
