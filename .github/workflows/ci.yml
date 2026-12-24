@@ -1,12 +1,10 @@
 # Copyright (c) 2026 Lumora (LumoraPlayer). PolyForm Noncommercial 1.0.0.
-# Lumora V2 derivative: SAFE CHECKS ONLY. No signing, release publishing, upstream mirroring, or secret injection.
-name: Validate Lumora V2
+# Derivative of Lumora: SAFE CHECKS ONLY. No signing, release publishing, upstream mirroring, or secret injection.
+name: Validate CINEFIRETV
 
+# Tests run on the maintainer's computer. This workflow starts only by hand.
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
+  workflow_dispatch:
 
 permissions:
   contents: read

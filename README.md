@@ -42,13 +42,13 @@ See [DESIGN.md](DESIGN.md) for tokens, typography, components and focus rules.
 
 Captured on an Android 9 TV emulator. They show the interface and do not mean that any given channel or title is available.
 
-| Home | Live TV |
+| Home | Continue watching and services |
 | --- | --- |
-| ![Home](docs/screenshots/01-home.png) | ![Live TV shelves](docs/screenshots/02-live-tv.png) |
-| **Series** | **Series page** |
-| ![Series](docs/screenshots/03-series.png) | ![Series page with seasons and episodes](docs/screenshots/04-series-page.png) |
-| **Search** | **Films** |
-| ![Search with on-screen keyboard](docs/screenshots/05-search.png) | ![Films](docs/screenshots/06-films.png) |
+| ![Home](docs/screenshots/01-home.png) | ![Continue watching and streaming services](docs/screenshots/02-continue-watching.png) |
+| **Films** | **Series** |
+| ![Films](docs/screenshots/03-films.png) | ![Series](docs/screenshots/04-series.png) |
+| **Series page** | **Search** |
+| ![Series page with seasons and episodes](docs/screenshots/05-series-page.png) | ![Search with on-screen keyboard](docs/screenshots/06-search.png) |
 
 ## Build
 

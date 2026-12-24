@@ -1,4 +1,15 @@
-# Current physical Fire TV baseline: CINEFIRETV 10.0.3
+# Current baseline
+
+## Latest release: CINEFIRETV 10.1.0 (10100), 2026-12-24
+
+- Published on this repository's releases. **Not installed on the physical TV.** The television still runs 10.0.3, described below. Installing there needs the owner's separate authorization.
+- Verified on the Android 9 (API 28) television emulator only. Results: [10.1.0 verification](qa/FINAL_RELEASE_10.1.0_2026-12-24.md).
+- Same package `com.lumora` and same signing certificate as 10.0.3, so it installs over it and keeps the data.
+- The published APK has no service keys. The television's 10.0.3 carried its keys inside the APK. For that first update, install the private 10.1.0 build with keys once: it stores them on the device, and every later public update keeps using them.
+
+---
+
+# Physical Fire TV baseline: CINEFIRETV 10.0.3
 
 Verified on November 9, 2026, on the authorized physical Hisense Fire TV. Prior 10.0.2 and 10.0.1 release details remain below for historical reference.
 
