@@ -55,6 +55,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
     // design, so opening Search here has to close Settings first.
     activeSettingsOverlay?.dismiss()
     val returnToCatalog = catalogBrowser?.visibility == View.VISIBLE
+    val returnNavigationFocus = catalogBrowser?.takeIf { returnToCatalog }?.focusedNavigationIndex()
     if (returnToCatalog) {
         if (isContentDetailVisible) hideContentDetail()
         leaveNativeDiscovery()
@@ -380,7 +381,7 @@ internal fun MainActivity.showSearchDialog(initialQuery: String? = null) {
         activeSearchOverlay = null
         if (tabBarWasVisible) binding.tabBar.visibility = View.VISIBLE
         when {
-            returnToCatalog && resumeNativeDiscovery() -> Unit
+            returnToCatalog && resumeNativeDiscovery(returnNavigationFocus.takeIf { pendingSearchRestore == null }) -> Unit
             showingHome -> selectHome()
             showingDiscover -> selectDiscover()
             showingDownloads -> selectDownloads()

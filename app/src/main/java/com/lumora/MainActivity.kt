@@ -1321,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
      *  search by id alone could pick the wrong copy. */
     internal var browseReturnFocus: java.lang.ref.WeakReference<View>? = null
     internal var browseReturnFocusIdentity: Any? = null
+    internal var browseReturnLiveShelf: LiveShelfFocus? = null
     /** Which shelf a See All grid was opened from, and the shelf list's scroll state then, so
      *  BACK out of the grid lands on that shelf's See All rather than the top of the tab. */
     internal var seeAllReturnTitle: String? = null

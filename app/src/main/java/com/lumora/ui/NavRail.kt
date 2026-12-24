@@ -330,6 +330,19 @@ class NavRail @JvmOverloads constructor(
         // The clock is optional chrome (spec 20.1): the destinations get the width first.
         findViewById<View>(R.id.toolbarClock)?.visibility = View.GONE
         applyLabels(1f)
+        relinkTopBarFocus()
+    }
+
+    /** Recompute links from the displayed order after a destination is shown or hidden. */
+    fun relinkTopBarFocus() {
+        val row = findViewById<ViewGroup>(R.id.tabBarRow) ?: return
+        val buttons = (0 until row.childCount).map(row::getChildAt).filter {
+            it.visibility == View.VISIBLE && it.isFocusable && it.id != View.NO_ID
+        }
+        buttons.forEachIndexed { index, button ->
+            button.nextFocusLeftId = buttons[(index - 1).coerceAtLeast(0)].id
+            button.nextFocusRightId = buttons[(index + 1).coerceAtMost(buttons.lastIndex)].id
+        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

@@ -120,13 +120,19 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         visibility = View.GONE
     }
 
-    fun resumeBrowsing() {
+    fun focusedNavigationIndex(): Int? = navButtons.indexOfFirst { it.hasFocus() }.takeIf { it >= 0 }
+
+    fun resumeBrowsing(navigationFocus: Int? = null) {
         visibility = View.VISIBLE
         routeChanged(state.kind)
-        routeRestore = RouteRestore(state, focus = true)
+        routeRestore = RouteRestore(state, focus = navigationFocus == null)
         refreshPersonalization()
         render()
         ensureData()
+        if (navigationFocus != null) {
+            val resumedState = state
+            post { if (isShown && state === resumedState) topBar.focus(navigationFocus) }
+        }
     }
 
     fun openSearch() { post { if (isShown) search() } }

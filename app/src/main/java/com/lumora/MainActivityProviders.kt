@@ -141,18 +141,23 @@ internal fun MainActivity.updateSportsTabVisibility() {
     if (!show && showingSports) selectTab(0)
     // The neighbourhood links have to be rebuilt either way: a nextFocusId pointing at a GONE
     // view resolves to nothing and eats the press on API 25 (see updateChromeFocusChain).
-    if (show) {
+    if (binding.navRail.isTopBar) {
+        binding.navRail.relinkTopBarFocus()
+    } else if (show) {
         binding.tabLive.nextFocusRightId = R.id.tabSports
         binding.tabSports.nextFocusLeftId = R.id.tabLive
         binding.tabSports.nextFocusRightId = nextVisibleTabAfter(binding.tabSports)
         binding.tabSeries.nextFocusLeftId = R.id.tabSports
+    } else {
+        binding.tabLive.nextFocusRightId = nextVisibleTabAfter(binding.tabLive)
+        binding.tabSeries.nextFocusLeftId = R.id.tabLive
+    }
+    if (show) {
         binding.navLive.nextFocusDownId = R.id.navSports
         binding.navSports.nextFocusUpId = R.id.navLive
         binding.navSports.nextFocusDownId = R.id.navSeries
         binding.navSeries.nextFocusUpId = R.id.navSports
     } else {
-        binding.tabLive.nextFocusRightId = nextVisibleTabAfter(binding.tabLive)
-        binding.tabSeries.nextFocusLeftId = R.id.tabLive
         binding.navLive.nextFocusDownId = R.id.navSeries
         binding.navSeries.nextFocusUpId = R.id.navLive
     }
@@ -204,6 +209,10 @@ internal fun MainActivity.setBrowseTabsVisible(visible: Boolean) {
  *  (Fire TV 7.1) - newer FocusFinder walks past it, but the oldest supported devices don't -
  *  so it can't be left to the XML default. */
 internal fun MainActivity.updateChromeFocusChain() {
+    if (binding.navRail.isTopBar) {
+        binding.navRail.relinkTopBarFocus()
+        return
+    }
     binding.btnSettings.nextFocusLeftId = when {
         binding.tabDownloads.visibility == View.VISIBLE -> R.id.tabDownloads
         binding.btnSearch.visibility == View.VISIBLE -> R.id.btnSearch
