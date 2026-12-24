@@ -63,7 +63,7 @@ internal object UnifiedTopHeaderAudit {
             activity.catalogBrowser?.isShown == true && native().navButtons[0].isSelected
         }}
         val nativeHeader = main { native() }
-        check(main { nativeHeader.navButtons.size == 8 && nativeHeader.isShown })
+        check(main { nativeHeader.navButtons.size == CatalogTopBar.SETTINGS + 1 && nativeHeader.isShown })
         capture("01-native-home")
         val originalGeometry = location(nativeHeader)
 

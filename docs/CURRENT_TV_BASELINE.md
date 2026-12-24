@@ -12,7 +12,7 @@ Verified on November 9, 2026, on the authorized physical Hisense Fire TV. Prior 
 ## Previous installed release (10.0.2, historical)
 
 - Visible app: **CINEFIRETV 10.0.2**, Android `versionCode=10002`.
-- Package `com.lumora`, updated in place using owner-authorized `adb -s 192.168.1.170:5555 install -r`; output: `Success`.
+- Package `com.lumora`, updated in place using owner-authorized `adb -s <tv-address> install -r`; output: `Success`.
 - The APK SHA-256 was verified against `D68571D3B9C0F5E7F5608E4F148D00685C8B4028CFCD3AEDE4BA0E2F2F1EC2E` before installation.
 - On TV, `dumpsys package` confirmed `versionName=10.0.2` and `versionCode=10002`, and `com.lumora/.MainActivity` was launched and resumed in the foreground.
 - No uninstall or data-clear operation occurred. This installation method preserves existing app data; individual personal settings were not re-audited after installation.

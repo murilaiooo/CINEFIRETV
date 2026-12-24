@@ -23,7 +23,7 @@
     <string name="catalog_info">Mais informações</string>
     <string name="catalog_play">Reproduzir</string>
     <string name="catalog_next_featured">Destaque %1$d de %2$d</string>
-    <string name="catalog_see_all">Ver todos</string>
+    <string name="catalog_see_all">Ver tudo</string>
     <string name="catalog_loading">Carregando catálogo…</string>
     <string name="catalog_empty">Nenhum título corresponde aos filtros. Tente outro gênero, serviço, ano ou região.</string>
     <string name="catalog_retry">Tentar novamente</string>

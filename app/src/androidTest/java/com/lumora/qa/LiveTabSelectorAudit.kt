@@ -41,8 +41,8 @@ internal object LiveTabSelectorAudit {
         val header = ui(inst) { activity.liveCatalogTopBar!! }
         val live = ui(inst) { header.navButtons[1] as TextView }
         val showChoice = ui(inst) { live.text.toString() }
-        check(showChoice.contains("▾")) { "Live selector missing chevron: $showChoice" }
-        check(ui(inst) { header.navButtons.size == 8 }) {
+        check(ui(inst) { live.compoundDrawablesRelative[2] != null }) { "Live selector missing arrow: $showChoice" }
+        check(ui(inst) { header.navButtons.size == com.lumora.catalog.ui.CatalogTopBar.SETTINGS + 1 }) {
             "Multiview must be part of the existing selection, not a separate tab"
         }
         ui(inst) { check(live.requestFocus()) }

@@ -1,6 +1,6 @@
 # Claude Code instructions — CINEFIRETV FINAL rebuild
 
-This is the PRIVATE, personal CINEFIRETV repo. Goal: build the **best daily-use IPTV/Movies/Series/Sports TV application** for the owner's Hisense 58U6HF (Fire OS 7, Android 9/API 28). Owner allows a complete architectural/visual rewrite, but **not** loss of existing user data, credentials, playlists, hidden channels, favorites, history or installation identity.
+This is the owner's personal CINEFIRETV repo. It is **public** since 2026-12-24, with the original Lumora credits and licence kept. Goal: build the **best daily-use IPTV/Movies/Series/Sports TV application** for the owner's Hisense 58U6HF (Fire OS 7, Android 9/API 28). Owner allows a complete architectural/visual rewrite, but **not** loss of existing user data, credentials, playlists, hidden channels, favorites, history or installation identity.
 
 ## Required order before doing anything
 1. **Read the complete** [CINEFIRETV FINAL BUILD AGENT PLAYBOOK](docs/roadmap/CINEFIRETV_FINAL_BUILD_AGENT_PLAYBOOK.md). It fixes exact interaction/architecture decisions and links to inspected source files in NuvioTV, IPVIO Stream and CINEFIRETV.
@@ -18,7 +18,7 @@ Exactly **one top navigation**: Início, TV ao Vivo, Filmes, Séries, Esportes (
 
 ## Code reuse, security and physical-device boundaries
 - Check upstream code links and pin commit SHAs **before adopting or copying**; preserve GPLv3 copyright headers. Lumora-derived source is under PolyForm Noncommercial upstream; private use planned, but don't assume attribution alone resolves code-combination licensing. Reimplement independently when provenance/license incompatible; do not copy artwork/brand.
-- Do not push real URLs with tokens, personal playlists, cookies, backups, keystores, API keys or private TV screenshots to GitHub, even though repository is PRIVATE.
+- Do not push real URLs with tokens, personal playlists, cookies, backups, keystores, API keys or private TV screenshots to GitHub: the repository is PUBLIC.
 - Do not uninstall/clear installed data, switch signing key, restart the app between user-like QA sequences or install to physical TV without fresh explicit user permission. Use emulator `-s emulator-5554` for safe ADB actions and private synthetic data.
 - Do not claim that a large buffer fixes unavailable HLS segments. Hisense 10.0.3 CazeTV QA has real repeated 404 and expired live windows.
 - A full rewrite is permitted **only after** #41 has documented/rehearsed safe backup/restoration and compatibility.

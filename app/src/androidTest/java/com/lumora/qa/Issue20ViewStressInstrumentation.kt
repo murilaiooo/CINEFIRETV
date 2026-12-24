@@ -102,6 +102,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
                 else if (mode == "issue48real") Issue48RealSportsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "issue48sports") Issue48SportsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "issue47search" || mode == "issue47controlled") Issue47SearchAudit.run(this, activity as com.lumora.MainActivity, mode == "issue47search")
+                else if (mode == "realsession") RealSessionAudit.run(this, activity as com.lumora.MainActivity, options)
                 else if (mode == "versiondots") PlayerVersionDotsAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "realplaybackstress") RealEmulatorPlaybackStressAudit.run(this, activity as com.lumora.MainActivity)
                 else if (mode == "focusprobe") FocusProbeAudit.run(this, activity as com.lumora.MainActivity)
@@ -281,7 +282,7 @@ class Issue20ViewStressInstrumentation : Instrumentation() {
         private val FOCUS_MODES = setOf(
             "issue47search", "issue47controlled",
             "issue48real", "issue48sports",
-            "issue49subtitle",
+            "issue49subtitle", "realsession",
             "liveshelfreturn",
             "navigationchrome",
             "topheader", "privateimport", "privateverify", "privateprobe", "catalogonline", "catalogvertical", "liveshelfgrid", "livetabselector", "liveallcategories", "livepartialrow", "liveaudit", "versiondots", "focusprobe", "nativelifecycle", "realliveplayback", "liveworking", "knownmultiview", "searchreturn", "searchwatchreturn", "paramountprobe", "paramountadjacent", "uninterruptedqa", "resumeonback", "searchedges", "realplaybackstress", "seriesrowplayback", "seriesmasslive", "seriesui", "seriesplayback", "unifiedsearch", "sourcepreflight", "moviehealthplayback", "sourcehealth", "catalogintegration", "catalogplayback", "catalogsourcefree", "catalogcontrols", "catalog", "home", "live", "movies", "series", "search", "earlysearch",

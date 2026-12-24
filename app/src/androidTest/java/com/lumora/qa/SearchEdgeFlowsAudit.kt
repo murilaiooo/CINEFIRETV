@@ -60,7 +60,7 @@ internal object SearchEdgeFlowsAudit {
                 root?.findViewById<RecyclerView>(R.id.searchResults)?.isShown==true &&
                     activity.searchAllResults.filterIsInstance<SearchResultItem.Media>().any {
                         it.channel.mediaType==type &&
-                            it.channel.name.contains(query,ignoreCase=true)
+                            sameWords(it.channel.name,query)
                     }
             }
         }
@@ -147,4 +147,10 @@ internal object SearchEdgeFlowsAudit {
             "Back during pending request, reopen focus/query, 3 media kinds; " +
             "checks=$assertions elapsedSeconds=$secs"
     }
+}
+
+/** "Cazé TV" answers "CazeTV": search ignores accents and spaces. */
+private fun sameWords(name: String, query: String): Boolean {
+    fun plain(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).filter { it.isLetterOrDigit() }.lowercase()
+    return plain(name).contains(plain(query))
 }

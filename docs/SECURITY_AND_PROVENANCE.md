@@ -32,7 +32,7 @@ Other flagged strings are test-only placeholder URLs/tokens in parser and ClearK
 - Main is the import baseline. Keep UI redesign changes in reviewable feature branches.
 - Before every push: review staged file paths, check for secrets, compile and run relevant tests.
 - Do not mix source/provider migration, player buffering experiments and design-only refactoring.
-- Never publish private app backups even if the repository is private today.
+- Never publish private app backups The repository is public.
 
 
 ## Independent GitHub repository release protection (2026-10-24)

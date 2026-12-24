@@ -153,6 +153,11 @@ class SearchResultsAdapter(
                     leftFocusTarget != null && isAtLeftEdge(v)
                 ) {
                     leftFocusTarget?.let { if (focusLeftTarget(v, it)) return@setOnKeyListener true }
+                } else if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && isAtRightEdge(v)) {
+                    // The end of a line continues on the next one; it used to jump up to the
+                    // search field's buttons. On the very last result the press does nothing.
+                    focusNextLine(v, pos)
+                    return@setOnKeyListener true
                 }
             }
             false
@@ -176,6 +181,21 @@ class SearchResultsAdapter(
         val grid = v.parent as? RecyclerView ?: return true
         val neighbour = v.focusSearch(View.FOCUS_LEFT) ?: return true
         return neighbour === v || grid.findContainingItemView(neighbour) == null
+    }
+
+    private fun isAtRightEdge(v: View): Boolean {
+        val grid = v.parent as? RecyclerView ?: return false
+        val neighbour = v.focusSearch(View.FOCUS_RIGHT) ?: return true
+        return neighbour === v || grid.findContainingItemView(neighbour) == null
+    }
+
+    private fun focusNextLine(v: View, position: Int) {
+        val grid = v.parent as? RecyclerView ?: return
+        val next = position + 1
+        if (position < 0 || next >= itemCount) return
+        grid.findViewHolderForAdapterPosition(next)?.itemView?.let { it.requestFocus(); return }
+        grid.scrollToPosition(next)
+        grid.post { grid.findViewHolderForAdapterPosition(next)?.itemView?.requestFocus() }
     }
 
     /**

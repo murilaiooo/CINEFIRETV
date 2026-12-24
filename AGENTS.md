@@ -1,6 +1,6 @@
 # CINEFIRETV repository instructions
 
-This is a privately maintained, noncommercial Android TV derivative. Upstream LumoraPlayer source authorship and copyright notices must remain attributed. The user has selected **CINEFIRETV** as the new visible product identity.
+This is a noncommercial Android TV derivative in a public repository. Upstream LumoraPlayer source authorship and copyright notices must remain attributed. The user has selected **CINEFIRETV** as the new visible product identity.
 
 ## Identity and safety
 
