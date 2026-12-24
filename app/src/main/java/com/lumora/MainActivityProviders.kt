@@ -940,8 +940,15 @@ internal fun MainActivity.loadAllConfiguredProviders(forceRefresh: Boolean = fal
             // A refresh over existing content can't use the status row (suppressed while a
             // pane owns the slot), so the outcome would otherwise be silent - and a failed
             // provider is exactly what the user needs told.
-            if (binding.statusRow.visibility != View.VISIBLE) {
-                com.lumora.ui.LumoraToast.makeText(this@loadAllConfiguredProviders, summary, Toast.LENGTH_LONG).show()
+            // Item counts and exception names are diagnostics: they stay in the session log.
+            if (errors.isNotEmpty()) {
+                com.lumora.diagnostics.SessionLog.event("provider", "refresh incomplete: " + errors.joinToString("; "))
+                val names = errors.joinToString(", ") { it.substringBeforeLast(": ") }
+                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                    !isPlayerVisible && binding.statusRow.visibility != View.VISIBLE) {
+                    com.lumora.ui.LumoraToast.makeText(this@loadAllConfiguredProviders,
+                        getString(R.string.provider_refresh_incomplete, names), Toast.LENGTH_LONG).show()
+                }
             }
             if (errors.isEmpty()) mainHandler.postDelayed({ setStatus("", visible = false) }, 4000)
         }

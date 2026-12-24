@@ -2330,7 +2330,7 @@ class MainActivity : AppCompatActivity() {
         // A TV viewer reading track, subtitle or version controls should be able to
         // dismiss just that chrome. The following Back exits playback as before.
         else if (isPlayerVisible && binding.controlsOverlay.visibility == View.VISIBLE) { hideControls() }
-        else if (isPlayerVisible) { hidePlayer(); restoreSearchIfPending() }
+        else if (isPlayerVisible) closePlayerToOrigin()
         // The person page is the topmost content screen when it is up, whether it covers the
         // title it was opened from or a credit's detail page took that slot over.
         else if (isPersonDetailVisible) { hidePersonDetail(); restoreSearchIfPending() }

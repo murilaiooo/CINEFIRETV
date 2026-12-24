@@ -64,4 +64,7 @@
     <string name="catalog_expected_release">Lançamento previsto: %1$s</string>
     <string name="catalog_sort">Ordenar</string>
     <string name="catalog_collections">Coleções</string>
+    <string name="catalog_my_library">Minha biblioteca</string>
+    <string name="catalog_find_sources">Procurar fontes</string>
+    <string name="provider_refresh_incomplete">Não foi possível atualizar: %1$s</string>
 </resources>

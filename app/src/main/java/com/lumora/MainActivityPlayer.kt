@@ -128,7 +128,7 @@ internal fun MainActivity.setupPlayerControls() {
     }
     binding.btnPrevChannel.setOnClickListener { navigateChannel(-1) }
     binding.btnNextChannel.setOnClickListener { navigateChannel(1) }
-    binding.btnBack.setOnClickListener { hidePlayer(); restoreSearchIfPending() }
+    binding.btnBack.setOnClickListener { closePlayerToOrigin() }
     binding.btnPlayerMenu.setOnClickListener { openSideMenu() }
     binding.btnCloseSideMenu.setOnClickListener { closeSideMenu() }
     // TV remotes open the side menu with DPAD_LEFT, so the hamburger is phone-only.
@@ -140,23 +140,23 @@ internal fun MainActivity.setupPlayerControls() {
     // rows (Live/Series/Films) branch: pressing the row for the CURRENT tab drills
     // into that section's categories instead of navigating away (see
     // onSideMenuSectionRowClicked).
-    binding.navHome.setOnClickListener { closeSideMenu(); hidePlayer(); selectHome() }
+    binding.navHome.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); selectHome() }
     binding.navLive.setOnClickListener { onSideMenuSectionRowClicked(0) }
     // Sports is a pane rather than a categorized section: it has no category column to drill
     // into, so it navigates the same way Home/Discover do.
-    binding.navSports.setOnClickListener { closeSideMenu(); hidePlayer(); selectSports() }
+    binding.navSports.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); selectSports() }
     binding.navSeries.setOnClickListener { onSideMenuSectionRowClicked(1) }
     binding.navFilms.setOnClickListener { onSideMenuSectionRowClicked(2) }
-    binding.navDiscover.setOnClickListener { closeSideMenu(); hidePlayer(); showingHome = false; selectDiscover() }
+    binding.navDiscover.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); showingHome = false; selectDiscover() }
     // The browse screen's magnifier is behind the player, so this is the only way to search
     // for something else without backing out of playback first. Same hand-off as the other
     // section rows: drop the player (the search overlay renders in the content slot the
     // player covers), then open search on the browse screen.
-    binding.navSearch.setOnClickListener { closeSideMenu(); hidePlayer(); showingHome = false; showSearchDialog() }
-    binding.navDownloads.setOnClickListener { closeSideMenu(); hidePlayer(); showingHome = false; selectDownloads() }
+    binding.navSearch.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); showingHome = false; showSearchDialog() }
+    binding.navDownloads.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); showingHome = false; selectDownloads() }
     // Settings lives behind the browse screen's gear button, which the player covers -
     // this is the only way into it without backing out of playback by hand.
-    binding.navSettings.setOnClickListener { closeSideMenu(); hidePlayer(); showProviderSettings() }
+    binding.navSettings.setOnClickListener { closeSideMenu(); abandonSearchReturn(); hidePlayer(); showProviderSettings() }
 
     // Category drill-down list under the expanded section row.
     sideMenuCategoryAdapter = SideMenuCategoryAdapter(onCategoryClick = ::onSideMenuCategoryClicked)
@@ -1726,9 +1726,9 @@ internal fun MainActivity.showPlaybackFailureChoices(reason: String) {
             if (isPlayerVisible && channel != null) showPlayerFor(channel, sameContentSubtitleRetry = true)
         }
         .setNegativeButton(getString(R.string.play_return_to_browse)) { _, _ ->
-            if (isPlayerVisible) hidePlayer()
+            if (isPlayerVisible) closePlayerToOrigin()
         }
-        .setOnCancelListener { if (isPlayerVisible) hidePlayer() }
+        .setOnCancelListener { if (isPlayerVisible) closePlayerToOrigin() }
         .setOnDismissListener { playbackFailureDialog = null }
         .show()
 }
@@ -2726,8 +2726,7 @@ internal fun MainActivity.maybeShowResumePrompt() {
             // hidePlayer() path restores Details, and Search is reopened when the
             // user backs out of those details (if that is where they came from).
             if (isPlayerVisible) {
-                hidePlayer()
-                restoreSearchIfPending()
+                closePlayerToOrigin()
             }
         }
         .show()
@@ -2797,6 +2796,22 @@ internal fun MainActivity.saveCurrentPlaybackPosition() {
     if (!wasWatched && PlaybackPositionStore.get(this, key)?.isNearComplete == true) {
         setItemWatched(saveChannel, watched = true)
     }
+}
+
+/** Every viewer-driven exit from playback, including a failed stream, lands where the title
+ *  was opened. Destinations that deliberately go elsewhere call [abandonSearchReturn]. */
+internal fun MainActivity.closePlayerToOrigin() {
+    hidePlayer()
+    restoreSearchIfPending()
+}
+
+/** An explicit jump to another section ends the search session: a later, unrelated Back must
+ *  not reopen an old query. */
+internal fun MainActivity.abandonSearchReturn() {
+    pendingSearchRestore = null
+    searchReturnState = null
+    pendingSearchResultFocusKey = null
+    pendingSearchResultFocusQuery = null
 }
 
 internal fun MainActivity.hidePlayer(restorePreview: Boolean = true) {

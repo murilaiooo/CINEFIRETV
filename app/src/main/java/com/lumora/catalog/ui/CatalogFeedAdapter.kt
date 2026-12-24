@@ -53,7 +53,7 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
             0->{
                 lateinit var holder:Holder
                 val hero=CatalogHeroView(c,images,scope,{ actions.open(it) },actions::play,{actions.focused(it,"hero")},{move(holder.bindingAdapterPosition,1)},actions::focusNavigation)
-                hero.layoutParams=(hero.layoutParams as RecyclerView.LayoutParams).apply{leftMargin=-c.dp(32);rightMargin=-c.dp(32)}
+                hero.layoutParams=(hero.layoutParams as RecyclerView.LayoutParams).apply{leftMargin=-c.dp(32);rightMargin=-c.dp(32);topMargin=-c.dp(72)}
                 holder=HeroHolder(hero);holder
             }
             3,4->RailHolder(c)
@@ -91,7 +91,8 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         // outside the viewport. Focusing it makes RecyclerView scroll backwards
         // and then forwards during DOWN traversal.
         val inViewport = target != null && target.getGlobalVisibleRect(bounds) &&
-            bounds.height() >= target.height * 0.8f
+            bounds.height() >= target.height * 0.8f &&
+            (row is CatalogFeedRow.Hero || target.top >= outer.paddingTop - outer.context.dp(12))
         if (inViewport && visible?.focus() == true) return
         outer.scrollToPosition(position)
         fun attempt(remaining: Int) {
@@ -152,10 +153,8 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
                         val button=c.control(label){actions.filter(key)}
                         if (key == row.selectedKey) {
                             button.isSelected = true
-                            button.background = c.focusBackground(22, R.color.primary)
-                            button.setTextColor(c.color(R.color.text_on_primary))
                         }
-                        bar.addView(button,LinearLayout.LayoutParams(-2,c.dp(44)).apply{rightMargin=c.dp(8)})
+                        bar.addView(button,LinearLayout.LayoutParams(-2,c.dp(38)).apply{rightMargin=c.dp(8)})
                         button.setOnKeyListener{_,code,event->if(event.action!=KeyEvent.ACTION_DOWN)false else when(code){
                             KeyEvent.KEYCODE_DPAD_UP->{move(bindingAdapterPosition,-1);true}
                             KeyEvent.KEYCODE_DPAD_DOWN->{move(bindingAdapterPosition,1);true}
@@ -198,7 +197,7 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
     }
     private inner class RailHolder(c:Context):Holder(LinearLayout(c).apply{
         orientation=LinearLayout.VERTICAL;clipChildren=false;clipToPadding=false
-        layoutParams=RecyclerView.LayoutParams(-1,-2).apply{topMargin=c.dp(10);bottomMargin=c.dp(16)}
+        layoutParams=RecyclerView.LayoutParams(-1,-2).apply{topMargin=c.dp(6);bottomMargin=c.dp(14)}
     }) {
         private val root=itemView as LinearLayout
         private val header=LinearLayout(c).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
@@ -208,7 +207,7 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         private val rail=RecyclerView(c).apply {
             layoutManager=LinearLayoutManager(c,RecyclerView.HORIZONTAL,false);setHasFixedSize(true)
             clipToPadding=false;clipChildren=false;itemAnimator=null;isFocusable=false
-            setPadding(c.dp(4),c.dp(6),c.dp(4),c.dp(8))
+            setPadding(0,c.dp(6),c.dp(4),c.dp(8))
             descendantFocusability=ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         private val empty=c.label("",14f).apply{setTextColor(c.color(R.color.text_secondary));setPadding(0,c.dp(12),0,c.dp(20))}
@@ -216,7 +215,11 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         private var boundKey:String?=null
         private var current:CatalogFeedRow?=null
         init {
-            header.addView(title,LinearLayout.LayoutParams(0,c.dp(46),1f));header.addView(all,LinearLayout.LayoutParams(-2,c.dp(42)))
+            header.addView(title.apply{gravity=Gravity.CENTER_VERTICAL},LinearLayout.LayoutParams(0,c.dp(36),1f))
+            all.textSize=13f;all.setPadding(c.dp(12),0,c.dp(12),0)
+            all.background=c.focusBackground(8,android.R.color.transparent)
+            all.setTextColor(androidx.core.content.ContextCompat.getColorStateList(c,R.color.nav_text))
+            header.addView(all,LinearLayout.LayoutParams(-2,c.dp(32)))
             root.addView(header);root.addView(subtitle);root.addView(rail);root.addView(empty);rail.adapter=tiles
             all.setOnKeyListener{_,key,event->if(event.action!=KeyEvent.ACTION_DOWN)false else when(key){
                 KeyEvent.KEYCODE_DPAD_DOWN->{focusCard();true}
@@ -262,9 +265,9 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
         private fun revealHeading() {
             val key = boundKey
             outer.post {
-                if (boundKey == key && root.isShown && root.hasFocus() && root.top != 0) {
+                if (boundKey == key && root.isShown && root.hasFocus() && root.top != outer.paddingTop) {
                     outer.stopScroll()
-                    outer.scrollBy(0, root.top)
+                    outer.scrollBy(0, root.top - outer.paddingTop)
                 }
             }
         }
@@ -300,7 +303,7 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
             val item=items.getOrNull(position);val provider=providers.getOrNull(position)
             holder.tile.bind(item, provider, landscape, images, item?.id?.let(progress::get))
             val c=holder.tile.context
-            holder.tile.layoutParams=RecyclerView.LayoutParams(c.dp(when{provider!=null->82;landscape->224;else->112}),-1).apply{rightMargin=c.dp(if(provider!=null)12 else 10)}
+            holder.tile.layoutParams=RecyclerView.LayoutParams(c.dp(when{provider!=null->82;landscape->224;else->112}),-1).apply{rightMargin=c.dp(if(provider!=null)12 else 14)}
             holder.tile.setOnClickListener{if(provider!=null)actions.provider(provider)else item?.let { actions.open(it, resume = key == "shelf:continue") }}
             holder.tile.setOnLongClickListener{item?.let(actions::favorite);item!=null}
             holder.tile.onFocusChangeListener = View.OnFocusChangeListener { view, has ->
@@ -334,7 +337,18 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
 internal class CatalogTileView(c:Context):LinearLayout(c) {
     private var landscapeArtwork=false
     internal val hasArtwork get() = art.drawable != null
-    private val art=ImageView(c).apply{scaleType=ImageView.ScaleType.CENTER_CROP;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;background=c.surface(7);clipToOutline=true}
+    private val art=ImageView(c).apply{scaleType=ImageView.ScaleType.CENTER_CROP;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
+    /** A title without artwork stays recognisable instead of becoming a blank slab. */
+    private val fallback=c.label("",13f,true).apply{
+        gravity=Gravity.CENTER;maxLines=4;ellipsize=android.text.TextUtils.TruncateAt.END
+        setPadding(c.dp(10),c.dp(8),c.dp(10),c.dp(8));setTextColor(c.color(R.color.text_secondary))
+        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO;visibility=View.GONE
+    }
+    private val frame=FrameLayout(c).apply{
+        background=c.surface(8);clipToOutline=true;isDuplicateParentStateEnabled=true
+        foreground=c.artworkRing(8)
+        addView(art,FrameLayout.LayoutParams(-1,-1));addView(fallback,FrameLayout.LayoutParams(-1,-1))
+    }
     private val progressBar = ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 1000
         progressTintList = android.content.res.ColorStateList.valueOf(c.color(R.color.primary))
@@ -346,6 +360,8 @@ internal class CatalogTileView(c:Context):LinearLayout(c) {
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
         if (android.os.Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = true
+        isDuplicateParentStateEnabled = true
+        setTextColor(androidx.core.content.ContextCompat.getColorStateList(c, R.color.card_title_text))
     }
     internal var catalogItem:Channel?=null
         private set
@@ -353,10 +369,10 @@ internal class CatalogTileView(c:Context):LinearLayout(c) {
         private set
     private val meta=c.label("",11f).apply{setTextColor(c.color(R.color.text_secondary));maxLines=1}
     init {
-        orientation=VERTICAL;gravity=Gravity.TOP;setPadding(c.dp(4),c.dp(4),c.dp(4),c.dp(4))
+        orientation=VERTICAL;gravity=Gravity.TOP;clipChildren=false;clipToPadding=false
         id=View.generateViewId();isFocusable=true;isFocusableInTouchMode=true;isClickable=true
-        background=c.focusBackground(9,R.color.canvas)
-        addView(art,LayoutParams(-1,c.dp(156)));addView(progressBar,LayoutParams(-1,c.dp(3)));addView(title,LayoutParams(-1,c.dp(38)).apply{topMargin=c.dp(6)});addView(meta,LayoutParams(-1,c.dp(17)))
+        stateListAnimator=android.animation.AnimatorInflater.loadStateListAnimator(c,R.animator.focus_scale)
+        addView(frame,LayoutParams(-1,c.dp(156)));addView(progressBar,LayoutParams(-1,c.dp(3)));addView(title,LayoutParams(-1,c.dp(38)).apply{topMargin=c.dp(6)});addView(meta,LayoutParams(-1,c.dp(17)))
         layoutParams=RecyclerView.LayoutParams(-1,-2).apply{leftMargin=c.dp(3);rightMargin=c.dp(3);bottomMargin=c.dp(10)}
     }
     fun bind(item:Channel?,provider:CatalogProvider?,landscape:Boolean,images:CatalogImages,resume:ResumeProgress?=null){
@@ -367,21 +383,25 @@ internal class CatalogTileView(c:Context):LinearLayout(c) {
         val service=provider!=null
         gravity=if(service)Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.TOP
         title.gravity=if(service)Gravity.CENTER else Gravity.START
-        title.textSize=if(service)11f else 12f
+        title.textSize=if(service)12f else 13f
         val height=when{service->56;landscape->121;else->156}
-        art.layoutParams=LayoutParams(if(service)c.dp(56)else -1,c.dp(height)).apply{gravity=if(service)Gravity.CENTER_HORIZONTAL else Gravity.START}
+        frame.layoutParams=LayoutParams(if(service)c.dp(56)else -1,c.dp(height)).apply{gravity=if(service)Gravity.CENTER_HORIZONTAL else Gravity.START}
         art.scaleType=if(service)ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-        images.load(art,provider?.logoUrl?:if(landscape)item?.backdropUrl?:item?.posterUrl else item?.posterUrl)
+        fallback.text=title.text;fallback.visibility=View.GONE
+        val bound=item?.id?:provider?.name
+        images.load(art,provider?.logoUrl?:if(landscape)item?.backdropUrl?:item?.posterUrl else item?.posterUrl){loaded->
+            if((catalogItem?.id?:catalogProvider?.name)==bound)fallback.visibility=if(loaded)View.GONE else View.VISIBLE
+        }
         meta.visibility=if(service)View.GONE else View.VISIBLE
         progressBar.visibility = if (resume == null) View.GONE else View.VISIBLE
         progressBar.progress = ((resume?.fraction ?: 0f) * 1000).toInt()
         meta.text = if (resume != null) c.getString(R.string.catalog_minutes_left, resume.minutesLeft)
-            else listOfNotNull(item?.year, item?.rating?.let { "$it / 10" }).joinToString("  ·  ")
+            else listOfNotNull(item?.year, item?.rating?.let { "★ $it" }).joinToString("  ·  ")
         if (resume != null) contentDescription = "${title.text}, ${meta.text}"
     }
     override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
         if(catalogProvider==null){val available=(MeasureSpec.getSize(widthMeasureSpec)-paddingLeft-paddingRight).coerceAtLeast(1)
-            art.layoutParams.height=if(landscapeArtwork)(available*9/16)else(available*3/2)}
+            frame.layoutParams.height=if(landscapeArtwork)(available*9/16)else(available*3/2)}
         super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
     fun clear(images:CatalogImages){images.clear(art)}

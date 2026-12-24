@@ -33,7 +33,6 @@ internal fun MainActivity.showLegacyCatalogTopBar(takeFocus: Boolean = true, sel
             series = { showNativeDiscovery(CatalogKind.SERIES) },
             search = { showSearchDialog() },
             settings = { showProviderSettings() },
-            more = { showCatalogMore() },
         ),
         onDown = onDown@{
             if (showingSports) {
@@ -89,7 +88,7 @@ internal fun MainActivity.showNativeDiscovery(kind:CatalogKind?,takeFocus:Boolea
                 else {leaveNativeDiscovery();selectTab(0)}
             },
             sports = { leaveNativeDiscovery(); selectSports() },
-            settings = { showProviderSettings() }, more = { showCatalogMore() },
+            settings = { showProviderSettings() }, library = { showProviderLibrary(it) },
             routeChanged={selected->showingHome=selected==null;activeTab=when(selected){CatalogKind.MOVIE->2;CatalogKind.SERIES->1;null->activeTab}},
             configure={saved->showTmdbKeyDialog(saved)},
             history = { buildHomeShelves().firstOrNull { it.title == getString(R.string.category_continue_watching) }
@@ -133,13 +132,9 @@ internal fun MainActivity.leaveNativeDiscovery(){
     binding.contentColumn.visibility=View.VISIBLE;binding.navRail.visibility=View.VISIBLE
     updateTopChromeVisibility()
 }
-private fun MainActivity.showCatalogMore(){
-    val entries=listOf(
-        getString(R.string.catalog_library_movies) to {leaveNativeDiscovery();catalogLegacyBypass=true;try{selectTab(2)}finally{catalogLegacyBypass=false}},
-        getString(R.string.catalog_library_series) to {leaveNativeDiscovery();catalogLegacyBypass=true;try{selectTab(1)}finally{catalogLegacyBypass=false}},
-        getString(R.string.catalog_legacy_search) to {showSearchDialog()},
-        getString(R.string.catalog_configure) to {showTmdbKeyDialog{catalogBrowser?.show(null)}},
-        getString(R.string.catalog_settings) to {showProviderSettings()}
-    )
-    AlertDialog.Builder(this).setTitle(R.string.catalog_more).setItems(entries.map{it.first}.toTypedArray()){_,index->entries[index].second()}.setNegativeButton(R.string.catalog_cancel,null).show()
+/** Titles that came from the viewer's own providers, separate from the discovery catalog. */
+private fun MainActivity.showProviderLibrary(kind: CatalogKind) {
+    leaveNativeDiscovery()
+    catalogLegacyBypass = true
+    try { selectTab(if (kind == CatalogKind.MOVIE) 2 else 1) } finally { catalogLegacyBypass = false }
 }

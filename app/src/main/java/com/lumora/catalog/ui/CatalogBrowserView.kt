@@ -23,7 +23,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
     private val scope:CoroutineScope,private val openTitle:(Channel)->Unit,
     private val playTitle:(Channel)->Unit,private val resumeTitle:(Channel)->Unit,
     private val favoriteTitle:(Channel)->Unit,private val live:()->Unit,private val sports:()->Unit,
-    private val search:()->Unit,private val settings:()->Unit,private val more:()->Unit,
+    private val search:()->Unit,private val settings:()->Unit,private val library:(CatalogKind)->Unit,
     private val routeChanged:(CatalogKind?)->Unit,
     private val configure:(()->Unit)->Unit,private val history:()->List<Channel>,
     private val progressFor: (Channel) -> ResumeProgress?):FrameLayout(context),CatalogFeedActions {
@@ -41,7 +41,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
     private val images=CatalogImages(scope)
     private val feed=RecyclerView(context).apply {
         layoutManager=GridLayoutManager(context,7);clipToPadding=false;clipChildren=false
-        setPadding(context.dp(32),0,context.dp(32),context.dp(32));itemAnimator=null
+        setPadding(context.dp(32),context.dp(72),context.dp(32),context.dp(32));itemAnimator=null
         isFocusable=false;descendantFocusability=FOCUS_AFTER_DESCENDANTS
     }
     private val adapter=CatalogFeedAdapter(feed,images,scope,this)
@@ -57,7 +57,6 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
             // Do not open the old submit-only metadata dialog from this header.
             search = search,
             settings = settings,
-            more = more,
         ),
         onDown = { focusContent() },
     )
@@ -84,7 +83,11 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         (feed.layoutManager as GridLayoutManager).spanSizeLookup=object:GridLayoutManager.SpanSizeLookup(){
             override fun getSpanSize(position:Int)=if(adapter.currentList.getOrNull(position) is CatalogFeedRow.Card)1 else 7
         }
-        addView(feed,LayoutParams(-1,-1).apply { topMargin = context.dp(72) })
+        addView(feed,LayoutParams(-1,-1))
+        feed.addOnScrollListener(object:RecyclerView.OnScrollListener(){
+            override fun onScrolled(recyclerView:RecyclerView,dx:Int,dy:Int)=updateTopBarBackdrop()
+        })
+        feed.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> updateTopBarBackdrop() }
         addView(topBar,LayoutParams(-1,context.dp(72),Gravity.TOP))
         // Check the local calendar day even if the TV leaves Home open overnight.
         // This does not contact TMDB when today's featured refresh already succeeded.
@@ -96,6 +99,10 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
                 }
             }
         }
+    }
+    private fun updateTopBarBackdrop() {
+        val hero=(0 until feed.childCount).map(feed::getChildAt).firstOrNull{it is CatalogHeroView}
+        topBar.setBackdrop(if(hero==null)1f else (-hero.top).toFloat()/context.dp(96))
     }
     fun show(kind:CatalogKind?,takeFocus:Boolean=true) {
         val next=when(kind){null->home;CatalogKind.MOVIE->movies;CatalogKind.SERIES->shows}
@@ -440,10 +447,12 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
             }
         }else if(!isHome){
             val provider = providers.firstOrNull { it.id == s.query?.providerId }
-            rows.add(CatalogFeedRow.Heading(
+            // The selected tab already names the section; only narrower pages need a heading.
+            val plainSection = provider == null && s.title == null && s.search == null
+            if (!plainSection) rows.add(CatalogFeedRow.Heading(
                 provider?.name ?: s.title ?: s.search?.let { "${context.getString(R.string.catalog_search)}: $it" }
                     ?: context.getString(if (s.kind == CatalogKind.MOVIE) R.string.catalog_movies else R.string.catalog_series),
-                context.getString(R.string.catalog_availability,regionCode),
+                null,
                 provider?.logoUrl,
             ))
             filterLabels().takeIf { it.isNotEmpty() }?.let { labels ->
@@ -492,7 +501,10 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
                 add("provider" to (providers.firstOrNull{it.id==q?.providerId}?.name?:context.getString(R.string.catalog_provider)))
             }
             if (q?.providerId == null) add("collections" to context.getString(R.string.catalog_collections))
-            add("region" to context.getString(R.string.catalog_region,regionCode));add("reset" to context.getString(R.string.catalog_reset))
+            if (q?.providerId == null) add("library" to context.getString(R.string.catalog_my_library))
+            add("region" to context.getString(R.string.catalog_region,regionCode))
+            if (q != null && (q.genreId != null || q.year != null || q.providerId != null || q.sort != CatalogSort.POPULAR))
+                add("reset" to context.getString(R.string.catalog_reset))
         }
     }
     private fun sortName(sort:CatalogSort)=context.getString(when(sort){
@@ -503,6 +515,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         when(key){
             "region"->region();"reset"->reset()
             "collections" -> state.kind?.let(::openCollections)
+            "library" -> state.kind?.let(library)
             "retryProviders"->{providerFailures.removeAll{it.startsWith("$regionCode:")};loadProviders(CatalogKind.MOVIE);loadProviders(CatalogKind.SERIES)}
             "movie","tv"->{val kind=if(key=="movie")CatalogKind.MOVIE else CatalogKind.SERIES;push(State(kind,q?.copy(kind=kind,genreId=q.genreId?.takeIf{id->genreDirectory[kind].orEmpty().any{it.id==id}}),state.title))}
             "genre"->{val values=genreDirectory[state.kind].orEmpty();choose(context.getString(R.string.catalog_genre),listOf(context.getString(R.string.catalog_all))+values.map{it.name}){index->change(q!!.copy(genreId=values.getOrNull(index-1)?.id))}}

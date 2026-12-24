@@ -1,7 +1,9 @@
 package com.lumora.catalog.ui
 
 import android.content.Context
-import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -29,7 +31,6 @@ internal class CatalogTopBar(
         val series: () -> Unit,
         val search: () -> Unit,
         val settings: () -> Unit,
-        val more: () -> Unit,
     )
 
     val navButtons = ArrayList<View>()
@@ -48,25 +49,27 @@ internal class CatalogTopBar(
                 setImageResource(R.drawable.ic_toolbar_brand)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
-            LinearLayout.LayoutParams(context.dp(30), context.dp(30)),
+            LinearLayout.LayoutParams(context.dp(26), context.dp(26)),
         )
         brand.addView(
-            context.label("CINEFIRETV", 17f, true),
+            context.label("CINEFIRETV", 15f, true).apply { letterSpacing = 0.04f },
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = context.dp(10) },
         )
-        addView(brand, LayoutParams(-2, context.dp(48), Gravity.TOP or Gravity.START).apply {
+        addView(brand, LayoutParams(-2, context.dp(40), Gravity.TOP or Gravity.START).apply {
             leftMargin = context.dp(32)
-            topMargin = context.dp(16)
+            topMargin = context.dp(18)
         })
 
         val nav = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = context.surface(26, R.color.surface)
-            setPadding(context.dp(4), context.dp(4), context.dp(4), context.dp(4))
+        }
+        val tools = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
 
-        fun attach(button: View, width: Int) {
+        fun attach(group: LinearLayout, button: View, width: Int) {
             button.tag = "catalog-navigation"
             button.setOnKeyListener { _, code, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) false else when (code) {
@@ -77,30 +80,35 @@ internal class CatalogTopBar(
                     else -> false
                 }
             }
-            nav.addView(button, LinearLayout.LayoutParams(width, context.dp(42)))
+            group.addView(button, LinearLayout.LayoutParams(width, context.dp(40)).apply { rightMargin = context.dp(4) })
             navButtons += button
         }
 
         fun tab(label: Int, action: () -> Unit) {
             val button = context.control(context.getString(label), action).apply {
                 contentDescription = context.getString(label)
+                textSize = 15f
+                setPadding(context.dp(14), 0, context.dp(14), 0)
+                setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.nav_text))
+                background = tabBackground()
             }
-            attach(button, -2)
+            attach(nav, button, -2)
         }
 
         fun icon(drawable: Int, label: Int, action: () -> Unit) {
             val button = ImageButton(context).apply {
                 id = View.generateViewId()
                 setImageResource(drawable)
-                imageTintList = ColorStateList.valueOf(context.color(R.color.text_primary))
+                imageTintList = androidx.core.content.ContextCompat.getColorStateList(context, R.color.nav_text)
                 contentDescription = context.getString(label)
-                background = context.focusBackground(22)
-                setPadding(context.dp(12), context.dp(12), context.dp(12), context.dp(12))
+                background = tabBackground()
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(context.dp(10), context.dp(10), context.dp(10), context.dp(10))
                 isFocusable = true
                 isFocusableInTouchMode = true
                 setOnClickListener { action() }
             }
-            attach(button, context.dp(44))
+            attach(tools, button, context.dp(44))
         }
 
         tab(R.string.catalog_home, actions.home)
@@ -110,14 +118,37 @@ internal class CatalogTopBar(
         tab(R.string.tab_sports, actions.sports)
         icon(R.drawable.ic_search, R.string.catalog_search, actions.search)
         icon(R.drawable.ic_settings, R.string.catalog_settings, actions.settings)
-        tab(R.string.catalog_more, actions.more)
 
-        addView(nav, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-            rightMargin = context.dp(32)
-            topMargin = context.dp(16)
+        addView(nav, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+            leftMargin = context.dp(196)
+            topMargin = context.dp(18)
+        })
+        addView(tools, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            rightMargin = context.dp(28)
+            topMargin = context.dp(18)
         })
 
         relinkFocus()
+    }
+
+    /** Resting tabs are plain text; the current section carries a short underline. */
+    private fun tabBackground() = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), context.surface(8, R.color.focus))
+        val underline = GradientDrawable().apply {
+            cornerRadius = context.dp(2).toFloat()
+            setColor(context.color(R.color.primary))
+        }
+        addState(intArrayOf(android.R.attr.state_selected), LayerDrawable(arrayOf(underline)).apply {
+            setLayerGravity(0, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            setLayerSize(0, context.dp(20), context.dp(3))
+        })
+        addState(intArrayOf(), android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+    }
+
+    /** Transparent over the hero, opaque once content scrolls beneath the destinations. */
+    fun setBackdrop(opacity: Float) {
+        val canvas = context.color(R.color.canvas)
+        setBackgroundColor((canvas and 0x00FFFFFF) or ((opacity.coerceIn(0f, 1f) * 255).toInt() shl 24))
     }
 
     /** LEFT/RIGHT links over the visible buttons only: a link to a GONE view eats the press. */
@@ -166,6 +197,5 @@ internal class CatalogTopBar(
         const val SPORTS = 4
         const val SEARCH = 5
         const val SETTINGS = 6
-        const val MORE = 7
     }
 }

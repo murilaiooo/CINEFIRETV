@@ -20,6 +20,7 @@
     <color name="focus">#FFD4E0FF</color>
     <color name="focus_glow">#6A98AFFF</color>
     <color name="focus_on_primary">#FFFFFFFF</color>
+    <color name="control_rest">#1FE8EEFF</color>
     <color name="selected_fill">#26E8EEFF</color>
     <color name="text_primary">#FFF5F7FD</color>
     <color name="text_secondary">#FFC3CCDB</color>
