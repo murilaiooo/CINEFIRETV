@@ -2,7 +2,9 @@
 
 This runbook records a conservative process for the authorized Windows computer and Hisense 58U6HF Fire TV. It does not contain a live ADB IP, signing secret or private user configuration. Always confirm the real on-device state and user's explicit requested action before installing/changing anything.
 
-## Current Windows workspace and TV state (2026-11-09)
+> The latest release is 10.1.0 and the television runs 10.0.3. See [current baseline](CURRENT_TV_BASELINE.md). The section below is the November 9 record, kept for recovery.
+
+## Recorded Windows workspace and TV state (2026-11-09)
 
 - **Single project:** `I:\codex\CINEFIRETV`, on GitHub `main`. The source, tests, latest screenshots and signed release 5821 match the current documented state. Unmerged external development branches must be reviewed independently; do not build releases from them by accident.
 - **Physical Hisense TV:** CINEFIRETV **5.8-cinefire.10 (versionCode 5821)**, package `com.lumora`, installed by a same-signature in-place ADB update on November 9, 2026. Foreground Home and previous Continue Watching content were observed after the update. The private Live source playlists remained present. See [current installed baseline](CURRENT_TV_BASELINE.md).
