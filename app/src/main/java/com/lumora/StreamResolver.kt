@@ -49,6 +49,8 @@ private const val KEY_LAST_GOOD = "last_good_source"
  */
 // Direct web/HLS sources should fail over promptly. Torrent playback is disabled in this app.
 private const val STALL_TIMEOUT_MS = 12_000L
+private const val ASK_FIRST_MS = 3_500L
+private const val KNOWN_GOOD_PRIORITY = 100
 
 /**
  * Find Stream: one search across every source Lumora has, played best-first without asking.
@@ -194,6 +196,12 @@ internal class StreamResolver(
         var currentAttemptSource: FoundSource? = null
         // Filled while the search runs. A source the viewer picked by hand is never second-guessed.
         var expectedMinutes: Int? = null
+        // What each address really serves, asked side by side while the search runs. Opening
+        // them one by one in the player cost several seconds for every page that was no video.
+        val servedKind = HashMap<String, StreamSourceProbe.Kind>()
+        val asking = HashSet<String>()
+        val askSlots = kotlinx.coroutines.sync.Semaphore(5)
+        var askingSince = 0L
         var refusedAnotherFilm = false
         if (onlySource == null && onResolved == null && item.mediaType == MediaType.MOVIE) {
             (item.tmdbTypeAndId() ?: activity.tmdbTypeAndId(item.id))?.takeIf { it.first == "movie" }?.let { (_, id) ->
@@ -513,8 +521,14 @@ internal class StreamResolver(
         fun tryNext() {
             if (!ownsSession()) { clearWatch(); return }
             if (trying || playbackStarted) return
-            val next = if (budget.exhausted) null else found.sortedWith(ranking(lastGood, preferDub) { health.priority(it) })
-                .firstOrNull { !budget.hasTried(it.key()) }
+            val candidates = if (budget.exhausted) emptyList()
+                else found.sortedWith(ranking(lastGood, preferDub) { health.priority(it) })
+                    .filter { !budget.hasTried(it.key()) && servedKind[it.key()]?.dead != true }
+            val ready = candidates.firstOrNull { servedKind[it.key()]?.plays == true || health.priority(it) >= KNOWN_GOOD_PRIORITY }
+            // Give the answers a moment before opening something nobody vouched for.
+            if (ready == null && candidates.any { it.key() in asking } &&
+                android.os.SystemClock.elapsedRealtime() - askingSince < ASK_FIRST_MS) return
+            val next = ready ?: candidates.firstOrNull()
             if (next == null) {
                 if (budget.exhausted || searchesDone >= expectedSearches) {
                     status.text = activity.getString(R.string.scraper_no_sources)
@@ -552,12 +566,42 @@ internal class StreamResolver(
                     tryNext()
                 } else {
                     startPlayback(next, result.url, result.headers, result.subtitles,
-                        result.audio, result.mimeType, result.tokenQuery)
+                        result.audio, result.mimeType ?: when (servedKind[next.key()]) {
+                            StreamSourceProbe.Kind.HLS -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                            StreamSourceProbe.Kind.DASH -> androidx.media3.common.MimeTypes.APPLICATION_MPD
+                            else -> null
+                        }, result.tokenQuery)
                 }
             }
         }
 
         advance = ::tryNext
+
+        fun askWhatItServes(source: FoundSource) {
+            val stream = (source as? FoundSource.FromStremio)?.stream ?: return
+            val url = stream.url ?: return
+            val key = source.key()
+            if (askingSince == 0L) {
+                askingSince = android.os.SystemClock.elapsedRealtime()
+                activity.mainHandler.postDelayed({ if (ownsSession()) tryNext() }, ASK_FIRST_MS)
+            }
+            asking += key
+            activity.scope.launch {
+                val kind = askSlots.withPermit {
+                    if (ownsSession()) StreamSourceProbe.kindOf(url, stream.headers) else null
+                }
+                asking -= key
+                if (kind == null || !ownsSession()) return@launch
+                servedKind[key] = kind
+                if (kind.dead && !budget.hasTried(key)) {
+                    health.failed(source)
+                    health.failureClass(key, if (kind == StreamSourceProbe.Kind.MISSING)
+                        CandidateFailure.HTTP_MISSING else CandidateFailure.MEDIA)
+                }
+                com.lumora.diagnostics.SessionLog.event("play", "source serves ${kind.name}")
+                tryNext()
+            }
+        }
 
         fun maybeShowSourcePicker() {
             if (!ownsSession() || !chooseSource || pickerShown || searchesDone < expectedSearches) return
@@ -607,7 +651,7 @@ internal class StreamResolver(
                 status.text = activity.resources.getQuantityString(
                     R.plurals.scraper_sources_found, found.size, found.size
                 )
-                if (!chooseSource) tryNext()
+                if (!chooseSource) { askWhatItServes(source); tryNext() }
             }
         }
 

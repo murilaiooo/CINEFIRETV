@@ -39,14 +39,22 @@ internal object StreamSourceProbe {
         } ?: Result.UNKNOWN
 
     /** What an address really serves, for a source the player could not recognise. */
-    internal enum class Kind { HLS, DASH, WEB_PAGE, OTHER }
+    internal enum class Kind(val plays: Boolean = false, val dead: Boolean = false) {
+        MEDIA(plays = true), HLS(plays = true), DASH(plays = true),
+        WEB_PAGE(dead = true), MISSING(dead = true), OTHER
+    }
 
     suspend fun kindOf(url: String, headers: Map<String, String>): Kind = withTimeoutOrNull(4_000L) {
         withContext(Dispatchers.IO) {
             val head = try {
-                if (safeHttpUrl(url)) fetch(url, headers, maxBytes = 512) as? Response.Success else null
-            } catch (_: Exception) { null } ?: return@withContext Kind.OTHER
-            kindOf(head.contentType, head.data.toString(Charsets.UTF_8))
+                if (safeHttpUrl(url)) fetch(url, headers, maxBytes = 512) else Response.Unknown
+            } catch (_: Exception) { Response.Unknown }
+            when {
+                head is Response.NotFound -> Kind.MISSING
+                head !is Response.Success -> Kind.OTHER
+                looksLikeMediaBytes(head.data) -> Kind.MEDIA
+                else -> kindOf(head.contentType, head.data.toString(Charsets.UTF_8))
+            }
         }
     } ?: Kind.OTHER
 
@@ -86,7 +94,7 @@ internal object StreamSourceProbe {
                             }
                         }
                         Response.NotFound -> Result.UNAVAILABLE
-                        Response.Unknown -> Result.UNKNOWN
+                        Response.Unknown, is Response.Moved -> Result.UNKNOWN
                     }
                 }
             } catch (_: Exception) {
@@ -111,7 +119,7 @@ internal object StreamSourceProbe {
             currentUrl = resolveUrl(currentUrl, variant) ?: return Result.UNKNOWN
             when (val response = fetch(currentUrl, probeHeaders(url,currentUrl,headers), maxBytes = 16_384)) {
                 Response.NotFound -> return Result.UNAVAILABLE
-                Response.Unknown -> return Result.UNKNOWN
+                Response.Unknown, is Response.Moved -> return Result.UNKNOWN
                 is Response.Success -> current = response.data.toString(Charsets.UTF_8)
             }
             if (!current.startsWith("#EXTM3U")) return Result.UNKNOWN
@@ -125,7 +133,7 @@ internal object StreamSourceProbe {
             val initUrl = resolveUrl(currentUrl, init) ?: return Result.UNKNOWN
             when (val result = fetch(initUrl, probeHeaders(url,initUrl,headers), maxBytes = 64)) {
                 Response.NotFound -> return Result.UNAVAILABLE
-                Response.Unknown -> return Result.UNKNOWN
+                Response.Unknown, is Response.Moved -> return Result.UNKNOWN
                 is Response.Success -> if (!looksLikeMediaBytes(result.data)) return Result.UNKNOWN
             }
         }
@@ -133,7 +141,7 @@ internal object StreamSourceProbe {
         val segmentUrl = resolveUrl(currentUrl, segment) ?: return Result.UNKNOWN
         val videoEvidence = when (val result = fetch(segmentUrl, probeHeaders(url,segmentUrl,headers), maxBytes = 64)) {
             Response.NotFound -> Result.UNAVAILABLE
-            Response.Unknown -> Result.UNKNOWN
+            Response.Unknown, is Response.Moved -> Result.UNKNOWN
             is Response.Success -> if (looksLikeMediaBytes(result.data)) Result.AVAILABLE else Result.UNKNOWN
         }
         if (videoEvidence != Result.AVAILABLE) return videoEvidence
@@ -152,7 +160,7 @@ internal object StreamSourceProbe {
             val audioInitUrl = resolveUrl(audioUrl, audioInit) ?: return Result.UNKNOWN
             when (val result = fetch(audioInitUrl, probeHeaders(url,audioInitUrl,headers), maxBytes = 64)) {
                 Response.NotFound -> return Result.UNAVAILABLE
-                Response.Unknown -> return Result.UNKNOWN
+                Response.Unknown, is Response.Moved -> return Result.UNKNOWN
                 is Response.Success -> if (!looksLikeMediaBytes(result.data)) return Result.UNKNOWN
             }
         }
@@ -160,7 +168,7 @@ internal object StreamSourceProbe {
         val audioSegmentUrl = resolveUrl(audioUrl, firstAudio) ?: return Result.UNKNOWN
         return when (val result = fetch(audioSegmentUrl, probeHeaders(url,audioSegmentUrl,headers), maxBytes = 64)) {
             Response.NotFound -> Result.UNAVAILABLE
-            Response.Unknown -> Result.UNKNOWN
+            Response.Unknown, is Response.Moved -> Result.UNKNOWN
             is Response.Success -> if (looksLikeMediaBytes(result.data)) Result.AVAILABLE else Result.UNKNOWN
         }
     }
@@ -224,11 +232,27 @@ internal object StreamSourceProbe {
 
     private sealed class Response {
         data class Success(val data: ByteArray, val contentType: String) : Response()
+        data class Moved(val to: String) : Response()
         data object NotFound : Response()
         data object Unknown : Response()
     }
 
+    /** Add-ons usually answer with a redirect to the real file, so a few hops are followed. The
+     *  source's own headers stay with the host they were given for. */
     private fun fetch(url: String, headers: Map<String, String>, maxBytes: Int): Response {
+        var current = url
+        repeat(MAX_REDIRECTS) {
+            when (val answer = fetchOnce(current, probeHeaders(url, current, headers), maxBytes)) {
+                is Response.Moved -> current = resolveUrl(current, answer.to) ?: return Response.Unknown
+                else -> return answer
+            }
+        }
+        return Response.Unknown
+    }
+
+    private const val MAX_REDIRECTS = 5
+
+    private fun fetchOnce(url: String, headers: Map<String, String>, maxBytes: Int): Response {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -254,6 +278,8 @@ internal object StreamSourceProbe {
                     if (data.isNotEmpty()) Response.Success(data, conn.contentType.orEmpty())
                     else Response.Unknown
                 }
+                301, 302, 303, 307, 308 ->
+                    conn.getHeaderField("Location")?.let { Response.Moved(it) } ?: Response.Unknown
                 404, 410 -> Response.NotFound
                 // 403 may be an auth or probe-specific restriction even while the player
                 // succeeds. Do not show a misleading OFFLINE status.
