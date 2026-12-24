@@ -1742,7 +1742,9 @@ internal fun MainActivity.showProviderSettings() {
                 else -> getString(R.string.provider_type_m3u)
             }
             // A picked file's content:// URI is long and says nothing - show its file name.
-            val sourceLabel = if (cfg.type == "m3u" && isLocalFileUrl(cfg.url ?: "")) localFileDisplayName(cfg.url ?: "") else cfg.url ?: ""
+            val sourceLabel = if (cfg.type == "m3u" && isLocalFileUrl(cfg.url ?: "")) localFileDisplayName(cfg.url ?: "")
+                // Host only: list addresses often carry the account in the query.
+                else cfg.url.orEmpty().let { Uri.parse(it).host ?: "" }
             // Backup sources stay enabled (they still serve failover streams), so the
             // row needs its own mark - otherwise a hidden-but-on provider reads exactly
             // like a normal one and the wife test fails at the settings screen itself.
