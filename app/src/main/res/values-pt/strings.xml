@@ -6,7 +6,7 @@
     <!-- Idioma da interface (painel Geral). "system" segue o idioma do dispositivo ;
          as entradas do seletor são os nomes nativos dos idiomas e não precisam de tradução. -->
     <string name="settings_ui_language">Idioma</string>
-    <string name="settings_ui_language_caption">Traduz o aplicativo inteiro — também define áudio, legendas e TMDB</string>
+    <string name="settings_ui_language_caption">Traduz o aplicativo inteiro. Também define áudio, legendas e TMDB</string>
     <string name="settings_type_m3u">Tipo: M3U</string>
     <string name="m3u_url">URL da lista de reprodução M3U/M3U8</string>
     <string name="m3u_url_hint">https://example.com/playlist.m3u</string>
@@ -62,9 +62,9 @@
     <string name="catchup_today">Hoje</string>
     <string name="catchup_yesterday">Ontem</string>
     <string name="catchup_loading">Carregando guia…</string>
-    <string name="catchup_no_guide">Sem dados do guia para este dia — mostrando blocos por hora.</string>
+    <string name="catchup_no_guide">Sem dados do guia para este dia. Mostrando blocos por hora.</string>
     <string name="catchup_nothing_aired">Nada foi transmitido neste dia ainda.</string>
-    <string name="catchup_no_provider">Não é possível reproduzir — o provedor de origem não está mais configurado.</string>
+    <string name="catchup_no_provider">Não é possível reproduzir. O provedor de origem não está mais configurado.</string>
     <string name="catchup_hour_block">Bloco de hora</string>
     <plurals name="catchup_days_kept">
         <item quantity="one">%1$d dia mantido</item>
@@ -155,13 +155,13 @@
          no momento do recolhimento, para que o caminho de volta nunca precise ser procurado. -->
     <string name="categories">Categorias</string>
     <string name="show_categories">Mostrar categorias</string>
-    <string name="categories_hidden_hint">Categorias ocultas — toque em “Categorias” para mostrar</string>
+    <string name="categories_hidden_hint">Categorias ocultas. Toque em “Categorias” para mostrar</string>
     <!-- Trilho de Configurações recolhido: a última linha de navegação que o oculta, e a pílula +
          dica única que o trazem de volta - espelha os recursos de recolhimento da barra lateral de
          categorias. -->
     <string name="settings_nav_collapse">Recolher</string>
     <string name="show_settings">Mostrar configurações</string>
-    <string name="settings_hidden_hint">Configurações ocultas — toque em “Configurações” para mostrar</string>
+    <string name="settings_hidden_hint">Configurações ocultas. Toque em “Configurações” para mostrar</string>
     <string name="categorize_live">Categorizar TV ao vivo</string>
     <string name="categorize_vod">Categorizar filmes &amp; séries</string>
     <string name="group_channels">Agrupar canais duplicados</string>
@@ -258,7 +258,7 @@
     <string name="scraper_finding_sources">Procurando fontes…</string>
     <string name="scraper_searching_sites">Pesquisando sites\u2026 %1$d/%2$d</string>
     <string name="scraper_opening_source">Abrindo %1$s\u2026</string>
-    <string name="scraper_source_failed">%1$s não funcionou \u2014 tente outra fonte</string>
+    <string name="scraper_source_failed">%1$s não funcionou. Tente outra fonte</string>
     <string name="scraper_no_sources">Nenhuma fonte encontrada para este título</string>
     <string name="scraper_pick_manually">Escolher uma fonte</string>
     <string name="scraper_attempt_detail">via %1$s \u00b7 tentativa %2$d</string>
@@ -269,7 +269,7 @@
 
     <!-- MainActivitySettings - fontes de sites de streaming. -->
     <string name="scraper_settings_title">Sites de streaming</string>
-    <string name="scraper_settings_subtitle">Sites de streaming públicos de onde o Encontrar stream pode extrair. A navegação permanece em Descobrir \u2014 eles são consultados apenas sobre quem pode transmitir um título que você já escolheu.</string>
+    <string name="scraper_settings_subtitle">Sites de streaming públicos de onde o Encontrar stream pode extrair. A navegação permanece em Descobrir. Eles são consultados apenas sobre quem pode transmitir um título que você já escolheu.</string>
     <string name="scraper_enabled_title">Usar sites de streaming</string>
     <string name="scraper_enabled_subtitle">Oferece Encontrar stream nos títulos de Descobrir</string>
     <string name="scraper_sites_header">Sites para pesquisar</string>
@@ -412,14 +412,14 @@
     <string name="sett_share_test_ok">Conectado: %1$s</string>
     <string name="sett_share_browse_loading">Carregando…</string>
     <string name="sett_share_browse_empty">Nenhuma pasta ou arquivo de mídia aqui.</string>
-    <string name="sett_share_browse_capped">Mostrando os primeiros %1$d de %2$d itens — esta pasta é muito grande. Abra uma subpasta para reduzir.</string>
+    <string name="sett_share_browse_capped">Mostrando os primeiros %1$d de %2$d itens. Esta pasta é muito grande. Abra uma subpasta para reduzir.</string>
     <string name="sett_share_row_folder">PASTA</string>
-    <string name="sett_share_error_auth">Falha ao entrar — verifique o usuário e a senha.</string>
+    <string name="sett_share_error_auth">Falha ao entrar. Verifique o usuário e a senha.</string>
     <string name="sett_share_error_not_found">O compartilhamento ou a pasta não foi encontrado.</string>
     <string name="sett_share_error_unreachable">Não foi possível alcançar o servidor.</string>
     <string name="sett_share_error_unsupported">O servidor usa um modo que o CINEFIRETV não oferece suporte (%1$s).</string>
     <string name="sett_share_error_other">Erro de compartilhamento: %1$s</string>
-    <string name="sett_share_invalid_address">Esse endereço não parece um compartilhamento — verifique e tente de novo.</string>
+    <string name="sett_share_invalid_address">Esse endereço não parece um compartilhamento. Verifique e tente de novo.</string>
     <string name="sett_share_saved">Compartilhamento salvo.</string>
     <string name="sett_share_disabled">Ative o compartilhamento primeiro e depois navegue nele.</string>
     <string name="sett_remove_share_message">O compartilhamento e o login salvo serão removidos. O histórico de reprodução é mantido.</string>

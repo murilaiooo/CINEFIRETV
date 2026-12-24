@@ -75,7 +75,11 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
     private val trail=ArrayDeque<State>()
     internal var activeCatalogDialog:AlertDialog?=null
         private set
-    private data class RouteRestore(val state: State, val focus: Boolean)
+    private data class RouteRestore(val state: State, val focus: Boolean) {
+        // Taken now: rows drawn on the way back can take focus and overwrite the remembered place.
+        val key = state.focusKey
+        val index = state.focusIndex
+    }
     private var routeRestore: RouteRestore? = null
     init {
         setBackgroundColor(context.color(R.color.canvas));id=View.generateViewId();isFocusable=false
@@ -176,17 +180,23 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
         return false
     }
     private fun remember(){state.scroll=feed.layoutManager?.onSaveInstanceState()}
-    private fun push(next: State) {
+    /** Opens [next]. With [keepFilter] the remote stays on the filter just used, ready for another. */
+    private fun push(next: State, keepFilter: Boolean = false) {
+        if (keepFilter && state.focusKey == "filters") {
+            next.focusKey = state.focusKey
+            next.focusIndex = state.focusIndex
+        }
+        val onFilter = next.focusKey == "filters"
         remember()
         cancelRequests()
         if (trail.size >= 12) trail.removeFirst()
         trail.addLast(state)
         state = next
         routeChanged(next.kind)
-        routeRestore = RouteRestore(next, focus = false)
+        routeRestore = RouteRestore(next, focus = onFilter)
         render()
         ensureData()
-        post { if (state === next) focusNavigation() }
+        if (!onFilter) post { if (state === next) focusNavigation() }
     }
 
     private fun cancelRequests() {
@@ -488,7 +498,7 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
                 routeRestore = null
                 val scroll = s.scroll
                 if (scroll == null) feed.scrollToPosition(0) else feed.layoutManager?.onRestoreInstanceState(scroll)
-                if (restore.focus) feed.post { if (state === s) adapter.restore(s.focusKey, s.focusIndex) }
+                if (restore.focus) feed.post { if (state === s) adapter.restore(restore.key, restore.index) }
             }
             if (pendingPageFocus === s && !s.loading) {
                 pendingPageFocus = null
@@ -527,11 +537,11 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
             "library" -> state.kind?.let(library)
             "retryProviders"->{providerFailures.removeAll{it.startsWith("$regionCode:")};loadProviders(CatalogKind.MOVIE);loadProviders(CatalogKind.SERIES)}
             "movie","tv"->{val kind=if(key=="movie")CatalogKind.MOVIE else CatalogKind.SERIES;push(State(kind,q?.copy(kind=kind,genreId=q.genreId?.takeIf{id->genreDirectory[kind].orEmpty().any{it.id==id}}),state.title))}
-            "genre"->{val values=genreDirectory[state.kind].orEmpty();choose(context.getString(R.string.catalog_genre),listOf(context.getString(R.string.catalog_all))+values.map{it.name}){index->change(q!!.copy(genreId=values.getOrNull(index-1)?.id))}}
+            "genre"->{val values=genreDirectory[state.kind].orEmpty();choose(context.getString(R.string.catalog_genre),listOf(context.getString(R.string.catalog_all))+values.map{it.name},values.indexOfFirst{it.id==q?.genreId}+1){index->change(q!!.copy(genreId=values.getOrNull(index-1)?.id))}}
             "provider" -> {
                 val kind = q?.kind ?: return
                 val values = directory["$regionCode:${kind.path}"].orEmpty()
-                choose(context.getString(R.string.catalog_provider), listOf(context.getString(R.string.catalog_all)) + values.map { it.name }) { index ->
+                choose(context.getString(R.string.catalog_provider), listOf(context.getString(R.string.catalog_all)) + values.map { it.name }, values.indexOfFirst { it.id == q.providerId } + 1) { index ->
                     change(q.copy(providerId = values.getOrNull(index - 1)?.id))
                 }
             }
@@ -545,17 +555,29 @@ internal class CatalogBrowserView(context:Context,private val repository:Catalog
                         else -> true
                     }
                 }
-                choose(context.getString(R.string.catalog_sort), options.map(::sortName)) { change(query.copy(sort = options[it])) }
+                choose(context.getString(R.string.catalog_sort), options.map(::sortName), options.indexOf(query.sort)) { change(query.copy(sort = options[it])) }
             }
-            "year"->{val now=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);val years=(now+1 downTo 1900).toList();choose(context.getString(R.string.catalog_year),listOf(context.getString(R.string.catalog_all))+years.map{it.toString()}){change(q!!.copy(year=years.getOrNull(it-1)))}}
+            "year"->{val now=java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);val years=(now+1 downTo 1900).toList();choose(context.getString(R.string.catalog_year),listOf(context.getString(R.string.catalog_all))+years.map{it.toString()},years.indexOf(q?.year)+1){change(q!!.copy(year=years.getOrNull(it-1)))}}
         }
     }
-    private fun change(query:CatalogQuery){val adjusted=if(query.sort in listOf(CatalogSort.TRENDING, CatalogSort.ON_AIR)&&(query.genreId!=null||query.providerId!=null||query.year!=null))query.copy(sort=CatalogSort.POPULAR)else query;push(State(adjusted.kind,adjusted,state.title))}
-    private fun reset(){val kind=state.kind?:CatalogKind.MOVIE;push(State(kind,CatalogQuery(kind,region=regionCode)))}
+    private fun change(query:CatalogQuery){val adjusted=if(query.sort in listOf(CatalogSort.TRENDING, CatalogSort.ON_AIR)&&(query.genreId!=null||query.providerId!=null||query.year!=null))query.copy(sort=CatalogSort.POPULAR)else query;push(State(adjusted.kind,adjusted,state.title),keepFilter=true)}
+    private fun reset(){val kind=state.kind?:CatalogKind.MOVIE;push(State(kind,CatalogQuery(kind,region=regionCode)),keepFilter=true)}
     private fun display(dialog:AlertDialog){activeCatalogDialog=dialog;dialog.setOnDismissListener{if(activeCatalogDialog===dialog)activeCatalogDialog=null};dialog.show()}
-    private fun choose(title:String,labels:List<String>,selected:(Int)->Unit){display(AlertDialog.Builder(context).setTitle(title).setItems(labels.toTypedArray()){_,index->selected(index)}.setNegativeButton(R.string.catalog_cancel,null).create())}
+    /** A list to pick from. With [current] the option in use is marked and the list opens on it. */
+    private fun choose(title: String, labels: List<String>, current: Int = -1, selected: (Int) -> Unit) {
+        val dialog = AlertDialog.Builder(context).setTitle(title).setNegativeButton(R.string.catalog_cancel, null)
+        if (current < 0) {
+            display(dialog.setItems(labels.toTypedArray()) { _, index -> selected(index) }.create())
+            return
+        }
+        dialog.setSingleChoiceItems(labels.toTypedArray(), current) { shown, index ->
+            shown.dismiss()
+            if (index != current) selected(index)
+        }
+        display(dialog.create())
+    }
     override fun region(){launch("regions"){
-        try{val regions=repository.regions();choose(context.getString(R.string.catalog_region,regionCode),regions.map{"${it.name} (${it.code})"}){index->
+        try{val regions=repository.regions();choose(context.getString(R.string.catalog_region,regionCode),regions.map{"${it.name} (${it.code})"},regions.indexOfFirst{it.code==regionCode}){index->
             regionCode=regions[index].code;prefs.edit().putString("region",regionCode).apply();cancelRequests();providers=emptyList();directory.clear();providerFailures.clear();trail.clear()
             val kind=state.kind;homeInitialized=false;home=State(null);movies=State(CatalogKind.MOVIE,CatalogQuery(CatalogKind.MOVIE,region=regionCode));shows=State(CatalogKind.SERIES,CatalogQuery(CatalogKind.SERIES,region=regionCode));show(kind)
         }}catch(e:CancellationException){throw e}catch(e:Exception){AlertDialog.Builder(context).setMessage(errorText(e)).setPositiveButton(R.string.catalog_retry){_,_->region()}.setNegativeButton(R.string.catalog_cancel,null).show()}

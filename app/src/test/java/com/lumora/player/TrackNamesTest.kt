@@ -20,6 +20,9 @@ class TrackNamesTest {
     @Test fun theSameLanguageIsNotSaidTwice() =
         assertEquals(listOf("Português", "Inglês  ·  SDH", "Romeno"),
             names(track("pt", "Portuguese"), track("en", "English (SDH)"), track("ro", "Romanian")))
+    @Test fun theUploadersSiteIsNotAName() =
+        assertEquals(listOf("Faixa  ·  2.0", "Hindi  ·  5.1".replace("Hindi", Locale("hi").getDisplayName(pt).replaceFirstChar { it.titlecase(pt) })),
+            names(track(null, "Example4u.Ag", 2), track("hi", "[www.example.com]", 6)))
     @Test fun usefulLabelsAreKeptOnce() =
         assertEquals(listOf("Inglês  ·  Comentário do diretor", "Português Dublado"),
             names(track("en", "Comentário do diretor"), track("pt", "Português Dublado")))

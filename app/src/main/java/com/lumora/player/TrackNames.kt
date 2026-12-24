@@ -45,9 +45,10 @@ object TrackNames {
         return rest.trim(' ', '(', ')', '[', ']', '-', ':', '/')
     }
 
-    /** File ids and hashes are not names. */
-    private fun isReadable(label: String) = label.count { it.isLetter() } >= 2 && !HASH.matches(label)
+    /** File ids, hashes and the address of whoever uploaded the file are not names. */
+    private fun isReadable(label: String) = label.count { it.isLetter() } >= 2 && !HASH.matches(label) && !SITE.containsMatchIn(label)
 
+    private val SITE = Regex("""(?:^|[\s@\[(])(?:www\.)?[\w-]{3,}\.[A-Za-z]{2,6}(?:$|[\s\])/])""")
     private val HASH = Regex("[0-9a-fA-F-]{12,}")
     private val LAYOUT_WORDS = setOf("stereo", "mono", "surround", "5.1", "7.1", "2.0")
 }

@@ -140,16 +140,20 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
     }
     private inner class TextHolder(private val root:LinearLayout):Holder(root){
         private var target:View?=null
+        private var filterBar:LinearLayout?=null
         private val headingImages=ArrayList<ImageView>()
         override fun recycle(){headingImages.forEach(images::clear);headingImages.clear()}
         override fun bind(row:CatalogFeedRow){
-            recycle();root.removeAllViews();target=null;val c=root.context
+            // A page that arrives rebuilds this row: whoever was on it stays on it.
+            val hadFocus=root.hasFocus()
+            recycle();root.removeAllViews();target=null;filterBar=null;val c=root.context
             root.setPadding(0,c.dp(12),0,c.dp(12))
             when(row){
                 is CatalogFeedRow.Filters->{
                     val scroll=HorizontalScrollView(c).apply{isHorizontalScrollBarEnabled=false}
                     val bar=LinearLayout(c).apply{orientation=LinearLayout.HORIZONTAL}
-                    row.labels.forEach{(key,label)->
+                    val remembered=(railSelection[row.key]?:0).coerceIn(0,(row.labels.size-1).coerceAtLeast(0))
+                    row.labels.forEachIndexed{index,(key,label)->
                         val button=c.control(label){actions.filter(key)}
                         if (key == row.selectedKey) {
                             button.isSelected = true
@@ -160,9 +164,10 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
                             KeyEvent.KEYCODE_DPAD_DOWN->{move(bindingAdapterPosition,1);true}
                             else->false
                         }}
-                        if(target==null)target=button
+                        button.onFocusChangeListener=View.OnFocusChangeListener{v,has->if(has){railSelection[row.key]=index;actions.focused(v,row.key,index)}}
+                        if(index==remembered)target=button
                     }
-                    scroll.addView(bar);root.addView(scroll)
+                    filterBar=bar;scroll.addView(bar);root.addView(scroll)
                 }
                 is CatalogFeedRow.Heading->{
                     val heading=LinearLayout(c).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
@@ -191,9 +196,10 @@ internal class CatalogFeedAdapter(private val outer:RecyclerView,private val ima
                 }
                 else->Unit
             }
-            target?.onFocusChangeListener=View.OnFocusChangeListener{v,has->if(has)actions.focused(v,row.key)}
+            if(row !is CatalogFeedRow.Filters)target?.onFocusChangeListener=View.OnFocusChangeListener{v,has->if(has)actions.focused(v,row.key)}
+            if(hadFocus)target?.requestFocus()
         }
-        override fun focus()=target?.requestFocus()?:false
+        override fun focus()=(filterBar?.let{it.getChildAt((railSelection["filters"]?:0).coerceIn(0,(it.childCount-1).coerceAtLeast(0)))}?:target)?.requestFocus()?:false
     }
     private inner class RailHolder(c:Context):Holder(LinearLayout(c).apply{
         orientation=LinearLayout.VERTICAL;clipChildren=false;clipToPadding=false
