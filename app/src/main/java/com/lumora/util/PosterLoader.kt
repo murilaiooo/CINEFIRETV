@@ -24,7 +24,7 @@ private const val TARGET_POSTER_HEIGHT_PX = 330
  */
 object PosterLoader {
     /** Holders that scroll past quickly never start their network fetch at all. */
-    const val LOAD_DEBOUNCE_MS = 150L
+    const val LOAD_DEBOUNCE_MS = 60L
 
     private val cache = object : LruCache<String, Bitmap>(
         (Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()

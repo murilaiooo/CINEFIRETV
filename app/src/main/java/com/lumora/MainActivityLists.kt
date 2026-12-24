@@ -1994,13 +1994,17 @@ internal fun MainActivity.restoreTabFocus() {
 
 internal fun MainActivity.loadDetailImage(url: String?, imageView: ImageView, requestedItemId: String) {
     if (url.isNullOrBlank()) return
+    // The card that opened this page usually has the picture in memory already: show it with
+    // the page instead of an empty frame.
+    (com.lumora.catalog.ui.CatalogImages.cached(url) ?: com.lumora.util.PosterLoader.getCached(url))
+        ?.let { imageView.setImageBitmap(it); return }
     scope.launch {
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val request = Request.Builder().url(url).build()
-                BaseApplication.instance.okHttpClient.newCall(request).execute()
-                    .body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()
+        val bitmap = try {
+            com.lumora.catalog.ui.CatalogImages.fetch(url)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
         // Same staleness rule as every other async writer on this screen: the views are
         // reused across titles, so a decode that lands after another title opened must
@@ -2015,12 +2019,12 @@ internal fun MainActivity.loadDetailImage(url: String?, imageView: ImageView, re
 internal fun MainActivity.loadDetailHero(url: String?, isBackdrop: Boolean, requestedItemId: String) {
     if (url.isNullOrBlank()) return
     scope.launch {
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val request = Request.Builder().url(url).build()
-                BaseApplication.instance.okHttpClient.newCall(request).execute()
-                    .body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()
+        val bitmap = try {
+            com.lumora.catalog.ui.CatalogImages.fetch(url, hero = true)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         } ?: return@launch
         if (nowShowingDetailId != requestedItemId) return@launch
         val wide = bitmap.width >= bitmap.height

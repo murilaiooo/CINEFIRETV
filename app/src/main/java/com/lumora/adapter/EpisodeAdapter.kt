@@ -320,9 +320,9 @@ class EpisodeAdapter(
             // specific episode (movie_image in get_series_info) - not every provider or
             // every episode has one. The play-button overlay always shows either way;
             // without an image it just sits on the plain rounded card background.
-            // Placeholder before the async fetch: a loading thumbnail isn't blank, and a
-            // failed fetch keeps it instead of leaving an empty frame forever.
-            thumbImage.setImageResource(R.drawable.ic_launcher_foreground)
+            // While it loads the frame is the plain card with the play mark on it, the same as
+            // an episode without a picture. A cropped logo there read as a broken image.
+            thumbImage.setImageDrawable(null)
             val url = episode.posterUrl
             if (!url.isNullOrBlank()) {
                 PosterLoader.getCached(url)?.let { thumbImage.setImageBitmap(it) } ?: run {
