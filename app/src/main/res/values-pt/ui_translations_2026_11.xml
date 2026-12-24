@@ -182,7 +182,7 @@ Estado: %6$s</string>
     <string name="play_find_and_play">Buscar e reproduzir…</string>
     <string name="play_source_now">reproduzindo agora</string>
     <string name="play_source_via_debrid">via %1$s</string>
-    <string name="play_source_failed">Essa fonte não pôde ser aberta — tente outra</string>
+    <string name="play_source_failed">Essa fonte não abriu. Tente outra.</string>
     <string name="play_no_other_versions_series">Nenhuma outra versão desta série</string>
     <string name="play_series_version_title">Versão da série</string>
     <string name="play_loading_version">Carregando %1$s…</string>

@@ -26,7 +26,9 @@ object LumoraToast {
         return Toast(app).apply {
             this.view = view
             this.duration = duration
-            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0,
+            // Over a video the lower edge belongs to the controls: the notice goes to the top.
+            val overVideo = (context as? com.lumora.MainActivity)?.isPlayerVisible == true
+            setGravity((if (overVideo) Gravity.TOP else Gravity.BOTTOM) or Gravity.CENTER_HORIZONTAL, 0,
                 context.resources.getDimensionPixelSize(R.dimen.toast_bottom_offset))
         }
     }

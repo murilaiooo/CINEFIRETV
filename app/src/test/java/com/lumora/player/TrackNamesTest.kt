@@ -17,6 +17,9 @@ class TrackNamesTest {
     @Test fun audioWithoutLanguageStillReadsDifferently() =
         assertEquals(listOf("Faixa  ·  2.0  (1)", "Faixa  ·  2.0  (2)", "Inglês  ·  5.1"),
             names(track(null, "Stereo", 2), track("und", "Stereo", 2), track("en", "Surround", 6)))
+    @Test fun theSameLanguageIsNotSaidTwice() =
+        assertEquals(listOf("Português", "Inglês  ·  SDH", "Romeno"),
+            names(track("pt", "Portuguese"), track("en", "English (SDH)"), track("ro", "Romanian")))
     @Test fun usefulLabelsAreKeptOnce() =
         assertEquals(listOf("Inglês  ·  Comentário do diretor", "Português Dublado"),
             names(track("en", "Comentário do diretor"), track("pt", "Português Dublado")))

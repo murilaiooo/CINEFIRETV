@@ -50,7 +50,8 @@ private const val KEY_LAST_GOOD = "last_good_source"
 // Direct web/HLS sources should fail over promptly. Torrent playback is disabled in this app.
 private const val STALL_TIMEOUT_MS = 12_000L
 private const val ASK_FIRST_MS = 3_500L
-    private const val SILENT_SOURCE_MS = 6_000L
+private const val SILENT_SOURCE_MS = 6_000L
+private const val SLOW_SOURCE_MS = 9_000L
 private const val KNOWN_GOOD_PRIORITY = 100
 
 /**
@@ -528,17 +529,23 @@ internal class StreamResolver(
             }
             watchdog = timeout
             activity.mainHandler.postDelayed(timeout, STALL_TIMEOUT_MS)
-            // Nothing at all has arrived, and another address is known to serve video: there is
-            // no reason to sit out the full wait.
-            activity.mainHandler.postDelayed({
+            // Another address is already known to serve video, so there is no reason to sit out
+            // the full wait: leave early when almost nothing arrived, a little later when data
+            // trickles in but still makes no picture.
+            fun leaveAfter(waitMs: Long, bufferedBelowMs: Long) = activity.mainHandler.postDelayed({
                 val current = activity.playerManager.getExoPlayer()
                 if (watchdog === timeout && ownsSession() && current.playWhenReady &&
-                    !activity.sourceAttemptHasFrame && current.totalBufferedDuration == 0L &&
+                    !activity.sourceAttemptHasFrame && current.totalBufferedDuration < bufferedBelowMs &&
                     found.any { !budget.hasTried(it.key()) && servedKind[it.key()]?.plays == true }) {
                     activity.mainHandler.removeCallbacks(timeout)
                     timeout.run()
                 }
-            }, SILENT_SOURCE_MS)
+            }, waitMs)
+            // The source that worked last time keeps the whole wait: it opens, only slowly.
+            if (source.key() != lastGood) {
+                leaveAfter(SILENT_SOURCE_MS, 1L)
+                leaveAfter(SLOW_SOURCE_MS, Long.MAX_VALUE)
+            }
         }
 
         /** Resolves the best untried source, and on failure the next best. */

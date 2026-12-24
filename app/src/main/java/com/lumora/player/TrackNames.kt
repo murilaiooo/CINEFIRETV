@@ -13,7 +13,7 @@ object TrackNames {
     fun forPicker(tracks: List<PlayerTrack>, unnamed: String, locale: Locale = Locale.getDefault()): List<String> {
         val names = tracks.map { track ->
             val language = languageName(track.language, locale)
-            val label = track.label?.trim()?.takeIf { isReadable(it) && !it.equals(language, true) && !it.equals(track.language, true) }
+            val label = track.label?.trim()?.let { withoutEnglishName(it, track.language, language) }?.takeIf { isReadable(it) && !it.equals(language, true) && !it.equals(track.language, true) }
             val channels = when (track.channels) { 1 -> "Mono"; 2 -> "2.0"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
             val detail = label?.takeUnless { channels != null && it.lowercase(Locale.ROOT) in LAYOUT_WORDS }
             // "Português (Brasil)" as a label already says the language.
@@ -33,6 +33,16 @@ object TrackNames {
         if (tag.isNullOrBlank() || tag == "und") return null
         val name = runCatching { Locale.forLanguageTag(tag).getDisplayName(locale) }.getOrNull()
         return name?.takeIf { it.isNotBlank() && !it.equals(tag, true) }?.replaceFirstChar { it.titlecase(locale) }
+    }
+
+    /** "Portuguese" beside "Português" says the same thing twice; "English SDH" only adds "SDH". */
+    private fun withoutEnglishName(label: String, tag: String?, shown: String?): String {
+        if (tag.isNullOrBlank() || shown == null) return label
+        val english = Locale.forLanguageTag(tag).getDisplayLanguage(Locale.ENGLISH)
+        if (english.isBlank() || !label.startsWith(english, true)) return label
+        val rest = label.substring(english.length)
+        if (rest.firstOrNull()?.isLetter() == true) return label
+        return rest.trim(' ', '(', ')', '[', ']', '-', ':', '/')
     }
 
     /** File ids and hashes are not names. */
