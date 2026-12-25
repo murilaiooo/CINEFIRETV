@@ -6,6 +6,7 @@ import android.view.View
 import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.RecyclerView
 import com.lumora.adapter.ShelfAdapter
+import com.lumora.util.focusAfterLayout
 import com.lumora.util.showOnList
 import com.lumora.cache.FavoritesStore
 import com.lumora.model.Channel
@@ -319,15 +320,70 @@ internal fun MainActivity.focusLiveShelfCard(channel: Channel?) {
 }
 
 /** First card of the first shelf, retried for a few frames while the nested lists lay out. */
-internal fun MainActivity.focusFirstShelfCard(list: RecyclerView, attempts: Int = 6) {
-    fun attempt(remaining: Int) {
-        val holder = list.findViewHolderForAdapterPosition(0) as? ShelfAdapter.ShelfViewHolder
-        val card = holder?.itemsList?.layoutManager?.findViewByPosition(0)
-        if (card?.requestFocus() == true) return
-        if (remaining > 0) list.post { attempt(remaining - 1) }
-    }
+internal fun MainActivity.focusFirstShelfCard(list: RecyclerView) {
+    list.stopScroll()
     list.scrollToPosition(0)
-    list.post { attempt(attempts) }
+    list.post {
+        list.focusAfterLayout {
+            val row = (list.findViewHolderForAdapterPosition(0) as? ShelfAdapter.ShelfViewHolder)?.itemsList
+            val card = row?.layoutManager?.findViewByPosition(0)
+            // The first shelf remembers its sideways position: bring its first card back too.
+            if (row != null && card == null) row.scrollToPosition(0)
+            card?.requestFocus() == true
+        }
+    }
+}
+
+/** Fast scrolling can recycle the row that holds the selected card. As soon as the shelves
+ *  settle without a selection, select a card on screen again instead of waiting for a key. */
+internal fun MainActivity.keepLiveShelfFocus() {
+    val list = binding.liveShelves
+    val check = Runnable { if (!recoverLiveShelfFocus()) showSelectedLiveShelf(list) }
+    fun schedule() {
+        list.removeCallbacks(check)
+        list.postDelayed(check, LIVE_FOCUS_CHECK_MS)
+    }
+    list.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+        override fun onChildViewAttachedToWindow(view: View) = Unit
+        override fun onChildViewDetachedFromWindow(view: View) = schedule()
+    })
+    list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            if (newState == RecyclerView.SCROLL_STATE_IDLE) schedule()
+        }
+    })
+    list.viewTreeObserver.addOnGlobalFocusChangeListener { _, new ->
+        if (list.isShown && (new == null || (new is android.view.ViewGroup && !new.isClickable))) schedule()
+    }
+}
+
+/** Brings the selected row back on screen when overlapping scrolls stopped past it. */
+private fun MainActivity.showSelectedLiveShelf(list: RecyclerView) {
+    val focused = currentFocus ?: return
+    if (!list.isShown || list.isInTouchMode || list.scrollState != RecyclerView.SCROLL_STATE_IDLE) return
+    val row = list.findContainingItemView(focused) ?: return
+    val bounds = android.graphics.Rect(0, 0, focused.width, focused.height)
+    list.offsetDescendantRectToMyCoords(focused, bounds)
+    if (bounds.top < 0 || bounds.bottom > list.height) list.smoothScrollBy(0, row.top - list.paddingTop)
+}
+
+private const val LIVE_FOCUS_CHECK_MS = 120L
+
+/** A remote key with nothing selected on the Live shelves selects the first card on screen, so
+ *  the remote can never go dead there. */
+internal fun MainActivity.recoverLiveShelfFocus(): Boolean {
+    val list = binding.liveShelves
+    if (isPlayerVisible || isContentDetailVisible || activeSettingsOverlay != null ||
+        activeSearchOverlay != null || catalogBrowser?.isShown == true ||
+        activeTab != 0 || !isShelfBrowse() || !list.isShown || list.isInTouchMode) return false
+    val focused = currentFocus
+    if (focused != null && focused.isShown && (focused !is android.view.ViewGroup || focused.isClickable)) return false
+    for (i in 0 until list.childCount) {
+        val row = list.getChildAt(i)
+        if (row.top < 0 && i < list.childCount - 1) continue
+        if ((list.getChildViewHolder(row) as? ShelfAdapter.ShelfViewHolder)?.focusCardNear(0) == true) return true
+    }
+    return false
 }
 
 /** Hold OK on a channel card: only the actions this channel really has. */

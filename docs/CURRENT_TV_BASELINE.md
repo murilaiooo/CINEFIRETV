@@ -1,6 +1,20 @@
 # Current baseline
 
-## Latest release: CINEFIRETV 10.1.1 (10101), 2026-12-24
+## Latest release: CINEFIRETV 10.1.3 (10103), 2026-12-24
+
+- Fixes the Live TV selection that disappeared after a fast run down the categories or after Back from a lower one. Seen on the television with 10.1.2. Repeated on the Android 9 emulator with the release APK: 0 losses in two runs of ten key sequences.
+- NOT RUN on the television yet: it is offered by the in-app updater.
+
+## Installed on the television: CINEFIRETV 10.1.2 (10102), 2026-12-24
+
+- Installed by the app's own updater over 10.1.1 (offer, download, system confirmation). `firstInstallTime` unchanged.
+- Cold start on the television, `FIRST CONTENT`: 1.9 s right after the update, then 2.5, 1.2 and 1.2 s. `LIVE READY`: 10.3, 7.7, 5.3 and 5.9 s. 10.1.1 took 12 to 19 s in three starts and 4.4 s in a fourth.
+- App export before and after: same 13 providers, 15 guide sources, 20 add-on files, 3 favourite series and settings. Three bookkeeping values differ (last refresh time, one failure notice, last good source).
+- The owner's private film and series lists were copied straight to the app's `imports` folder on the television. They are not in this repository or in any APK. One film and one episode from them played in 4K with Portuguese subtitles.
+- Sports opened with live scores. No crash logged.
+- Not tested on the television: Sports playback, multiview, a long session.
+
+## Previous: CINEFIRETV 10.1.1 (10101), 2026-12-24
 
 - Published on this repository's releases. **Installed on the physical Hisense TV on 2026-12-24**, owner-authorized, with `adb install -r` of the private keyed build over 10.0.3 (`firstInstallTime` unchanged, no uninstall or data clearing).
 - App export before and after the update: the same 13 providers, 15 guide sources, 20 add-on files, 3 favourite series and stored preferences. Continue Watching is still there. 0 crashes logged.

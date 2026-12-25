@@ -68,6 +68,7 @@ import com.lumora.plugin.js.PluginStoreManager
 import com.lumora.anime.AnimeCatalogClient
 import com.lumora.player.PlayerManager
 import com.lumora.player.PlayerTrackController
+import com.lumora.util.focusAfterLayout
 import com.lumora.util.isTvDevice
 import com.lumora.util.groupDuplicateSeries
 import com.lumora.data.local.LumoraDatabase
@@ -1692,6 +1693,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         onBackPressedDispatcher.addCallback(this, backCallback)
+        keepLiveShelfFocus()
     }
 
     /**
@@ -2457,9 +2459,9 @@ class MainActivity : AppCompatActivity() {
     /** Focuses a list's first row once it has been laid out - a single requestFocus() right
      *  after submitList() lands before the new items exist and silently no-ops. */
     internal fun focusFirstItemWhenReady(list: RecyclerView) {
-        fun attempt(): Boolean =
-            list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() == true
-        list.post { if (!attempt()) list.post { attempt() } }
+        list.post {
+            list.focusAfterLayout { list.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() == true }
+        }
     }
 
     /**
@@ -2779,6 +2781,10 @@ class MainActivity : AppCompatActivity() {
                 ) return true
             }
         }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+            event.keyCode in android.view.KeyEvent.KEYCODE_DPAD_UP..android.view.KeyEvent.KEYCODE_DPAD_CENTER &&
+            recoverLiveShelfFocus()
+        ) return true
         if (event.action == android.view.KeyEvent.ACTION_DOWN &&
             event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && focusFirstShelfCardFromTab()
         ) return true

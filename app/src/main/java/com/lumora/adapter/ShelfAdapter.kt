@@ -26,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lumora.util.PosterLoader
 import com.lumora.util.fitArtwork
+import com.lumora.util.focusAfterLayout
 import com.lumora.util.showArtwork
 import com.lumora.util.cleanVodTitle
 import com.lumora.util.resetFocusTransform
@@ -245,7 +246,7 @@ class ShelfAdapter(
             }
             if (!land()) {
                 outer.scrollToPosition(target)
-                outer.post { if (!land()) outer.post { land() } }
+                outer.focusAfterLayout { land() }
             }
             return true
         }
@@ -289,7 +290,7 @@ class ShelfAdapter(
             }
             if (tryFocus()) return true
             outer.scrollToPosition(position)
-            outer.post { if (!tryFocus()) outer.post { tryFocus() } }
+            outer.focusAfterLayout { tryFocus() }
             return true
         }
 
