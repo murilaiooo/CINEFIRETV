@@ -3,9 +3,9 @@
 ## Latest release: CINEFIRETV 10.1.3 (10103), 2026-12-24
 
 - Fixes the Live TV selection that disappeared after a fast run down the categories or after Back from a lower one. Seen on the television with 10.1.2. Repeated on the Android 9 emulator with the release APK: 0 losses in two runs of ten key sequences.
-- NOT RUN on the television yet: it is offered by the in-app updater.
+- **Installed on the television on 2026-12-24** by the in-app updater over 10.1.2 (`firstInstallTime` unchanged). Five fast key sequences in Live TV, including the ones that failed on 10.1.2: the selection stayed visible in all of them. No crash logged.
 
-## Installed on the television: CINEFIRETV 10.1.2 (10102), 2026-12-24
+## Previous: CINEFIRETV 10.1.2 (10102), 2026-12-24
 
 - Installed by the app's own updater over 10.1.1 (offer, download, system confirmation). `firstInstallTime` unchanged.
 - Cold start on the television, `FIRST CONTENT`: 1.9 s right after the update, then 2.5, 1.2 and 1.2 s. `LIVE READY`: 10.3, 7.7, 5.3 and 5.9 s. 10.1.1 took 12 to 19 s in three starts and 4.4 s in a fourth.
